@@ -8,15 +8,15 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
         :root {
-            --primary: #1d4ed8;
-            --primary-light: #3b82f6;
-            --primary-soft: #eff6ff;
-            --primary-border: #bfdbfe;
-            --bg: #f0f6ff;
+            --crest-blue: #0b5ba8;
+            --crest-dark: #08437d;
+            --crest-mid: #1d70b8;
+            --crest-soft: #eef5fc;
+            --crest-border: #c5dcf2;
+            --bg: #f4f8fd;
             --surface: #ffffff;
-            --border: #dbeafe;
-            --text: #0f172a;
-            --text-muted: #64748b;
+            --text: #0c2d4e;
+            --text-muted: #547291;
 
             /* Heim = Grün */
             --heim-bg: #dcfce7;
@@ -33,177 +33,237 @@
             --sperre-border: #dc2626;
             --sperre-text: #7f1d1d;
 
-            --shadow-sm: 0 2px 8px rgba(37, 99, 235, 0.06);
-            --shadow-md: 0 10px 30px rgba(30, 64, 175, 0.12);
+            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
-        body { background: linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        body { background: linear-gradient(180deg, #e7f1fb 0%, #f7faff 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
         header {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-            color: white;
-            padding: 1rem 1.5rem;
+            background: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            color: #ffffff;
+            padding: 0.7rem 1.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.22);
+            gap: 0.75rem;
+            box-shadow: 0 4px 16px rgba(8, 67, 125, 0.25);
             position: sticky;
             top: 0;
             z-index: 100;
+            border-bottom: 3px solid #ffffff;
         }
-        .header-left { display: flex; align-items: center; gap: 0.9rem; }
+        .header-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
         .burger-btn {
-            background: rgba(255,255,255,0.16); border: none; color: white; font-size: 1.35rem;
-            cursor: pointer; padding: 0.35rem 0.65rem; border-radius: 10px; transition: background 0.15s;
+            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.45);
+            color: #ffffff; font-size: 1.25rem; cursor: pointer; padding: 0.3rem 0.6rem;
+            border-radius: 9px; transition: background 0.15s; flex-shrink: 0;
         }
         .burger-btn:hover { background: rgba(255,255,255,0.28); }
-        header h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
+        header h1 {
+            font-size: clamp(0.95rem, 2.4vw, 1.22rem); font-weight: 800; letter-spacing: 0.01em;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .header-right { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+
+        /* Kompakte Live-Anzeige */
         .sync-status {
-            font-size: 0.78rem; font-weight: 600; padding: 0.28rem 0.7rem;
-            border-radius: 999px; background: rgba(255,255,255,0.2); backdrop-filter: blur(4px);
+            font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem;
+            border-radius: 999px; display: inline-flex; align-items: center; gap: 0.32rem;
+            letter-spacing: 0.02em; border: 1px solid rgba(255,255,255,0.65);
+            background: #64748b; color: #ffffff; line-height: 1.1;
+        }
+        .sync-status::before {
+            content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+            box-shadow: 0 0 0 2px rgba(255,255,255,0.35);
+        }
+        .sync-status.online { background: #15803d; border-color: #bbf7d0; }
+        .sync-status.offline { background: #b91c1c; border-color: #fecaca; }
+
+        /* Vereinslogo im Header */
+        .header-logo-wrap {
+            width: 44px; height: 44px; border-radius: 50%; background: #ffffff;
+            border: 2px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+            display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
+        }
+        .header-logo-wrap img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .header-logo-wrap img.visible { display: block; }
+        .logo-fallback {
+            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+            color: var(--crest-blue); font-weight: 900; font-size: 0.68rem; letter-spacing: -0.03em;
+            background: radial-gradient(circle, #ffffff 62%, var(--crest-soft) 100%);
         }
 
         /* Toolbar */
         .toolbar {
-            background: rgba(255,255,255,0.92);
-            backdrop-filter: blur(8px);
-            padding: 0.85rem 1.5rem;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.85rem;
-            align-items: center;
-            justify-content: space-between;
+            background: rgba(255,255,255,0.94); backdrop-filter: blur(8px);
+            padding: 0.7rem 1.25rem; border-bottom: 1px solid var(--crest-border);
+            display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; justify-content: space-between;
         }
-        .toolbar-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-        .nav-title { font-weight: 700; min-width: 185px; text-align: center; color: #1e3a8a; }
+        .toolbar-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+        .nav-title { font-weight: 700; min-width: 170px; text-align: center; color: var(--crest-dark); font-size: 0.92rem; }
 
         /* Buttons */
         .btn {
-            padding: 0.5rem 0.95rem; border-radius: 10px; border: 1px solid var(--primary-border);
-            background: var(--surface); color: #1e40af; font-weight: 600; cursor: pointer;
-            font-size: 0.88rem; display: inline-flex; align-items: center; gap: 0.4rem;
-            transition: all 0.15s ease; box-shadow: 0 1px 2px rgba(37,99,235,0.05);
+            padding: 0.45rem 0.85rem; border-radius: 9px; border: 1px solid var(--crest-border);
+            background: var(--surface); color: var(--crest-dark); font-weight: 600; cursor: pointer;
+            font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease;
         }
-        .btn:hover { background: var(--primary-soft); border-color: #93c5fd; }
-        .btn-primary { background: #2563eb; color: white; border-color: #2563eb; }
-        .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
-        .btn-active { background: #1d4ed8; color: white; border-color: #1d4ed8; }
-        .btn-danger { background: #ef4444; color: white; border-color: #ef4444; }
-        .btn-danger:hover { background: #dc2626; }
+        .btn:hover { background: var(--crest-soft); border-color: var(--crest-blue); }
+        .btn-primary { background: var(--crest-blue); color: #ffffff; border-color: var(--crest-blue); }
+        .btn-primary:hover { background: var(--crest-dark); border-color: var(--crest-dark); }
+        .btn-active { background: var(--crest-dark); color: #ffffff; border-color: var(--crest-dark); }
+        .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; }
 
         /* Legende */
         .legend {
-            display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;
-            padding: 0.55rem 1.5rem 0; max-width: 1400px; width: 100%; margin: 0 auto;
-            font-size: 0.8rem; color: var(--text-muted);
+            display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center;
+            padding: 0.5rem 1.25rem 0; max-width: 1400px; width: 100%; margin: 0 auto;
+            font-size: 0.78rem; color: var(--text-muted);
         }
-        .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500; }
+        .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
         .legend-dot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid transparent; }
 
         /* Sidebar */
-        .sidebar-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
         .sidebar {
-            position: fixed; top: 0; left: 0; bottom: 0; width: 320px; max-width: 85vw;
+            position: fixed; top: 0; left: 0; bottom: 0; width: 325px; max-width: 86vw;
             background: var(--surface); z-index: 201; transform: translateX(-100%);
-            transition: transform 0.25s ease; display: flex; flex-direction: column; padding: 1.5rem;
-            overflow-y: auto; box-shadow: var(--shadow-md);
+            transition: transform 0.25s ease; display: flex; flex-direction: column; padding: 1.35rem;
+            overflow-y: auto; box-shadow: var(--shadow-md); border-right: 2px solid var(--crest-border);
         }
         .sidebar.open { transform: translateX(0); }
-        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; color: #1e3a8a; }
-        .team-list { list-style: none; margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
-        .team-item { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.7rem; background: var(--primary-soft); border: 1px solid var(--border); border-radius: 8px; font-weight: 500; }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--crest-border); padding-bottom: 0.7rem; color: var(--crest-dark); }
+        .settings-section { margin-bottom: 1.35rem; padding-bottom: 1.15rem; border-bottom: 1px solid var(--crest-soft); }
+        .settings-section h3 { font-size: 0.95rem; color: var(--crest-dark); margin-bottom: 0.45rem; }
+        .logo-preview-box {
+            display: flex; align-items: center; gap: 0.75rem; margin-top: 0.65rem;
+            padding: 0.6rem; background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 10px;
+        }
+        .logo-preview-box img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff; border: 1px solid var(--crest-border); display: none; }
+        .logo-preview-box img.visible { display: block; }
+        .team-list { list-style: none; margin: 0.85rem 0 0; display: flex; flex-direction: column; gap: 0.45rem; }
+        .team-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.65rem; background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 8px; font-weight: 600; font-size: 0.88rem; }
 
         /* Main Calendar Container */
-        main { flex: 1; padding: 0.9rem 1.5rem 1.5rem; max-width: 1400px; width: 100%; margin: 0 auto; }
+        main { flex: 1; padding: 0.75rem 1.25rem 1.35rem; max-width: 1400px; width: 100%; margin: 0 auto; }
         .calendar-card {
-            background: var(--surface); border-radius: 16px; border: 1px solid var(--border);
+            background: var(--surface); border-radius: 14px; border: 1.5px solid var(--crest-border);
             overflow: hidden; box-shadow: var(--shadow-sm);
         }
-        .week-grid, .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
-        .week-grid { min-height: 520px; }
+
+        /* Feste Raster für Wochen-, Monats- und Tagesansicht */
+        .week-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-rows: 36px 420px;
+        }
+        .month-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-rows: 36px repeat(6, 118px);
+        }
         .day-header {
-            background: #eff6ff; color: #1e40af; padding: 0.65rem; text-align: center;
-            font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em;
-            border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+            background: var(--crest-soft); color: var(--crest-dark); padding: 0.5rem 0.25rem;
+            text-align: center; font-weight: 800; font-size: 0.76rem; text-transform: uppercase;
+            border-bottom: 1px solid var(--crest-border); border-right: 1px solid var(--crest-border);
+            display: flex; align-items: center; justify-content: center;
         }
         .day-header:last-child { border-right: none; }
 
         .day-cell {
-            border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-            padding: 0.55rem; min-height: 125px; display: flex; flex-direction: column; gap: 0.4rem;
-            background: #ffffff; transition: background 0.15s;
+            border-right: 1px solid var(--crest-border); border-bottom: 1px solid var(--crest-border);
+            padding: 0.35rem; display: flex; flex-direction: column; gap: 0.25rem;
+            background: #ffffff; overflow: hidden; min-width: 0; min-height: 0;
+            container-type: inline-size;
         }
-        .day-cell:hover { background: #f8fbff; }
-        .day-cell.other-month { background: #f8fafc; opacity: 0.62; }
-        .day-cell.today { background: #eff6ff; box-shadow: inset 0 0 0 2px #60a5fa; }
+        .day-cell:last-child { border-right: none; }
+        .day-cell.other-month { background: #f4f8fd; opacity: 0.65; }
+        .day-cell.today { background: #eef6ff; box-shadow: inset 0 0 0 2px var(--crest-blue); }
 
         .day-cell-top {
-            display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.2rem;
+            display: flex; align-items: center; justify-content: space-between; gap: 0.2rem;
+            flex-shrink: 0; height: 22px;
         }
-        .day-number { font-size: 0.85rem; font-weight: 700; color: #334155; }
-        .today .day-number { color: #1d4ed8; }
+        .day-number {
+            font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .today .day-number { color: var(--crest-blue); }
 
-        /* Kleines Plus oben rechts im Tag */
+        /* Kleines Plus oben rechts */
         .add-day-btn {
-            width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--primary-border);
-            background: #eff6ff; color: #1d4ed8; font-size: 0.95rem; font-weight: 700; line-height: 1;
-            display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-            transition: all 0.15s ease; flex-shrink: 0;
+            width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--crest-border);
+            background: var(--crest-soft); color: var(--crest-blue); font-size: 0.9rem; font-weight: 800;
+            line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
         }
-        .add-day-btn:hover { background: #2563eb; color: #ffffff; border-color: #2563eb; transform: scale(1.06); }
+        .add-day-btn:hover { background: var(--crest-blue); color: #ffffff; border-color: var(--crest-blue); }
 
-        /* Day View */
-        .day-view { padding: 1.5rem; min-height: 400px; display: flex; flex-direction: column; gap: 0.75rem; }
-        .day-view-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.25rem; }
+        /* Day View mit festem Raster */
+        .day-view { padding: 1.1rem; height: 460px; display: flex; flex-direction: column; gap: 0.45rem; overflow: hidden; }
+        .day-view-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.55rem; border-bottom: 1px solid var(--crest-border); flex-shrink: 0; }
+        .day-view-events { display: flex; flex-direction: column; gap: 0.35rem; overflow: hidden; flex: 1; }
 
-        /* Event Tickets */
+        /* Kompakte Termin-Tickets: nur ETB-Mannschaft + Uhrzeit */
         .event-ticket {
-            padding: 0.45rem 0.6rem; border-radius: 8px; font-size: 0.8rem; border-left: 4px solid;
-            cursor: pointer; word-break: break-word; box-shadow: 0 1px 3px rgba(15,23,42,0.06);
-            transition: transform 0.1s, filter 0.15s;
+            padding: 0.24rem 0.42rem; border-radius: 6px; border-left: 3px solid;
+            cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.3rem;
+            min-width: 0; flex-shrink: 0; line-height: 1.15;
+            font-size: clamp(0.62rem, 9.5cqi, 0.78rem);
+            transition: filter 0.12s;
         }
-        .event-ticket:hover { transform: translateY(-1px); filter: brightness(0.97); }
+        .event-ticket:hover { filter: brightness(0.96); }
+        .event-team { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .event-time { font-weight: 700; font-size: 0.9em; white-space: nowrap; flex-shrink: 0; opacity: 0.92; }
+
         .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
-        .event-time { font-weight: 700; font-size: 0.74rem; margin-bottom: 0.15rem; opacity: 0.9; }
 
         /* Modals */
         .modal-overlay {
-            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(2px);
+            position: fixed; inset: 0; background: rgba(8, 67, 125, 0.42); backdrop-filter: blur(2px);
             z-index: 300; display: none; align-items: center; justify-content: center; padding: 1rem;
         }
         .modal-overlay.open { display: flex; }
         .modal {
-            background: var(--surface); border-radius: 16px; width: 100%; max-width: 480px;
-            padding: 1.5rem; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md);
-            border: 1px solid var(--border);
+            background: var(--surface); border-radius: 14px; width: 100%; max-width: 470px;
+            padding: 1.4rem; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md);
+            border: 1.5px solid var(--crest-border);
         }
-        .modal h2 { margin-bottom: 1rem; font-size: 1.2rem; color: #1e3a8a; }
-        .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
-        .form-group label { font-size: 0.84rem; font-weight: 600; color: #334155; }
+        .modal h2 { margin-bottom: 0.9rem; font-size: 1.15rem; color: var(--crest-dark); }
+        .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
+        .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
         .form-group input, .form-group select, .form-group textarea {
-            padding: 0.58rem 0.7rem; border: 1px solid var(--primary-border); border-radius: 8px;
-            font-size: 0.95rem; background: #f8fbff; color: var(--text);
+            padding: 0.52rem 0.65rem; border: 1px solid var(--crest-border); border-radius: 8px;
+            font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
         }
         .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
-            outline: none; border-color: #2563eb; background: #ffffff; box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+            outline: none; border-color: var(--crest-blue); background: #ffffff;
         }
-        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; }
         .alert-box {
             background: var(--sperre-bg); border: 1px solid var(--sperre-border); color: var(--sperre-text);
-            padding: 0.75rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; display: none;
+            padding: 0.7rem; border-radius: 8px; font-size: 0.84rem; margin-bottom: 0.9rem; display: none;
         }
 
         @media (max-width: 768px) {
-            header, .toolbar, main, .legend { padding-left: 0.9rem; padding-right: 0.9rem; }
-            .week-grid { grid-template-columns: 1fr; }
-            .month-grid .day-cell { min-height: 82px; padding: 0.3rem; }
-            .add-day-btn { width: 20px; height: 20px; font-size: 0.85rem; }
+            header, .toolbar, main, .legend { padding-left: 0.7rem; padding-right: 0.7rem; }
+            .week-grid {
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+                grid-template-rows: 32px 340px;
+            }
+            .month-grid {
+                grid-template-rows: 32px repeat(6, 92px);
+            }
+            .day-cell { padding: 0.22rem; }
+            .add-day-btn { width: 17px; height: 17px; font-size: 0.78rem; border-radius: 5px; }
+            .header-logo-wrap { width: 38px; height: 38px; }
         }
     </style>
 </head>
@@ -214,9 +274,12 @@
         <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
         <h1>ETB - TT Vereinskalender</h1>
     </div>
-    <div style="display:flex; align-items:center; gap:0.75rem;">
-        <span class="sync-status" id="syncStatus">Verbinde...</span>
-        <span id="currentYearBadge" style="font-size: 0.9rem; opacity: 0.95; font-weight: 600;"></span>
+    <div class="header-right">
+        <span class="sync-status" id="syncStatus">Live</span>
+        <div class="header-logo-wrap" title="Vereinswappen ETB Elsfleth 1862">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">ETB</span>
+        </div>
     </div>
 </header>
 
@@ -256,12 +319,28 @@
         <h2>Einstellungen</h2>
         <button class="btn" id="closeSidebar">✕</button>
     </div>
-    <h3>Mannschaften des ETB</h3>
-    <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-        <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex: 1; padding: 0.5rem; border: 1px solid var(--primary-border); border-radius: 8px; background: #f8fbff;">
-        <button class="btn btn-primary" id="addTeamBtn">Add</button>
+
+    <div class="settings-section">
+        <h3>Vereinslogo</h3>
+        <p style="font-size: 0.8rem; color: var(--text-muted);">Wird im Header für alle Geräte gespeichert.</p>
+        <div class="logo-preview-box">
+            <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+            <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                <label class="btn" for="logoFileInput" style="justify-content:center; padding:0.35rem 0.6rem; font-size:0.8rem;">Logo hochladen</label>
+                <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; padding:0.3rem 0.6rem; font-size:0.78rem;">Entfernen</button>
+            </div>
+        </div>
     </div>
-    <ul class="team-list" id="teamList"></ul>
+
+    <div class="settings-section" style="border-bottom:none; margin-bottom:0;">
+        <h3>Mannschaften des ETB</h3>
+        <div style="display: flex; gap: 0.45rem; margin-top: 0.65rem;">
+            <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex: 1; padding: 0.48rem; border: 1px solid var(--crest-border); border-radius: 8px; background: var(--crest-soft);">
+            <button class="btn btn-primary" id="addTeamBtn">Add</button>
+        </div>
+        <ul class="team-list" id="teamList"></ul>
+    </div>
 </aside>
 
 <div class="modal-overlay" id="eventModal">
@@ -320,10 +399,10 @@
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width: 360px;">
         <h2>Exportieren</h2>
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
             <button class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Alle Termine)</button>
             <button class="btn" id="exportPdfBtn">📄 PDF Monatskalender (Aktueller Monat)</button>
-            <button class="btn" id="closeExportModal" style="margin-top: 0.5rem;">Schließen</button>
+            <button class="btn" id="closeExportModal" style="margin-top: 0.35rem;">Schließen</button>
         </div>
     </div>
 </div>
@@ -347,8 +426,10 @@
     const app = initializeApp(firebaseConfig);
     getAnalytics(app);
     const db = getDatabase(app);
+    const connectedRef = ref(db, '.info/connected');
     const teamsRef = ref(db, 'etb_tt/teams');
     const eventsRef = ref(db, 'etb_tt/events');
+    const logoRef = ref(db, 'etb_tt/logo');
 
     let teams = [];
     let events = [];
@@ -356,6 +437,64 @@
     let currentDate = new Date();
 
     const syncStatus = document.getElementById('syncStatus');
+
+    function setLiveStatus(isConnected) {
+        syncStatus.textContent = 'Live';
+        syncStatus.classList.toggle('online', Boolean(isConnected));
+        syncStatus.classList.toggle('offline', !isConnected);
+    }
+
+    onValue(connectedRef, (snap) => setLiveStatus(snap.val() === true));
+
+    function applyLogo(dataUrl) {
+        const headerImg = document.getElementById('headerLogoImg');
+        const fallback = document.getElementById('headerLogoFallback');
+        const previewImg = document.getElementById('previewLogoImg');
+        if (dataUrl) {
+            headerImg.src = dataUrl;
+            headerImg.classList.add('visible');
+            fallback.style.display = 'none';
+            previewImg.src = dataUrl;
+            previewImg.classList.add('visible');
+        } else {
+            headerImg.removeAttribute('src');
+            headerImg.classList.remove('visible');
+            fallback.style.display = 'flex';
+            previewImg.removeAttribute('src');
+            previewImg.classList.remove('visible');
+        }
+    }
+
+    onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
+
+    document.getElementById('logoFileInput').onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = async () => {
+                const size = 256;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, size, size);
+                const scale = Math.min(size / img.width, size / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                await set(logoRef, canvas.toDataURL('image/png', 0.9));
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+    };
+
+    document.getElementById('removeLogoBtn').onclick = async () => {
+        await remove(logoRef);
+    };
 
     function formatDateISO(date) {
         const y = date.getFullYear();
@@ -378,18 +517,15 @@
         const data = snapshot.val();
         teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
         renderTeams();
-        syncStatus.textContent = 'Live verbunden';
-    }, () => { syncStatus.textContent = 'Sync-Fehler'; });
+    });
 
     onValue(eventsRef, (snapshot) => {
         const data = snapshot.val();
         events = data ? Object.values(data) : [];
         render();
-        syncStatus.textContent = 'Live verbunden';
-    }, () => { syncStatus.textContent = 'Sync-Fehler'; });
+    });
 
     function render() {
-        document.getElementById('currentYearBadge').textContent = `Jahr: ${currentDate.getFullYear()}`;
         const container = document.getElementById('calendarContainer');
         container.innerHTML = '';
         document.querySelectorAll('.view-btn').forEach(btn => btn.classList.toggle('btn-active', btn.dataset.view === currentView));
@@ -411,10 +547,7 @@
         addBtn.className = 'add-day-btn';
         addBtn.textContent = '+';
         addBtn.title = `Termin am ${isoDate} anlegen`;
-        addBtn.onclick = (e) => {
-            e.stopPropagation();
-            openNewModal(isoDate);
-        };
+        addBtn.onclick = (e) => { e.stopPropagation(); openNewModal(isoDate); };
 
         top.append(num, addBtn);
         return top;
@@ -427,15 +560,17 @@
         else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
         else div.classList.add('event-sperre');
 
-        const title = ev.type === 'Sperre'
-            ? `🚫 Halle gesperrt${ev.endTime ? ' bis ' + ev.endTime : ''}`
-            : (ev.type === 'Heim' ? `${ev.team} – ${ev.opponent}` : `${ev.opponent} – ${ev.team}`);
+        const teamLabel = ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || 'ETB');
 
-        div.innerHTML = `
-            <div class="event-time">${ev.time} Uhr</div>
-            <div><strong>${title}</strong></div>
-            ${ev.note ? `<div style="font-size:0.75rem; margin-top:2px; opacity:0.85;">${ev.note}</div>` : ''}
-        `;
+        const teamSpan = document.createElement('span');
+        teamSpan.className = 'event-team';
+        teamSpan.textContent = teamLabel;
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'event-time';
+        timeSpan.textContent = ev.time;
+
+        div.append(teamSpan, timeSpan);
         div.onclick = (e) => { e.stopPropagation(); openEditModal(ev); };
         return div;
     }
@@ -452,13 +587,21 @@
         const grid = document.createElement('div');
         grid.className = 'week-grid';
         const todayISO = formatDateISO(new Date());
+
+        for (let i = 0; i < 7; i++) {
+            const h = document.createElement('div');
+            h.className = 'day-header';
+            h.textContent = dayNamesShort[i];
+            grid.appendChild(h);
+        }
+
         for (let i = 0; i < 7; i++) {
             const d = new Date(monday);
             d.setDate(monday.getDate() + i);
             const iso = formatDateISO(d);
             const col = document.createElement('div');
             col.className = 'day-cell' + (iso === todayISO ? ' today' : '');
-            col.appendChild(createDayTop(`${dayNamesShort[i]}, ${d.getDate()}.${d.getMonth() + 1}.`, iso));
+            col.appendChild(createDayTop(`${d.getDate()}.${d.getMonth() + 1}.`, iso));
             getEventsForDate(iso).forEach(ev => col.appendChild(createEventElement(ev)));
             col.onclick = () => openNewModal(iso);
             grid.appendChild(col);
@@ -500,7 +643,7 @@
         const header = document.createElement('div');
         header.className = 'day-view-header';
         const title = document.createElement('strong');
-        title.style.color = '#1e3a8a';
+        title.style.color = 'var(--crest-dark)';
         title.textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
@@ -511,15 +654,19 @@
         header.append(title, addBtn);
         view.appendChild(header);
 
+        const list = document.createElement('div');
+        list.className = 'day-view-events';
         const dayEvents = getEventsForDate(iso);
         if (!dayEvents.length) {
             const empty = document.createElement('p');
             empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
             empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
-            view.appendChild(empty);
+            list.appendChild(empty);
         } else {
-            dayEvents.forEach(ev => view.appendChild(createEventElement(ev)));
+            dayEvents.forEach(ev => list.appendChild(createEventElement(ev)));
         }
+        view.appendChild(list);
         container.appendChild(view);
     }
 
@@ -558,10 +705,7 @@
             btn.className = 'btn';
             btn.style.padding = '0.2rem 0.5rem';
             btn.textContent = '✕';
-            btn.onclick = () => {
-                const updated = teams.filter((_, i) => i !== idx);
-                set(teamsRef, updated);
-            };
+            btn.onclick = () => set(teamsRef, teams.filter((_, i) => i !== idx));
             li.append(span, btn);
             list.appendChild(li);
             const opt = document.createElement('option');
@@ -648,7 +792,6 @@
             endTime: type === 'Sperre' ? document.getElementById('eventEndTime').value : '',
             note: document.getElementById('eventNote').value.trim()
         };
-        syncStatus.textContent = 'Speichere...';
         await set(ref(db, `etb_tt/events/${id}`), newEvent);
         eventModal.classList.remove('open');
     };
@@ -656,7 +799,6 @@
     document.getElementById('deleteEventBtn').onclick = async () => {
         const id = document.getElementById('eventId').value;
         if (confirm('Termin wirklich löschen?')) {
-            syncStatus.textContent = 'Lösche...';
             await remove(ref(db, `etb_tt/events/${id}`));
             eventModal.classList.remove('open');
         }
