@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETB - TT Vereinskalender</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e293b;
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --border: #cbd5e1;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --heim-bg: #dcfce7;
+            --heim-border: #16a34a;
+            --heim-text: #14532d;
+            --auswaerts-bg: #fee2e2;
+            --auswaerts-border: #dc2626;
+            --auswaerts-text: #7f1d1d;
+            --sperre-bg: #fef3c7;
+            --sperre-border: #d97706;
+            --sperre-text: #78350f;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        header {
+            background-color: var(--primary); color: white; padding: 1rem 1.5rem;
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 1rem; }
+        .burger-btn { background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 4px; }
+        .burger-btn:hover { background: rgba(255,255,255,0.1); }
+        header h1 { font-size: 1.25rem; font-weight: 700; }
+        .sync-status { font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: rgba(255,255,255,0.15); }
+        .toolbar {
+            background: var(--surface); padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--border);
+            display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;
+        }
+        .toolbar-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+        .nav-title { font-weight: 600; min-width: 180px; text-align: center; }
+        .btn {
+            padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--text); font-weight: 500; cursor: pointer;
+            font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem;
+        }
+        .btn:hover { background: #f8fafc; }
+        .btn-primary { background: #2563eb; color: white; border-color: #2563eb; }
+        .btn-active { background: var(--primary); color: white; border-color: var(--primary); }
+        .btn-danger { background: #ef4444; color: white; border-color: #ef4444; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; display: none; }
+        .sidebar {
+            position: fixed; top: 0; left: 0; bottom: 0; width: 320px; max-width: 85vw;
+            background: var(--surface); z-index: 201; transform: translateX(-100%);
+            transition: transform 0.25s ease; display: flex; flex-direction: column; padding: 1.5rem; overflow-y: auto;
+        }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
+        .team-list { list-style: none; margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+        .team-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; background: var(--bg); border-radius: 6px; }
+        main { flex: 1; padding: 1rem 1.5rem; max-width: 1400px; width: 100%; margin: 0 auto; }
+        .calendar-card { background: var(--surface); border-radius: 8px; border: 1px solid var(--border); overflow: hidden; }
+        .week-grid, .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+        .week-grid { min-height: 500px; }
+        .day-header { background: #f8fafc; padding: 0.6rem; text-align: center; font-weight: 600; font-size: 0.85rem; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+        .day-cell { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 0.5rem; min-height: 120px; display: flex; flex-direction: column; gap: 0.4rem; }
+        .day-cell.other-month { background: #f8fafc; opacity: 0.6; }
+        .day-cell.today { background: #eff6ff; }
+        .day-number { font-size: 0.85rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem; }
+        .today .day-number { color: #2563eb; }
+        .day-view { padding: 1.5rem; min-height: 400px; display: flex; flex-direction: column; gap: 0.75rem; }
+        .event-ticket { padding: 0.45rem 0.6rem; border-radius: 6px; font-size: 0.8rem; border-left: 4px solid; cursor: pointer; word-break: break-word; }
+        .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
+        .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
+        .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
+        .event-time { font-weight: 700; font-size: 0.75rem; margin-bottom: 0.15rem; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: none; align-items: center; justify-content: center; padding: 1rem; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: var(--surface); border-radius: 10px; width: 100%; max-width: 480px; padding: 1.5rem; max-height: 90vh; overflow-y: auto; }
+        .modal h2 { margin-bottom: 1rem; font-size: 1.2rem; }
+        .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+        .form-group label { font-size: 0.85rem; font-weight: 600; }
+        .form-group input, .form-group select, .form-group textarea { padding: 0.55rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+        .alert-box { background: var(--sperre-bg); border: 1px solid var(--sperre-border); color: var(--sperre-text); padding: 0.75rem; border-radius: 6px; font-size: 0.85rem; margin-bottom: 1rem; display: none; }
+        @media (max-width: 768px) {
+            .week-grid { grid-template-columns: 1fr; }
+            .month-grid .day-cell { min-height: 80px; padding: 0.25rem; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
+        <h1>ETB - TT Vereinskalender</h1>
+    </div>
+    <div style="display:flex; align-items:center; gap:0.75rem;">
+        <span class="sync-status" id="syncStatus">Verbinde...</span>
+        <span id="currentYearBadge" style="font-size: 0.9rem; opacity: 0.9;"></span>
+    </div>
+</header>
+
+<div class="toolbar">
+    <div class="toolbar-group">
+        <button class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
+        <button class="btn" id="exportBtn">Export (Excel / PDF)</button>
+    </div>
+    <div class="toolbar-group">
+        <button class="btn" id="prevBtn">◀</button>
+        <button class="btn" id="todayBtn">Heute</button>
+        <button class="btn" id="nextBtn">▶</button>
+        <span class="nav-title" id="periodLabel"></span>
+    </div>
+    <div class="toolbar-group">
+        <button class="btn view-btn" data-view="day">Tag</button>
+        <button class="btn view-btn btn-active" data-view="week">Woche</button>
+        <button class="btn view-btn" data-view="month">Monat</button>
+    </div>
+</div>
+
+<main>
+    <div class="calendar-card" id="calendarExportArea">
+        <div id="calendarContainer"></div>
+    </div>
+</main>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <h2>Einstellungen</h2>
+        <button class="btn" id="closeSidebar">✕</button>
+    </div>
+    <h3>Mannschaften des ETB</h3>
+    <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+        <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px;">
+        <button class="btn btn-primary" id="addTeamBtn">Add</button>
+    </div>
+    <ul class="team-list" id="teamList"></ul>
+</aside>
+
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <h2 id="eventModalTitle">Neuen Termin anlegen</h2>
+        <div class="alert-box" id="sperreWarning">
+            ⚠️ <strong>Halle gesperrt!</strong> In diesem Zeitraum ist die Halle gesperrt. Es können nur Auswärtsspiele eingetragen werden.
+        </div>
+        <form id="eventForm">
+            <input type="hidden" id="eventId">
+            <div class="form-group">
+                <label for="eventType">Art des Termins</label>
+                <select id="eventType">
+                    <option value="Heim">Heimspiel</option>
+                    <option value="Auswärts">Auswärtsspiel</option>
+                    <option value="Sperre">Halle gesperrt</option>
+                </select>
+            </div>
+            <div id="matchFields">
+                <div class="form-group">
+                    <label for="eventTeam">ETB Mannschaft</label>
+                    <select id="eventTeam"></select>
+                </div>
+                <div class="form-group">
+                    <label for="eventOpponent">Gegner (Vereinsname)</label>
+                    <input type="text" id="eventOpponent" placeholder="z.B. TV Musterstadt">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="eventDate">Datum</label>
+                    <input type="date" id="eventDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="eventTime">Uhrzeit (Start)</label>
+                    <input type="time" id="eventTime" required>
+                </div>
+            </div>
+            <div class="form-group" id="endTimeGroup" style="display: none;">
+                <label for="eventEndTime">Uhrzeit (Ende der Sperrung)</label>
+                <input type="time" id="eventEndTime">
+            </div>
+            <div class="form-group">
+                <label for="eventNote">Bemerkung (Freitext)</label>
+                <textarea id="eventNote" rows="2" placeholder="Optional..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-danger" id="deleteEventBtn" style="display: none; margin-right: auto;">Löschen</button>
+                <button type="button" class="btn" id="closeEventModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="exportModal">
+    <div class="modal" style="max-width: 360px;">
+        <h2>Exportieren</h2>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <button class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Alle Termine)</button>
+            <button class="btn" id="exportPdfBtn">📄 PDF Monatskalender (Aktueller Monat)</button>
+            <button class="btn" id="closeExportModal" style="margin-top: 0.5rem;">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
+        authDomain: "etb---tt-vereinskalender-2ba3f.firebaseapp.com",
+        databaseURL: "https://etb---tt-vereinskalender-2ba3f-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "etb---tt-vereinskalender-2ba3f",
+        storageBucket: "etb---tt-vereinskalender-2ba3f.firebasestorage.app",
+        messagingSenderId: "661167104896",
+        appId: "1:661167104896:web:2811bc38be441467115765",
+        measurementId: "G-HCD9VWPPJE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    getAnalytics(app);
+    const db = getDatabase(app);
+    const teamsRef = ref(db, 'etb_tt/teams');
+    const eventsRef = ref(db, 'etb_tt/events');
+
+    let teams = [];
+    let events = [];
+    let currentView = 'week';
+    let currentDate = new Date();
+
+    const syncStatus = document.getElementById('syncStatus');
+
+    function formatDateISO(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function getMonday(d) {
+        const date = new Date(d);
+        const day = date.getDay();
+        const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+        return new Date(date.setDate(diff));
+    }
+
+    const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+    onValue(teamsRef, (snapshot) => {
+        const data = snapshot.val();
+        teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
+        renderTeams();
+        syncStatus.textContent = 'Live verbunden';
+    }, () => { syncStatus.textContent = 'Sync-Fehler'; });
+
+    onValue(eventsRef, (snapshot) => {
+        const data = snapshot.val();
+        events = data ? Object.values(data) : [];
+        render();
+        syncStatus.textContent = 'Live verbunden';
+    }, () => { syncStatus.textContent = 'Sync-Fehler'; });
+
+    function render() {
+        document.getElementById('currentYearBadge').textContent = `Jahr: ${currentDate.getFullYear()}`;
+        const container = document.getElementById('calendarContainer');
+        container.innerHTML = '';
+        document.querySelectorAll('.view-btn').forEach(btn => btn.classList.toggle('btn-active', btn.dataset.view === currentView));
+        if (currentView === 'week') renderWeek(container);
+        else if (currentView === 'month') renderMonth(container);
+        else renderDay(container);
+    }
+
+    function createEventElement(ev) {
+        const div = document.createElement('div');
+        div.className = 'event-ticket';
+        if (ev.type === 'Heim') div.classList.add('event-heim');
+        else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
+        else div.classList.add('event-sperre');
+
+        const title = ev.type === 'Sperre'
+            ? `🚫 Halle gesperrt${ev.endTime ? ' bis ' + ev.endTime : ''}`
+            : (ev.type === 'Heim' ? `${ev.team} – ${ev.opponent}` : `${ev.opponent} – ${ev.team}`);
+
+        div.innerHTML = `
+            <div class="event-time">${ev.time} Uhr</div>
+            <div><strong>${title}</strong></div>
+            ${ev.note ? `<div style="font-size:0.75rem; margin-top:2px; opacity:0.85;">${ev.note}</div>` : ''}
+        `;
+        div.onclick = (e) => { e.stopPropagation(); openEditModal(ev); };
+        return div;
+    }
+
+    function getEventsForDate(isoDate) {
+        return events.filter(e => e.date === isoDate).sort((a, b) => a.time.localeCompare(b.time));
+    }
+
+    function renderWeek(container) {
+        const monday = getMonday(currentDate);
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+        document.getElementById('periodLabel').textContent = `${monday.getDate()}.${monday.getMonth() + 1}. – ${sunday.getDate()}.${sunday.getMonth() + 1}.${sunday.getFullYear()}`;
+        const grid = document.createElement('div');
+        grid.className = 'week-grid';
+        const todayISO = formatDateISO(new Date());
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(monday);
+            d.setDate(monday.getDate() + i);
+            const iso = formatDateISO(d);
+            const col = document.createElement('div');
+            col.className = 'day-cell' + (iso === todayISO ? ' today' : '');
+            col.innerHTML = `<div class="day-number">${dayNamesShort[i]}, ${d.getDate()}.${d.getMonth() + 1}.</div>`;
+            getEventsForDate(iso).forEach(ev => col.appendChild(createEventElement(ev)));
+            col.onclick = () => openNewModal(iso);
+            grid.appendChild(col);
+        }
+        container.appendChild(grid);
+    }
+
+    function renderMonth(container) {
+        const year = currentDate.getFullYear(), month = currentDate.getMonth();
+        document.getElementById('periodLabel').textContent = `${monthNames[month]} ${year}`;
+        const grid = document.createElement('div');
+        grid.className = 'month-grid';
+        dayNamesShort.forEach(name => {
+            const h = document.createElement('div');
+            h.className = 'day-header'; h.textContent = name; grid.appendChild(h);
+        });
+        const startDay = getMonday(new Date(year, month, 1));
+        const todayISO = formatDateISO(new Date());
+        for (let i = 0; i < 42; i++) {
+            const d = new Date(startDay);
+            d.setDate(startDay.getDate() + i);
+            const iso = formatDateISO(d);
+            const cell = document.createElement('div');
+            cell.className = 'day-cell' + (d.getMonth() !== month ? ' other-month' : '') + (iso === todayISO ? ' today' : '');
+            cell.innerHTML = `<div class="day-number">${d.getDate()}.</div>`;
+            getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev)));
+            cell.onclick = () => openNewModal(iso);
+            grid.appendChild(cell);
+        }
+        container.appendChild(grid);
+    }
+
+    function renderDay(container) {
+        const iso = formatDateISO(currentDate);
+        document.getElementById('periodLabel').textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+        const view = document.createElement('div');
+        view.className = 'day-view';
+        const dayEvents = getEventsForDate(iso);
+        if (!dayEvents.length) view.innerHTML = `<p style="color: var(--text-muted);">Keine Termine für diesen Tag eingetragen.</p>`;
+        else dayEvents.forEach(ev => view.appendChild(createEventElement(ev)));
+        container.appendChild(view);
+    }
+
+    document.getElementById('prevBtn').onclick = () => {
+        if (currentView === 'day') currentDate.setDate(currentDate.getDate() - 1);
+        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
+        else currentDate.setMonth(currentDate.getMonth() - 1);
+        render();
+    };
+    document.getElementById('nextBtn').onclick = () => {
+        if (currentView === 'day') currentDate.setDate(currentDate.getDate() + 1);
+        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
+        else currentDate.setMonth(currentDate.getMonth() + 1);
+        render();
+    };
+    document.getElementById('todayBtn').onclick = () => { currentDate = new Date(); render(); };
+    document.querySelectorAll('.view-btn').forEach(btn => btn.onclick = () => { currentView = btn.dataset.view; render(); });
+
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const toggleSidebar = (open) => { sidebar.classList.toggle('open', open); sidebarOverlay.style.display = open ? 'block' : 'none'; };
+    document.getElementById('openSidebar').onclick = () => toggleSidebar(true);
+    document.getElementById('closeSidebar').onclick = () => toggleSidebar(false);
+    sidebarOverlay.onclick = () => toggleSidebar(false);
+
+    function renderTeams() {
+        const list = document.getElementById('teamList');
+        const select = document.getElementById('eventTeam');
+        list.innerHTML = ''; select.innerHTML = '';
+        teams.forEach((team, idx) => {
+            const li = document.createElement('li');
+            li.className = 'team-item';
+            const span = document.createElement('span');
+            span.textContent = team;
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.style.padding = '0.2rem 0.5rem';
+            btn.textContent = '✕';
+            btn.onclick = () => {
+                const updated = teams.filter((_, i) => i !== idx);
+                set(teamsRef, updated);
+            };
+            li.append(span, btn);
+            list.appendChild(li);
+            const opt = document.createElement('option');
+            opt.value = team; opt.textContent = team;
+            select.appendChild(opt);
+        });
+    }
+
+    document.getElementById('addTeamBtn').onclick = () => {
+        const input = document.getElementById('newTeamInput');
+        const val = input.value.trim();
+        if (val && !teams.includes(val)) {
+            set(teamsRef, [...teams, val]);
+            input.value = '';
+        }
+    };
+
+    function isHallBlocked(dateISO, startTime) {
+        return events.some(ev => ev.type === 'Sperre' && ev.date === dateISO && startTime >= ev.time && startTime <= (ev.endTime || '23:59'));
+    }
+
+    const eventModal = document.getElementById('eventModal');
+    const eventType = document.getElementById('eventType');
+    const eventDate = document.getElementById('eventDate');
+    const eventTime = document.getElementById('eventTime');
+    const sperreWarning = document.getElementById('sperreWarning');
+
+    function updateModalUI() {
+        const type = eventType.value;
+        document.getElementById('matchFields').style.display = type === 'Sperre' ? 'none' : 'block';
+        document.getElementById('endTimeGroup').style.display = type === 'Sperre' ? 'flex' : 'none';
+        document.getElementById('eventOpponent').required = type !== 'Sperre';
+        const blocked = type === 'Heim' && eventDate.value && eventTime.value && isHallBlocked(eventDate.value, eventTime.value);
+        sperreWarning.style.display = blocked ? 'block' : 'none';
+    }
+
+    eventType.onchange = updateModalUI;
+    eventDate.onchange = updateModalUI;
+    eventTime.onchange = updateModalUI;
+
+    function openNewModal(prefillDate = null) {
+        document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen';
+        document.getElementById('eventForm').reset();
+        document.getElementById('eventId').value = '';
+        document.getElementById('eventDate').value = prefillDate || formatDateISO(currentDate);
+        document.getElementById('eventTime').value = '19:30';
+        document.getElementById('eventEndTime').value = '22:00';
+        document.getElementById('deleteEventBtn').style.display = 'none';
+        updateModalUI();
+        eventModal.classList.add('open');
+    }
+
+    function openEditModal(ev) {
+        document.getElementById('eventModalTitle').textContent = 'Termin bearbeiten';
+        document.getElementById('eventId').value = ev.id;
+        document.getElementById('eventType').value = ev.type;
+        document.getElementById('eventTeam').value = ev.team || (teams[0] || '');
+        document.getElementById('eventOpponent').value = ev.opponent || '';
+        document.getElementById('eventDate').value = ev.date;
+        document.getElementById('eventTime').value = ev.time;
+        document.getElementById('eventEndTime').value = ev.endTime || '';
+        document.getElementById('eventNote').value = ev.note || '';
+        document.getElementById('deleteEventBtn').style.display = 'inline-flex';
+        updateModalUI();
+        eventModal.classList.add('open');
+    }
+
+    document.getElementById('newEventBtn').onclick = () => openNewModal();
+    document.getElementById('closeEventModal').onclick = () => eventModal.classList.remove('open');
+
+    document.getElementById('eventForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const type = eventType.value, date = eventDate.value, time = eventTime.value;
+        if (type === 'Heim' && isHallBlocked(date, time)) {
+            alert('Achtung: In diesem Zeitraum ist die Halle gesperrt! Bitte wähle "Auswärtsspiel" oder eine andere Uhrzeit.');
+            return;
+        }
+        const id = document.getElementById('eventId').value || Date.now().toString();
+        const newEvent = {
+            id, type,
+            team: type === 'Sperre' ? '' : document.getElementById('eventTeam').value,
+            opponent: type === 'Sperre' ? 'Halle gesperrt' : document.getElementById('eventOpponent').value.trim(),
+            date, time,
+            endTime: type === 'Sperre' ? document.getElementById('eventEndTime').value : '',
+            note: document.getElementById('eventNote').value.trim()
+        };
+        syncStatus.textContent = 'Speichere...';
+        await set(ref(db, `etb_tt/events/${id}`), newEvent);
+        eventModal.classList.remove('open');
+    };
+
+    document.getElementById('deleteEventBtn').onclick = async () => {
+        const id = document.getElementById('eventId').value;
+        if (confirm('Termin wirklich löschen?')) {
+            syncStatus.textContent = 'Lösche...';
+            await remove(ref(db, `etb_tt/events/${id}`));
+            eventModal.classList.remove('open');
+        }
+    };
+
+    const exportModal = document.getElementById('exportModal');
+    document.getElementById('exportBtn').onclick = () => exportModal.classList.add('open');
+    document.getElementById('closeExportModal').onclick = () => exportModal.classList.remove('open');
+
+    document.getElementById('exportExcelBtn').onclick = () => {
+        const rows = events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(ev => ({
+            Datum: ev.date, Uhrzeit: ev.time, Typ: ev.type, ETB_Mannschaft: ev.team,
+            Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '', Bemerkung: ev.note
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Termine');
+        XLSX.writeFile(wb, `ETB_TT_Termine_${currentDate.getFullYear()}.xlsx`);
+        exportModal.classList.remove('open');
+    };
+
+    document.getElementById('exportPdfBtn').onclick = () => {
+        const prevView = currentView;
+        currentView = 'month'; render(); exportModal.classList.remove('open');
+        const opt = {
+            margin: 10,
+            filename: `ETB_TT_Monatskalender_${monthNames[currentDate.getMonth()]}_${currentDate.getFullYear()}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+        };
+        html2pdf().set(opt).from(document.getElementById('calendarExportArea')).save().then(() => {
+            currentView = prevView; render();
+        });
+    };
+</script>
+</body>
+</html>
