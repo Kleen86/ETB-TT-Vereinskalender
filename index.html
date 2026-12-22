@@ -55,7 +55,7 @@
             z-index: 100;
             border-bottom: 3px solid #ffffff;
         }
-        .header-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+        .header-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; flex: 1; }
         .burger-btn {
             background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.45);
             color: #ffffff; font-size: 1.25rem; cursor: pointer; padding: 0.3rem 0.6rem;
@@ -63,8 +63,29 @@
         }
         .burger-btn:hover { background: rgba(255,255,255,0.28); }
         header h1 {
-            font-size: clamp(0.95rem, 2.3vw, 1.2rem); font-weight: 800; letter-spacing: 0.01em;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            font-size: clamp(0.92rem, 2.3vw, 1.2rem);
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            line-height: 1.15;
+            display: flex;
+            flex-direction: row;
+            align-items: baseline;
+            gap: 0.45rem;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .header-club-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+        .header-subtitle {
+            font-size: 0.78rem;
+            font-weight: 600;
+            opacity: 0.94;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
         .header-right { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
 
@@ -314,7 +335,10 @@
 <header>
     <div class="header-left">
         <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
-        <h1 id="headerTitle">Elsflether TB 1862 Vereinskalender</h1>
+        <h1 id="headerTitle">
+            <span class="header-club-name" id="headerClubName">Elsflether TB 1862</span>
+            <span class="header-subtitle" id="headerSubtitle">Vereinskalender</span>
+        </h1>
     </div>
     <div class="header-right">
         <span class="sync-status" id="syncStatus">Live</span>
@@ -486,6 +510,7 @@
     const logoRef = ref(db, 'etb_tt/logo');
 
     const DEFAULT_CLUB = 'Elsflether TB 1862';
+    const LOCAL_CLUB_KEY = 'etb_tt_club_state_v1';
     let clubName = DEFAULT_CLUB;
     let clubLocked = true;
     let pendingClubWrite = false;
@@ -496,6 +521,22 @@
 
     const syncStatus = document.getElementById('syncStatus');
     const clubFeedback = document.getElementById('clubFeedback');
+
+    function readLocalClubState() {
+        try {
+            const raw = localStorage.getItem(LOCAL_CLUB_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.locked === 'boolean') return parsed;
+        } catch (_) {}
+        return null;
+    }
+
+    function writeLocalClubState(state) {
+        try {
+            localStorage.setItem(LOCAL_CLUB_KEY, JSON.stringify(state));
+        } catch (_) {}
+    }
 
     function setLiveStatus(isConnected) {
         syncStatus.textContent = 'Live';
@@ -512,6 +553,28 @@
 
     function getDisplayClubName() {
         return clubLocked && clubName ? clubName : 'Vereinskalender';
+    }
+
+    function updateHeaderLayout() {
+        const titleContainer = document.getElementById('headerTitle');
+        const clubEl = document.getElementById('headerClubName');
+        const subEl = document.getElementById('headerSubtitle');
+        const hasClub = Boolean(clubLocked && clubName);
+
+        subEl.style.display = hasClub ? 'inline' : 'none';
+        titleContainer.style.flexDirection = 'row';
+        titleContainer.style.alignItems = 'baseline';
+        titleContainer.style.gap = '0.45rem';
+
+        if (!hasClub) return;
+
+        const fitsOneLine = titleContainer.scrollWidth <= titleContainer.clientWidth + 2;
+        if (!fitsOneLine) {
+            titleContainer.style.flexDirection = 'column';
+            titleContainer.style.alignItems = 'flex-start';
+            titleContainer.style.gap = '0.04rem';
+            clubEl.style.maxWidth = '100%';
+        }
     }
 
     function renderClubControls() {
@@ -542,11 +605,12 @@
                 pendingClubWrite = true;
                 clubName = '';
                 clubLocked = false;
+                writeLocalClubState({ name: '', locked: false });
                 applyClubBranding();
                 try {
                     await set(clubStateRef, { name: '', locked: false });
                 } catch (err) {
-                    clubFeedback.textContent = 'Fehler beim Löschen in Firebase (Regeln prüfen).';
+                    clubFeedback.textContent = 'Fehler beim Löschen in Firebase (lokal gelöscht).';
                 } finally {
                     pendingClubWrite = false;
                 }
@@ -562,16 +626,20 @@
 
     function applyClubBranding() {
         const activeLabel = getDisplayClubName();
-        const titleText = clubLocked && clubName ? `${clubName} Vereinskalender` : 'Vereinskalender';
+        const hasClub = Boolean(clubLocked && clubName);
+        const titleText = hasClub ? `${clubName} Vereinskalender` : 'Vereinskalender';
         document.title = titleText;
-        document.getElementById('headerTitle').textContent = titleText;
-        document.getElementById('teamsHeading').textContent = clubLocked && clubName ? `Mannschaften (${clubName})` : 'Mannschaften';
-        document.getElementById('eventTeamLabel').textContent = clubLocked && clubName ? `${clubName} Mannschaft` : 'Mannschaft';
+        document.getElementById('headerClubName').textContent = hasClub ? clubName : 'Vereinskalender';
+        document.getElementById('teamsHeading').textContent = hasClub ? `Mannschaften (${clubName})` : 'Mannschaften';
+        document.getElementById('eventTeamLabel').textContent = hasClub ? `${clubName} Mannschaft` : 'Mannschaft';
         document.getElementById('headerLogoWrap').title = `Vereinswappen ${activeLabel}`;
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(activeLabel);
+        updateHeaderLayout();
         renderClubControls();
         render();
     }
+
+    window.addEventListener('resize', updateHeaderLayout);
 
     document.getElementById('saveClubBtn').onclick = async () => {
         if (clubLocked && clubName) return;
@@ -586,14 +654,12 @@
         clubName = val;
         clubLocked = true;
         input.value = '';
+        writeLocalClubState({ name: val, locked: true });
         applyClubBranding();
         try {
             await set(clubStateRef, { name: val, locked: true });
         } catch (err) {
-            clubLocked = false;
-            clubName = '';
-            clubFeedback.textContent = 'Speichern fehlgeschlagen (Firebase-Regeln prüfen).';
-            applyClubBranding();
+            clubFeedback.textContent = 'Firebase-Speichern fehlgeschlagen (lokal gespeichert).';
         } finally {
             pendingClubWrite = false;
             renderClubControls();
@@ -604,17 +670,32 @@
         if (pendingClubWrite) return;
         const state = snapshot.val();
         if (state === null) {
-            clubName = DEFAULT_CLUB;
-            clubLocked = true;
-            set(clubStateRef, { name: DEFAULT_CLUB, locked: true }).catch(() => {});
+            const local = readLocalClubState();
+            if (local) {
+                clubName = local.locked && local.name ? String(local.name).trim() : '';
+                clubLocked = local.locked && clubName.length > 0;
+            } else {
+                clubName = DEFAULT_CLUB;
+                clubLocked = true;
+                writeLocalClubState({ name: DEFAULT_CLUB, locked: true });
+                set(clubStateRef, { name: DEFAULT_CLUB, locked: true }).catch(() => {});
+            }
         } else {
             const parsedName = state.name ? String(state.name).trim() : '';
             clubLocked = state.locked === true && parsedName.length > 0;
             clubName = clubLocked ? parsedName : '';
+            writeLocalClubState({ name: clubName, locked: clubLocked });
         }
+        clubFeedback.textContent = '';
         applyClubBranding();
     }, () => {
-        clubFeedback.textContent = 'Lesefehler bei Firebase Realtime Database.';
+        const local = readLocalClubState();
+        if (local) {
+            clubName = local.locked && local.name ? String(local.name).trim() : '';
+            clubLocked = local.locked && clubName.length > 0;
+            applyClubBranding();
+        }
+        clubFeedback.textContent = 'Lesefehler bei Firebase Realtime Database (lokaler Fallback aktiv).';
     });
 
     function applyLogo(dataUrl) {
@@ -842,7 +923,11 @@
 
     const sidebar = document.getElementById('sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
-    const toggleSidebar = (open) => { sidebar.classList.toggle('open', open); sidebarOverlay.style.display = open ? 'block' : 'none'; };
+    const toggleSidebar = (open) => {
+        sidebar.classList.toggle('open', open);
+        sidebarOverlay.style.display = open ? 'block' : 'none';
+        if (open) updateHeaderLayout();
+    };
     document.getElementById('openSidebar').onclick = () => toggleSidebar(true);
     document.getElementById('closeSidebar').onclick = () => toggleSidebar(false);
     sidebarOverlay.onclick = () => toggleSidebar(false);
