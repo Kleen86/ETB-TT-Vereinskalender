@@ -87,11 +87,9 @@
         appId: "1:661167104896:web:2811bc38be441467115765"
     };
 
-    // Optional: GitHub-Ordner vereine/ nur zum Lesen (kein Token nötig)
-    const GITHUB_OWNER = "";
-    const GITHUB_REPO = "";
-    // Optional: Mail-Webhook (z. B. Google Apps Script Web-App oder EmailJS-Proxy), falls gewünscht
-    const MAIL_WEBHOOK_URL = "";
+    const GITHUB_OWNER = "Kleen86";
+    const GITHUB_REPO = "ETB-TT-Vereinskalender";
+    const MAIL_WEBHOOK_URL = ""; // Optionaler Mail-Webhook (z. B. Google Apps Script Web-App)
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -118,22 +116,37 @@
 
     async function loadKnownClubs() {
         const map = new Map();
-        if (GITHUB_OWNER && GITHUB_REPO) {
-            try {
-                const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/vereine`);
-                if (res.ok) {
-                    const files = await res.json();
+
+        try {
+            const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/vereine`);
+            if (res.ok) {
+                const files = await res.json();
+                if (Array.isArray(files)) {
                     for (const f of files) {
-                        if (!f.name.endsWith(".json")) continue;
+                        if (!f.name?.endsWith(".json") || !f.download_url) continue;
                         const raw = await fetch(f.download_url);
                         if (raw.ok) {
                             const data = await raw.json();
-                            if (data.clubId && data.clubName) map.set(data.clubId, data);
+                            if (data?.clubId && data?.clubName) {
+                                map.set(data.clubId, { clubId: data.clubId, clubName: data.clubName });
+                            }
                         }
                     }
                 }
-            } catch (_) {}
-        }
+            }
+        } catch (_) {}
+
+        try {
+            const snap = await get(ref(db, "clubs"));
+            const clubsObj = snap.val() || {};
+            Object.entries(clubsObj).forEach(([clubId, clubObj]) => {
+                const name = clubObj?.meta?.clubName;
+                if (clubId && name && !map.has(clubId)) {
+                    map.set(clubId, { clubId, clubName: name });
+                }
+            });
+        } catch (_) {}
+
         knownClubs = Array.from(map.values());
     }
 
@@ -144,7 +157,7 @@
         if (!q || !matches.length) {
             clubResults.classList.remove("open");
             selectedClub = null;
-            clubRoleHint.textContent = q ? "Neuer Verein → Erstnutzer erhält Admin-Rechte." : "Neuer Verein → Erstnutzer erhält Admin-Rechte.";
+            clubRoleHint.textContent = "Neuer Verein → Erstnutzer erhält Admin-Rechte.";
             return;
         }
         matches.forEach(c => {
