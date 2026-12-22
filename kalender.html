@@ -163,7 +163,7 @@
         .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; }
         .field-group { display: flex; flex-direction: column; gap: 0.3rem; }
         .field-group label { font-size: 0.8rem; font-weight: 700; color: var(--text); }
-        .field-group input {
+        .field-group input, .field-group select {
             padding: 0.54rem 0.68rem; border: 1px solid var(--crest-border); border-radius: 8px;
             font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
         }
@@ -435,6 +435,12 @@
                         <label for="profileBirthDate">Geburtsdatum</label>
                         <input type="date" id="profileBirthDate">
                     </div>
+                    <div class="field-group">
+                        <label for="profileTeam">Mannschaft</label>
+                        <select id="profileTeam">
+                            <option value="">Keine Zuordnung</option>
+                        </select>
+                    </div>
                 </div>
                 <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
                     <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
@@ -581,7 +587,7 @@
     let clubId = null;
     let clubName = 'Verein';
     let currentRole = 'reader';
-    let profileData = { firstName: '', lastName: '', birthDate: '', email: '' };
+    let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
     let teams = [];
     let events = [];
     let currentView = 'week';
@@ -665,9 +671,10 @@
         const firstName = document.getElementById('profileFirstName').value.trim();
         const lastName = document.getElementById('profileLastName').value.trim();
         const birthDate = document.getElementById('profileBirthDate').value;
+        const team = document.getElementById('profileTeam').value;
 
         try {
-            const payload = { firstName, lastName, birthDate };
+            const payload = { firstName, lastName, birthDate, team };
             await update(ref(db, `users/${currentUser.uid}`), payload);
             if (clubId) {
                 await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
@@ -934,10 +941,14 @@
 
     function renderTeams() {
         const list = document.getElementById('teamList');
-        const select = document.getElementById('eventTeam');
-        const previousSelection = select.value;
+        const eventSelect = document.getElementById('eventTeam');
+        const profileSelect = document.getElementById('profileTeam');
+        const previousEventSelection = eventSelect.value;
+        const desiredProfileTeam = profileSelect.value || profileData.team || '';
+
         list.innerHTML = '';
-        select.innerHTML = '';
+        eventSelect.innerHTML = '';
+        profileSelect.innerHTML = '<option value="">Keine Zuordnung</option>';
 
         teams.forEach((team, idx) => {
             const li = document.createElement('li');
@@ -982,10 +993,22 @@
 
             const opt = document.createElement('option');
             opt.value = team; opt.textContent = team;
-            select.appendChild(opt);
+            eventSelect.appendChild(opt);
+
+            const profOpt = document.createElement('option');
+            profOpt.value = team; profOpt.textContent = team;
+            profileSelect.appendChild(profOpt);
         });
 
-        if (previousSelection && teams.includes(previousSelection)) select.value = previousSelection;
+        if (previousEventSelection && teams.includes(previousEventSelection)) eventSelect.value = previousEventSelection;
+
+        if (desiredProfileTeam && !teams.includes(desiredProfileTeam)) {
+            const legacyOpt = document.createElement('option');
+            legacyOpt.value = desiredProfileTeam;
+            legacyOpt.textContent = `${desiredProfileTeam} (nicht mehr in Liste)`;
+            profileSelect.appendChild(legacyOpt);
+        }
+        profileSelect.value = desiredProfileTeam;
     }
 
     document.getElementById('addTeamBtn').onclick = () => {
@@ -1005,7 +1028,9 @@
             const tr = document.createElement('tr');
             const tdEmail = document.createElement('td');
             const fullName = `${m.firstName || ''} ${m.lastName || ''}`.trim();
-            tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
+            const baseLabel = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
+            tdEmail.textContent = m.team ? `${baseLabel} · ${m.team}` : baseLabel;
+
             const tdRole = document.createElement('td');
             const sel = document.createElement('select');
             [['admin', 'Admin'], ['captain', 'Captain'], ['reader', 'Leser']].forEach(([val, label]) => {
@@ -1274,12 +1299,14 @@
             email: user.email || uData.email || '',
             firstName: uData.firstName || mData.firstName || '',
             lastName: uData.lastName || mData.lastName || '',
-            birthDate: uData.birthDate || mData.birthDate || ''
+            birthDate: uData.birthDate || mData.birthDate || '',
+            team: uData.team || mData.team || ''
         };
         document.getElementById('profileEmail').value = profileData.email;
         document.getElementById('profileFirstName').value = profileData.firstName;
         document.getElementById('profileLastName').value = profileData.lastName;
         document.getElementById('profileBirthDate').value = profileData.birthDate;
+        document.getElementById('profileTeam').value = profileData.team;
 
         updateHeaderTitle();
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
