@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Elsflether TB 1862 Vereinskalender</title>
+    <title>Vereinskalender</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
@@ -417,14 +417,14 @@
     <div class="header-left">
         <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
         <h1 id="headerTitle">
-            <span class="header-club-name" id="headerClubName">Elsflether TB 1862</span>
+            <span class="header-club-name" id="headerClubName">Verein</span>
             <span class="header-subtitle" id="headerSubtitle">Vereinskalender</span>
         </h1>
     </div>
     <div class="header-right">
         <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
             <img id="headerLogoImg" alt="Vereinslogo">
-            <span class="logo-fallback" id="headerLogoFallback">ETB</span>
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
         </div>
     </div>
 </header>
@@ -476,7 +476,7 @@
         <div id="clubSavedContainer"></div>
         <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Ändern zuerst löschen)</label>
         <div class="club-row">
-            <input type="text" id="clubInput" placeholder="z.B. Elsflether TB 1862" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            <input type="text" id="clubInput" placeholder="z.B. Verein" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
         </div>
         <div class="club-feedback" id="clubFeedback"></div>
@@ -598,11 +598,12 @@
     const eventsRef = ref(db, 'etb_tt/events');
     const logoRef = ref(db, 'etb_tt/logo');
 
-    const DEFAULT_CLUB = 'Elsflether TB 1862';
-    const LOCAL_CLUB_KEY = 'etb_tt_club_state_v1';
+    const DEFAULT_CLUB = 'Verein';
+    const LOCAL_CLUB_KEY = 'verein_club_state_v1';
     let clubName = DEFAULT_CLUB;
     let clubLocked = true;
     let pendingClubWrite = false;
+    let isConnected = false;
     let teams = [];
     let events = [];
     let currentView = 'week';
@@ -627,10 +628,17 @@
         } catch (_) {}
     }
 
-    function setLiveStatus(isConnected) {
+    function updateDocumentTitle() {
+        const hasClub = Boolean(clubLocked && clubName);
+        document.title = (isConnected && hasClub) ? `${clubName} Vereinskalender` : 'Vereinskalender';
+    }
+
+    function setLiveStatus(connected) {
+        isConnected = Boolean(connected);
         syncStatus.textContent = 'Live';
-        syncStatus.classList.toggle('online', Boolean(isConnected));
+        syncStatus.classList.toggle('online', isConnected);
         syncStatus.classList.toggle('offline', !isConnected);
+        updateDocumentTitle();
     }
 
     onValue(connectedRef, (snap) => setLiveStatus(snap.val() === true));
@@ -641,7 +649,7 @@
     }
 
     function getDisplayClubName() {
-        return clubLocked && clubName ? clubName : 'Vereinskalender';
+        return clubLocked && clubName ? clubName : 'Verein';
     }
 
     function renderClubControls() {
@@ -694,9 +702,8 @@
     function applyClubBranding() {
         const activeLabel = getDisplayClubName();
         const hasClub = Boolean(clubLocked && clubName);
-        const titleText = hasClub ? `${clubName} Vereinskalender` : 'Vereinskalender';
-        document.title = titleText;
-        document.getElementById('headerClubName').textContent = hasClub ? clubName : 'Vereinskalender';
+        updateDocumentTitle();
+        document.getElementById('headerClubName').textContent = hasClub ? clubName : 'Verein';
         document.getElementById('headerSubtitle').style.display = hasClub ? 'inline' : 'none';
         document.getElementById('teamsHeading').textContent = hasClub ? `Mannschaften (${clubName})` : 'Mannschaften';
         document.getElementById('eventTeamLabel').textContent = hasClub ? `${clubName} Mannschaft` : 'Mannschaft';
