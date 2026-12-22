@@ -112,9 +112,10 @@
             background: var(--surface); color: var(--crest-dark); font-weight: 600; cursor: pointer;
             font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease;
         }
-        .btn:hover { background: var(--crest-soft); border-color: var(--crest-blue); }
+        .btn:hover:not(:disabled) { background: var(--crest-soft); border-color: var(--crest-blue); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .btn-primary { background: var(--crest-blue); color: #ffffff; border-color: var(--crest-blue); }
-        .btn-primary:hover { background: var(--crest-dark); border-color: var(--crest-dark); }
+        .btn-primary:hover:not(:disabled) { background: var(--crest-dark); border-color: var(--crest-dark); }
 
         /* Aktive Ansicht bleibt dunkel (auch bei Hover) */
         .view-btn.btn-active,
@@ -125,7 +126,7 @@
         }
 
         .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
-        .btn-danger:hover { background: #b91c1c; }
+        .btn-danger:hover:not(:disabled) { background: #b91c1c; }
 
         /* Legende */
         .legend {
@@ -149,16 +150,19 @@
         .settings-section { margin-bottom: 1.25rem; padding-bottom: 1.05rem; border-bottom: 1px solid var(--crest-soft); }
         .settings-section h3 { font-size: 0.93rem; color: var(--crest-dark); margin-bottom: 0.45rem; }
         .club-row { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
-        .club-list { list-style: none; margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.4rem; }
-        .club-item {
-            display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
-            padding: 0.42rem 0.6rem; border-radius: 8px; border: 1px solid var(--crest-border);
-            background: #ffffff; font-size: 0.85rem;
-        }
-        .club-item.active { background: var(--crest-soft); border-color: var(--crest-blue); font-weight: 700; }
-        .club-select-btn {
-            background: none; border: none; color: inherit; font: inherit; text-align: left;
-            cursor: pointer; flex: 1; padding: 0.1rem 0;
+        .club-saved-row {
+            margin-top: 0.65rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.55rem 0.7rem;
+            border-radius: 8px;
+            border: 1px solid var(--crest-blue);
+            background: var(--crest-soft);
+            font-weight: 700;
+            font-size: 0.88rem;
+            color: var(--crest-dark);
         }
 
         .logo-preview-box {
@@ -353,16 +357,12 @@
 
     <div class="settings-section">
         <h3>Verein</h3>
-        <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Aktiver Verein (für Header, Mannschaften &amp; Export)</label>
+        <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Löschen zuerst entfernen)</label>
         <div class="club-row">
             <input type="text" id="clubInput" placeholder="z.B. Elsflether TB 1862" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
         </div>
-        <div class="club-row">
-            <input type="text" id="newClubInput" placeholder="Weiteren Verein hinzufügen..." style="flex:1; padding:0.44rem; border:1px solid var(--crest-border); border-radius:8px; background:#ffffff;">
-            <button type="button" class="btn" id="addClubBtn">+ Verein</button>
-        </div>
-        <ul class="club-list" id="clubList"></ul>
+        <div id="clubSavedContainer"></div>
     </div>
 
     <div class="settings-section">
@@ -472,15 +472,14 @@
     getAnalytics(app);
     const db = getDatabase(app);
     const connectedRef = ref(db, '.info/connected');
-    const clubsRef = ref(db, 'etb_tt/clubs');
-    const activeClubRef = ref(db, 'etb_tt/activeClub');
+    const clubRef = ref(db, 'etb_tt/clubName');
     const teamsRef = ref(db, 'etb_tt/teams');
     const eventsRef = ref(db, 'etb_tt/events');
     const logoRef = ref(db, 'etb_tt/logo');
 
     const DEFAULT_CLUB = 'Elsflether TB 1862';
-    let clubs = [DEFAULT_CLUB];
-    let activeClub = DEFAULT_CLUB;
+    let clubName = DEFAULT_CLUB;
+    let clubLocked = true;
     let teams = [];
     let events = [];
     let currentView = 'week';
@@ -497,87 +496,79 @@
     onValue(connectedRef, (snap) => setLiveStatus(snap.val() === true));
 
     function getClubShortCode(name) {
-        const words = (name || DEFAULT_CLUB).trim().split(/\s+/).filter(w => !/^\d+$/.test(w));
-        return (words.map(w => w[0]).join('').slice(0, 3) || 'ETB').toUpperCase();
+        const words = (name || 'Verein').trim().split(/\s+/).filter(w => !/^\d+$/.test(w));
+        return (words.map(w => w[0]).join('').slice(0, 3) || 'V').toUpperCase();
+    }
+
+    function getDisplayClubName() {
+        return clubLocked && clubName ? clubName : 'Vereinskalender';
+    }
+
+    function renderClubControls() {
+        const input = document.getElementById('clubInput');
+        const saveBtn = document.getElementById('saveClubBtn');
+        const container = document.getElementById('clubSavedContainer');
+        container.innerHTML = '';
+
+        if (clubLocked && clubName) {
+            input.value = clubName;
+            input.disabled = true;
+            saveBtn.disabled = true;
+
+            const row = document.createElement('div');
+            row.className = 'club-saved-row';
+
+            const label = document.createElement('span');
+            label.textContent = clubName;
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger';
+            delBtn.style.padding = '0.25rem 0.6rem';
+            delBtn.style.fontSize = '0.78rem';
+            delBtn.textContent = 'Löschen';
+            delBtn.onclick = async () => {
+                await set(clubRef, '');
+            };
+
+            row.append(label, delBtn);
+            container.appendChild(row);
+        } else {
+            input.value = '';
+            input.disabled = false;
+            saveBtn.disabled = false;
+        }
     }
 
     function applyClubBranding() {
-        const titleText = `${activeClub} Vereinskalender`;
+        const activeLabel = getDisplayClubName();
+        const titleText = clubLocked && clubName ? `${clubName} Vereinskalender` : 'Vereinskalender';
         document.title = titleText;
         document.getElementById('headerTitle').textContent = titleText;
-        document.getElementById('teamsHeading').textContent = `Mannschaften (${activeClub})`;
-        document.getElementById('eventTeamLabel').textContent = `${activeClub} Mannschaft`;
-        document.getElementById('clubInput').value = activeClub;
-        document.getElementById('headerLogoWrap').title = `Vereinswappen ${activeClub}`;
-        document.getElementById('headerLogoFallback').textContent = getClubShortCode(activeClub);
-        renderClubs();
+        document.getElementById('teamsHeading').textContent = clubLocked && clubName ? `Mannschaften (${clubName})` : 'Mannschaften';
+        document.getElementById('eventTeamLabel').textContent = clubLocked && clubName ? `${clubName} Mannschaft` : 'Mannschaft';
+        document.getElementById('headerLogoWrap').title = `Vereinswappen ${activeLabel}`;
+        document.getElementById('headerLogoFallback').textContent = getClubShortCode(activeLabel);
+        renderClubControls();
         render();
     }
 
-    function renderClubs() {
-        const list = document.getElementById('clubList');
-        list.innerHTML = '';
-        clubs.forEach((club) => {
-            const li = document.createElement('li');
-            li.className = 'club-item' + (club === activeClub ? ' active' : '');
-
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'club-select-btn';
-            btn.textContent = club;
-            btn.onclick = () => set(activeClubRef, club);
-
-            li.appendChild(btn);
-
-            if (clubs.length > 1) {
-                const del = document.createElement('button');
-                del.type = 'button';
-                del.className = 'btn';
-                del.style.padding = '0.15rem 0.45rem';
-                del.textContent = '✕';
-                del.onclick = async () => {
-                    const remaining = clubs.filter(c => c !== club);
-                    await set(clubsRef, remaining);
-                    if (activeClub === club) await set(activeClubRef, remaining[0]);
-                };
-                li.appendChild(del);
-            }
-            list.appendChild(li);
-        });
-    }
-
     document.getElementById('saveClubBtn').onclick = async () => {
+        if (clubLocked && clubName) return;
         const val = document.getElementById('clubInput').value.trim();
         if (!val) return;
-        const oldClub = activeClub;
-        const updatedClubs = clubs.includes(val)
-            ? clubs
-            : clubs.map(c => (c === oldClub ? val : c));
-        if (!updatedClubs.includes(val)) updatedClubs.push(val);
-        await set(clubsRef, updatedClubs);
-        await set(activeClubRef, val);
+        await set(clubRef, val);
     };
 
-    document.getElementById('addClubBtn').onclick = async () => {
-        const input = document.getElementById('newClubInput');
-        const val = input.value.trim();
-        if (!val) return;
-        const updatedClubs = clubs.includes(val) ? clubs : [...clubs, val];
-        input.value = '';
-        await set(clubsRef, updatedClubs);
-        await set(activeClubRef, val);
-    };
-
-    onValue(clubsRef, (snapshot) => {
-        const data = snapshot.val();
-        const parsed = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
-        clubs = parsed.length ? parsed : [activeClub || DEFAULT_CLUB];
-        renderClubs();
-    });
-
-    onValue(activeClubRef, (snapshot) => {
-        activeClub = snapshot.val() || DEFAULT_CLUB;
-        if (!clubs.includes(activeClub)) clubs = [activeClub, ...clubs.filter(c => c !== activeClub)];
+    onValue(clubRef, (snapshot) => {
+        const val = snapshot.val();
+        if (val === null) {
+            clubName = DEFAULT_CLUB;
+            clubLocked = true;
+        } else {
+            clubName = String(val).trim();
+            clubLocked = clubName.length > 0;
+        }
         applyClubBranding();
     });
 
@@ -676,7 +667,7 @@
         else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
         else div.classList.add('event-sperre');
 
-        const teamLabel = ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || activeClub);
+        const teamLabel = ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || getDisplayClubName());
 
         const teamSpan = document.createElement('span');
         teamSpan.className = 'event-team';
@@ -904,7 +895,7 @@
         }
         const id = document.getElementById('eventId').value || Date.now().toString();
         const newEvent = {
-            id, type, club: activeClub,
+            id, type, club: getDisplayClubName(),
             team: type === 'Sperre' ? '' : document.getElementById('eventTeam').value,
             opponent: type === 'Sperre' ? 'Halle gesperrt' : document.getElementById('eventOpponent').value.trim(),
             date, time,
@@ -932,6 +923,7 @@
     document.getElementById('closeExportModal').onclick = () => exportModal.classList.remove('open');
 
     document.getElementById('exportExcelBtn').onclick = () => {
+        const activeClub = getDisplayClubName();
         const rows = events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(ev => ({
             Datum: ev.date, Uhrzeit: ev.time, Typ: ev.type, Verein: ev.club || activeClub,
             Mannschaft: ev.team, Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '', Bemerkung: ev.note
@@ -944,6 +936,7 @@
     };
 
     document.getElementById('exportPdfBtn').onclick = () => {
+        const activeClub = getDisplayClubName();
         const prevView = currentView;
         currentView = 'month'; render(); exportModal.classList.remove('open');
         const opt = {
