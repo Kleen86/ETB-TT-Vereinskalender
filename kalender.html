@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinskalender</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --crest-blue: #0b5ba8; --crest-dark: #08437d; --crest-mid: #1d70b8;
+            --crest-soft: #eef5fc; --crest-border: #c5dcf2; --surface: #ffffff;
+            --text: #0c2d4e; --text-muted: #547291;
+            --heim-bg: #dcfce7; --heim-border: #16a34a; --heim-text: #14532d;
+            --auswaerts-bg: #fef9c3; --auswaerts-border: #ca8a04; --auswaerts-text: #713f12;
+            --sperre-bg: #fee2e2; --sperre-border: #dc2626; --sperre-text: #7f1d1d;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
+        body { background: linear-gradient(180deg, #e7f1fb 0%, #f7faff 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        header {
+            background: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            color: #fff; padding: 0.65rem 1.25rem; display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 3px solid #fff; position: sticky; top: 0; z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 0.75rem; }
+        .burger-btn { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.45); color: #fff; font-size: 1.25rem; cursor: pointer; padding: 0.3rem 0.6rem; border-radius: 9px; }
+        .role-pill { font-size: 0.75rem; font-weight: 700; padding: 0.24rem 0.6rem; border-radius: 999px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.45); }
+        .toolbar { background: #fff; padding: 0.7rem 1.25rem; border-bottom: 1px solid var(--crest-border); display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; justify-content: space-between; }
+        .toolbar-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+        .btn { padding: 0.45rem 0.85rem; border-radius: 9px; border: 1px solid var(--crest-border); background: #fff; color: var(--crest-dark); font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+        .btn-primary { background: var(--crest-blue); color: #fff; border-color: var(--crest-blue); }
+        .btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+        .view-btn.btn-active { background: #062c54; color: #fff; border-color: #062c54; }
+        main { flex: 1; padding: 0.75rem 1.25rem 1.35rem; max-width: 1400px; width: 100%; margin: 0 auto; }
+        .calendar-card { background: #fff; border-radius: 14px; border: 1.5px solid var(--crest-border); overflow: hidden; }
+        .nav-tabs { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.2rem; }
+        .nav-tab-btn { text-align: left; padding: 0.65rem 0.85rem; border-radius: 9px; border: 1px solid var(--crest-border); background: var(--crest-soft); color: var(--crest-dark); font-weight: 700; cursor: pointer; }
+        .nav-tab-btn.active { background: var(--crest-blue); color: #fff; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(8,67,125,0.35); z-index: 200; display: none; }
+        .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 90vw; background: #fff; z-index: 201; transform: translateX(-100%); transition: transform 0.25s; padding: 1.25rem; overflow-y: auto; }
+        .sidebar.open { transform: translateX(0); }
+        .settings-panel { background: #fff; border-radius: 14px; border: 1.5px solid var(--crest-border); padding: 1.25rem; display: none; flex-direction: column; gap: 1.2rem; }
+        .settings-panel.active { display: flex; }
+        table.users-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+        table.users-table th, table.users-table td { padding: 0.55rem; border-bottom: 1px solid var(--crest-border); text-align: left; }
+        .week-list { display: flex; flex-direction: column; }
+        .week-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); min-height: 76px; border-bottom: 1px solid var(--crest-border); cursor: pointer; }
+        .week-day-label { padding: 0.55rem 0.7rem; background: var(--crest-soft); border-right: 1px solid var(--crest-border); font-weight: 700; color: var(--crest-dark); }
+        .week-row-events { padding: 0.45rem 0.65rem; display: flex; flex-direction: column; gap: 0.35rem; }
+        .event-ticket { padding: 0.35rem 0.6rem; border-radius: 6px; border-left: 3px solid; display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; }
+        .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
+        .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
+        .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(8,67,125,0.42); z-index: 300; display: none; align-items: center; justify-content: center; padding: 1rem; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 470px; padding: 1.3rem; }
+        .form-group { margin-bottom: 0.8rem; display: flex; flex-direction: column; gap: 0.25rem; }
+        .form-group input, .form-group select, .form-group textarea { padding: 0.5rem; border: 1px solid var(--crest-border); border-radius: 8px; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-left">
+        <button class="burger-btn" id="openSidebar">☰</button>
+        <div>
+            <div id="clubTitle" style="font-weight:800; font-size:1.1rem;">Vereinskalender</div>
+            <div id="userEmailLabel" style="font-size:0.78rem; opacity:0.9;"></div>
+        </div>
+    </div>
+    <span class="role-pill" id="roleBadge">Leserecht</span>
+</header>
+
+<div class="toolbar">
+    <div class="toolbar-group">
+        <button class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
+        <button class="btn" id="exportExcelBtn">Excel Export</button>
+    </div>
+    <div class="toolbar-group">
+        <button class="btn" id="prevBtn">◀</button>
+        <button class="btn" id="todayBtn">Heute</button>
+        <button class="btn" id="nextBtn">▶</button>
+        <span id="periodLabel" style="font-weight:700; min-width:160px; text-align:center;"></span>
+    </div>
+    <div class="toolbar-group">
+        <button class="btn view-btn" data-view="day">Tag</button>
+        <button class="btn view-btn btn-active" data-view="week">Woche</button>
+        <button class="btn view-btn" data-view="month">Monat</button>
+    </div>
+</div>
+
+<main>
+    <div class="calendar-card" id="calendarView">
+        <div id="calendarContainer"></div>
+    </div>
+
+    <section class="settings-panel" id="settingsView">
+        <h2>Vereins- & Zugriffsverwaltung (Admin)</h2>
+        <div>
+            <h3>Mannschaften</h3>
+            <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+                <input type="text" id="newTeamInput" placeholder="z. B. 1. Herren">
+                <button class="btn btn-primary" id="addTeamBtn">Hinzufügen</button>
+            </div>
+            <ul id="teamList" style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.35rem; list-style:none;"></ul>
+        </div>
+        <div>
+            <h3>Registrierte Vereinsmitglieder</h3>
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th>E-Mail</th>
+                        <th>Admin</th>
+                        <th>Mannschaftsführer</th>
+                        <th>Leserecht</th>
+                        <th>Aktion</th>
+                    </tr>
+                </thead>
+                <tbody id="membersTableBody"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3>Menü</h3>
+        <button class="btn" id="closeSidebar">✕</button>
+    </div>
+    <div class="nav-tabs">
+        <button class="nav-tab-btn active" id="navCalendar">Vereinskalender</button>
+        <button class="nav-tab-btn" id="navSettings" style="display:none;">Einstellungen</button>
+    </div>
+    <button class="btn btn-danger" id="logoutBtn">Abmelden</button>
+</aside>
+
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <h3>Termin</h3>
+        <form id="eventForm">
+            <input type="hidden" id="eventId">
+            <div class="form-group">
+                <label>Art</label>
+                <select id="eventType">
+                    <option value="Heim">Heimspiel</option>
+                    <option value="Auswärts">Auswärtsspiel</option>
+                    <option value="Sperre">Halle gesperrt</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Mannschaft</label><select id="eventTeam"></select></div>
+            <div class="form-group"><label>Gegner</label><input type="text" id="eventOpponent"></div>
+            <div class="form-group"><label>Datum</label><input type="date" id="eventDate" required></div>
+            <div class="form-group"><label>Startzeit</label><input type="time" id="eventTime" required></div>
+            <div class="form-group"><label>Endzeit (Sperrung)</label><input type="time" id="eventEndTime"></div>
+            <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+                <button type="button" class="btn btn-danger" id="deleteEventBtn" style="margin-right:auto;">Löschen</button>
+                <button type="button" class="btn" id="closeEventModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
+        authDomain: "etb---tt-vereinskalender-2ba3f.firebaseapp.com",
+        databaseURL: "https://etb---tt-vereinskalender-2ba3f-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "etb---tt-vereinskalender-2ba3f",
+        storageBucket: "etb---tt-vereinskalender-2ba3f.firebasestorage.app",
+        messagingSenderId: "661167104896",
+        appId: "1:661167104896:web:2811bc38be441467115765"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let currentUser = null;
+    let currentClubId = null;
+    let currentRole = "reader"; // admin | captain | reader
+    let teams = [];
+    let events = [];
+    let members = {};
+    let currentView = "week";
+    let currentDate = new Date();
+
+    const ROLE_LABELS = { admin: "Admin", captain: "Mannschaftsführer", reader: "Leserecht" };
+
+    function canManageEvents() {
+        return currentRole === "admin" || currentRole === "captain";
+    }
+
+    function applyRolePermissions() {
+        document.getElementById("roleBadge").textContent = ROLE_LABELS[currentRole] || "Leserecht";
+        document.getElementById("navSettings").style.display = currentRole === "admin" ? "block" : "none";
+        document.getElementById("newEventBtn").style.display = canManageEvents() ? "inline-flex" : "none";
+        if (currentRole !== "admin") {
+            switchTab("calendar");
+        }
+    }
+
+    function switchTab(tab) {
+        const isCal = tab === "calendar";
+        document.getElementById("calendarView").style.display = isCal ? "block" : "none";
+        document.getElementById("settingsView").classList.toggle("active", !isCal);
+        document.getElementById("navCalendar").classList.toggle("active", isCal);
+        document.getElementById("navSettings").classList.toggle("active", !isCal);
+        toggleSidebar(false);
+    }
+
+    function toggleSidebar(open) {
+        document.getElementById("sidebar").classList.toggle("open", open);
+        document.getElementById("sidebarOverlay").style.display = open ? "block" : "none";
+    }
+
+    document.getElementById("openSidebar").onclick = () => toggleSidebar(true);
+    document.getElementById("closeSidebar").onclick = () => toggleSidebar(false);
+    document.getElementById("sidebarOverlay").onclick = () => toggleSidebar(false);
+    document.getElementById("navCalendar").onclick = () => switchTab("calendar");
+    document.getElementById("navSettings").onclick = () => { if (currentRole === "admin") switchTab("settings"); };
+    document.getElementById("logoutBtn").onclick = async () => { await signOut(auth); window.location.href = "index.html"; };
+
+    function formatDateISO(d) {
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    }
+    function getMonday(d) {
+        const date = new Date(d);
+        const day = date.getDay();
+        date.setDate(date.getDate() - day + (day === 0 ? -6 : 1));
+        return date;
+    }
+
+    function formatLabel(ev) {
+        if (ev.type === "Sperre") return `Halle gesperrt ${ev.time}${ev.endTime ? " bis " + ev.endTime : ""} Uhr`;
+        if (ev.type === "Auswärts") return `${ev.opponent} - ${ev.team} (${ev.time})`;
+        return `${ev.team} - ${ev.opponent} (${ev.time})`;
+    }
+
+    function renderCalendar() {
+        const container = document.getElementById("calendarContainer");
+        container.innerHTML = "";
+        const monday = getMonday(currentDate);
+        const list = document.createElement("div");
+        list.className = "week-list";
+        const names = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(monday);
+            d.setDate(monday.getDate() + i);
+            const iso = formatDateISO(d);
+            const row = document.createElement("div");
+            row.className = "week-row";
+            const lbl = document.createElement("div");
+            lbl.className = "week-day-label";
+            lbl.textContent = `${names[i]} ${d.getDate()}.${d.getMonth()+1}.`;
+            const evBox = document.createElement("div");
+            evBox.className = "week-row-events";
+            events.filter(e => e.date === iso).forEach(ev => {
+                const t = document.createElement("div");
+                t.className = "event-ticket " + (ev.type === "Heim" ? "event-heim" : ev.type === "Auswärts" ? "event-auswaerts" : "event-sperre");
+                t.textContent = formatLabel(ev);
+                if (canManageEvents()) {
+                    t.onclick = (e) => { e.stopPropagation(); openModal(ev); };
+                }
+                evBox.appendChild(t);
+            });
+            if (canManageEvents()) row.onclick = () => openModal(null, iso);
+            row.append(lbl, evBox);
+            list.appendChild(row);
+        }
+        container.appendChild(list);
+        document.getElementById("periodLabel").textContent = `${monday.getDate()}.${monday.getMonth()+1}.${monday.getFullYear()}`;
+    }
+
+    function renderMembersTable() {
+        const tbody = document.getElementById("membersTableBody");
+        tbody.innerHTML = "";
+        Object.values(members).forEach(m => {
+            const tr = document.createElement("tr");
+            const makeBox = (roleVal) => {
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = m.role === roleVal;
+                cb.onchange = async () => {
+                    await set(ref(db, `clubs/${currentClubId}/members/${m.uid}/role`), roleVal);
+                };
+                return cb;
+            };
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn btn-danger";
+            delBtn.textContent = "Löschen";
+            delBtn.disabled = m.uid === currentUser.uid;
+            delBtn.onclick = async () => {
+                if (!confirm(`${m.email} aus dem Verein entfernen?`)) return;
+                await remove(ref(db, `clubs/${currentClubId}/members/${m.uid}`));
+            };
+            const tdEmail = document.createElement("td"); tdEmail.textContent = m.email;
+            const tdA = document.createElement("td"); tdA.appendChild(makeBox("admin"));
+            const tdC = document.createElement("td"); tdC.appendChild(makeBox("captain"));
+            const tdR = document.createElement("td"); tdR.appendChild(makeBox("reader"));
+            const tdDel = document.createElement("td"); tdDel.appendChild(delBtn);
+            tr.append(tdEmail, tdA, tdC, tdR, tdDel);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openModal(ev = null, dateISO = null) {
+        if (!canManageEvents()) return;
+        document.getElementById("eventId").value = ev?.id || "";
+        document.getElementById("eventType").value = ev?.type || "Heim";
+        document.getElementById("eventTeam").value = ev?.team || teams[0] || "";
+        document.getElementById("eventOpponent").value = ev?.opponent || "";
+        document.getElementById("eventDate").value = ev?.date || dateISO || formatDateISO(currentDate);
+        document.getElementById("eventTime").value = ev?.time || "19:30";
+        document.getElementById("eventEndTime").value = ev?.endTime || "";
+        document.getElementById("deleteEventBtn").style.display = ev ? "inline-flex" : "none";
+        document.getElementById("eventModal").classList.add("open");
+    }
+
+    document.getElementById("newEventBtn").onclick = () => openModal();
+    document.getElementById("closeEventModal").onclick = () => document.getElementById("eventModal").classList.remove("open");
+
+    document.getElementById("eventForm").onsubmit = async (e) => {
+        e.preventDefault();
+        if (!canManageEvents()) return;
+        const id = document.getElementById("eventId").value || Date.now().toString();
+        await set(ref(db, `clubs/${currentClubId}/events/${id}`), {
+            id,
+            type: document.getElementById("eventType").value,
+            team: document.getElementById("eventTeam").value,
+            opponent: document.getElementById("eventOpponent").value.trim(),
+            date: document.getElementById("eventDate").value,
+            time: document.getElementById("eventTime").value,
+            endTime: document.getElementById("eventEndTime").value
+        });
+        document.getElementById("eventModal").classList.remove("open");
+    };
+
+    document.getElementById("deleteEventBtn").onclick = async () => {
+        const id = document.getElementById("eventId").value;
+        if (!id || !canManageEvents()) return;
+        await remove(ref(db, `clubs/${currentClubId}/events/${id}`));
+        document.getElementById("eventModal").classList.remove("open");
+    };
+
+    document.getElementById("addTeamBtn").onclick = async () => {
+        if (currentRole !== "admin") return;
+        const val = document.getElementById("newTeamInput").value.trim();
+        if (!val) return;
+        const next = Array.from(new Set([...teams, val]));
+        await set(ref(db, `clubs/${currentClubId}/teams`), next);
+        document.getElementById("newTeamInput").value = "";
+    };
+
+    document.getElementById("exportExcelBtn").onclick = () => {
+        const ws = XLSX.utils.json_to_sheet(events);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Termine");
+        XLSX.writeFile(wb, `${currentClubId}_Termine.xlsx`);
+    };
+
+    document.getElementById("prevBtn").onclick = () => { currentDate.setDate(currentDate.getDate() - 7); renderCalendar(); };
+    document.getElementById("nextBtn").onclick = () => { currentDate.setDate(currentDate.getDate() + 7); renderCalendar(); };
+    document.getElementById("todayBtn").onclick = () => { currentDate = new Date(); renderCalendar(); };
+
+    onAuthStateChanged(auth, (user) => {
+        if (!user) { window.location.href = "index.html"; return; }
+        currentUser = user;
+        document.getElementById("userEmailLabel").textContent = user.email;
+
+        onValue(ref(db, `users/${user.uid}`), (snap) => {
+            const u = snap.val();
+            if (!u?.clubId) { window.location.href = "index.html"; return; }
+            currentClubId = u.clubId;
+            document.getElementById("clubTitle").textContent = `${u.clubName} Vereinskalender`;
+
+            onValue(ref(db, `clubs/${currentClubId}/members/${user.uid}`), (mSnap) => {
+                if (!mSnap.exists()) { signOut(auth); window.location.href = "index.html"; return; }
+                currentRole = mSnap.val().role || "reader";
+                applyRolePermissions();
+            });
+
+            onValue(ref(db, `clubs/${currentClubId}/members`), (mSnap) => {
+                members = mSnap.val() || {};
+                renderMembersTable();
+            });
+
+            onValue(ref(db, `clubs/${currentClubId}/teams`), (tSnap) => {
+                teams = tSnap.val() || ["1. Herren", "2. Herren"];
+                const sel = document.getElementById("eventTeam");
+                const ul = document.getElementById("teamList");
+                sel.innerHTML = ""; ul.innerHTML = "";
+                teams.forEach(t => {
+                    const o = document.createElement("option"); o.value = t; o.textContent = t; sel.appendChild(o);
+                    const li = document.createElement("li"); li.textContent = t; ul.appendChild(li);
+                });
+            });
+
+            onValue(ref(db, `clubs/${currentClubId}/events`), (eSnap) => {
+                events = eSnap.val() ? Object.values(eSnap.val()) : [];
+                renderCalendar();
+            });
+        });
+    });
+</script>
+</body>
+</html>
