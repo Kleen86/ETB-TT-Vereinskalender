@@ -6,12 +6,9 @@
     <title>Vereinskalender – Login & Registrierung</title>
     <style>
         :root {
-            --crest-blue: #0b5ba8;
-            --crest-dark: #08437d;
-            --crest-soft: #eef5fc;
-            --crest-border: #c5dcf2;
-            --text: #0c2d4e;
-            --muted: #547291;
+            --crest-blue: #0b5ba8; --crest-dark: #08437d;
+            --crest-soft: #eef5fc; --crest-border: #c5dcf2;
+            --text: #0c2d4e; --muted: #547291;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
         body {
@@ -20,7 +17,7 @@
             display: flex; align-items: center; justify-content: center; padding: 1.2rem; color: var(--text);
         }
         .auth-card {
-            width: 100%; max-width: 440px; background: #ffffff; border-radius: 16px;
+            width: 100%; max-width: 440px; background: #fff; border-radius: 16px;
             padding: 1.8rem; box-shadow: 0 20px 50px rgba(8, 67, 125, 0.28);
             border: 1.5px solid var(--crest-border);
         }
@@ -28,28 +25,19 @@
         .sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 1.2rem; }
         .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 1.2rem; background: var(--crest-soft); padding: 0.25rem; border-radius: 10px; }
         .tab-btn { border: none; background: transparent; padding: 0.55rem; border-radius: 8px; font-weight: 700; color: var(--crest-dark); cursor: pointer; }
-        .tab-btn.active { background: var(--crest-blue); color: #ffffff; }
+        .tab-btn.active { background: var(--crest-blue); color: #fff; }
         .field { margin-bottom: 0.9rem; position: relative; }
         label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 0.3rem; }
-        input {
-            width: 100%; padding: 0.62rem 0.75rem; border: 1px solid var(--crest-border);
-            border-radius: 9px; background: var(--crest-soft); font-size: 0.94rem;
-        }
-        input:focus { outline: none; border-color: var(--crest-blue); background: #ffffff; }
+        input { width: 100%; padding: 0.62rem 0.75rem; border: 1px solid var(--crest-border); border-radius: 9px; background: var(--crest-soft); font-size: 0.94rem; }
         .search-results {
             position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
-            background: #ffffff; border: 1px solid var(--crest-border); border-radius: 9px;
-            margin-top: 4px; box-shadow: 0 10px 24px rgba(8,67,125,0.16); max-height: 180px; overflow-y: auto; display: none;
+            background: #fff; border: 1px solid var(--crest-border); border-radius: 9px;
+            margin-top: 4px; max-height: 180px; overflow-y: auto; display: none;
         }
         .search-results.open { display: block; }
         .search-item { padding: 0.55rem 0.75rem; cursor: pointer; font-size: 0.88rem; display: flex; justify-content: space-between; }
         .search-item:hover { background: var(--crest-soft); }
-        .badge { font-size: 0.74rem; padding: 0.12rem 0.45rem; border-radius: 999px; background: #e2e8f0; color: #334155; font-weight: 700; }
-        .submit-btn {
-            width: 100%; padding: 0.72rem; border: none; border-radius: 10px;
-            background: var(--crest-blue); color: #ffffff; font-weight: 700; font-size: 0.95rem; cursor: pointer;
-        }
-        .submit-btn:hover { background: var(--crest-dark); }
+        .submit-btn { width: 100%; padding: 0.72rem; border: none; border-radius: 10px; background: var(--crest-blue); color: #fff; font-weight: 700; cursor: pointer; }
         .msg { margin-top: 0.85rem; font-size: 0.85rem; min-height: 1.2em; color: #b91c1c; font-weight: 600; }
         .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
     </style>
@@ -57,13 +45,11 @@
 <body>
 <div class="auth-card">
     <h1>Vereinskalender</h1>
-    <p class="sub">Bitte anmelden oder für deinen Verein registrieren.</p>
-
+    <p class="sub">Anmelden oder für deinen Verein registrieren.</p>
     <div class="tabs">
         <button type="button" class="tab-btn active" id="tabLogin">Anmelden</button>
         <button type="button" class="tab-btn" id="tabRegister">Registrieren</button>
     </div>
-
     <form id="authForm">
         <div class="field">
             <label for="email">E-Mail-Adresse</label>
@@ -73,16 +59,14 @@
             <label for="password">Passwort</label>
             <input type="password" id="password" required minlength="6" autocomplete="current-password">
         </div>
-
         <div id="registerFields" style="display:none;">
             <div class="field">
                 <label for="clubSearch">Verein (suchen oder neu anlegen)</label>
-                <input type="text" id="clubSearch" placeholder="z. B. Elsflether TB" autocomplete="off">
+                <input type="text" id="clubSearch" placeholder="z. B. TV Sportverein 1909" autocomplete="off">
                 <div class="search-results" id="clubResults"></div>
-                <div class="hint" id="clubRoleHint">Neuer Verein → Erstnutzer erhält automatisch Admin-Rechte.</div>
+                <div class="hint" id="clubRoleHint">Neuer Verein → Erstnutzer erhält Admin-Rechte.</div>
             </div>
         </div>
-
         <button type="submit" class="submit-btn" id="submitBtn">Anmelden</button>
         <div class="msg" id="authMsg"></div>
     </form>
@@ -91,7 +75,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -103,10 +87,11 @@
         appId: "1:661167104896:web:2811bc38be441467115765"
     };
 
-    // Optional: GitHub-Repo für Vereinsverzeichnis (nur Lesen öffentlicher JSON-Dateien)
-    const GITHUB_OWNER = "DEIN_GITHUB_USER";
-    const GITHUB_REPO = "DEIN_REPO";
-    const DISPATCH_RELAY_URL = ""; // Optionaler Backend-Relay für repository_dispatch (E-Mail an Admins)
+    // Optional: GitHub-Ordner vereine/ nur zum Lesen (kein Token nötig)
+    const GITHUB_OWNER = "";
+    const GITHUB_REPO = "";
+    // Optional: Mail-Webhook (z. B. Google Apps Script Web-App oder EmailJS-Proxy), falls gewünscht
+    const MAIL_WEBHOOK_URL = "";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -133,22 +118,22 @@
 
     async function loadKnownClubs() {
         const map = new Map();
-        try {
-            const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/vereine`);
-            if (res.ok) {
-                const files = await res.json();
-                for (const f of files) {
-                    if (!f.name.endsWith(".json")) continue;
-                    const raw = await fetch(f.download_url);
-                    if (raw.ok) {
-                        const data = await raw.json();
-                        if (data.clubId && data.clubName) {
-                            map.set(data.clubId, { clubId: data.clubId, clubName: data.clubName });
+        if (GITHUB_OWNER && GITHUB_REPO) {
+            try {
+                const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/vereine`);
+                if (res.ok) {
+                    const files = await res.json();
+                    for (const f of files) {
+                        if (!f.name.endsWith(".json")) continue;
+                        const raw = await fetch(f.download_url);
+                        if (raw.ok) {
+                            const data = await raw.json();
+                            if (data.clubId && data.clubName) map.set(data.clubId, data);
                         }
                     }
                 }
-            }
-        } catch (_) {}
+            } catch (_) {}
+        }
         knownClubs = Array.from(map.values());
     }
 
@@ -159,20 +144,18 @@
         if (!q || !matches.length) {
             clubResults.classList.remove("open");
             selectedClub = null;
-            clubRoleHint.textContent = q
-                ? "Kein Treffer: Verein wird bei Registrierung neu angelegt → Rolle: Admin."
-                : "Neuer Verein → Erstnutzer erhält automatisch Admin-Rechte.";
+            clubRoleHint.textContent = q ? "Neuer Verein → Erstnutzer erhält Admin-Rechte." : "Neuer Verein → Erstnutzer erhält Admin-Rechte.";
             return;
         }
         matches.forEach(c => {
             const div = document.createElement("div");
             div.className = "search-item";
-            div.innerHTML = `<span>${c.clubName}</span><span class="badge">vorhanden</span>`;
+            div.innerHTML = `<span>${c.clubName}</span><span>vorhanden</span>`;
             div.onclick = () => {
                 selectedClub = c;
                 clubSearch.value = c.clubName;
                 clubResults.classList.remove("open");
-                clubRoleHint.textContent = "Bestehender Verein gewählt → Startrolle: Leserecht (Admin kann Rechte ändern).";
+                clubRoleHint.textContent = "Bestehender Verein gewählt → Startrolle: Leserecht.";
             };
             clubResults.appendChild(div);
         });
@@ -183,27 +166,21 @@
 
     tabLogin.onclick = () => {
         mode = "login";
-        tabLogin.classList.add("active");
-        tabRegister.classList.remove("active");
-        registerFields.style.display = "none";
-        submitBtn.textContent = "Anmelden";
-        authMsg.textContent = "";
+        tabLogin.classList.add("active"); tabRegister.classList.remove("active");
+        registerFields.style.display = "none"; submitBtn.textContent = "Anmelden"; authMsg.textContent = "";
     };
 
     tabRegister.onclick = async () => {
         mode = "register";
-        tabRegister.classList.add("active");
-        tabLogin.classList.remove("active");
-        registerFields.style.display = "block";
-        submitBtn.textContent = "Registrieren & starten";
-        authMsg.textContent = "";
+        tabRegister.classList.add("active"); tabLogin.classList.remove("active");
+        registerFields.style.display = "block"; submitBtn.textContent = "Registrieren & starten"; authMsg.textContent = "";
         await loadKnownClubs();
     };
 
     async function notifyAdmins(payload) {
-        if (!DISPATCH_RELAY_URL) return;
+        if (!MAIL_WEBHOOK_URL) return;
         try {
-            await fetch(DISPATCH_RELAY_URL, {
+            await fetch(MAIL_WEBHOOK_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
@@ -220,97 +197,49 @@
         try {
             if (mode === "login") {
                 const cred = await signInWithEmailAndPassword(auth, email, password);
-                const userSnap = await get(ref(db, `users/${cred.user.uid}`));
-                const userData = userSnap.val();
-                if (!userData?.clubId) {
-                    authMsg.textContent = "Kein Vereinszugang gefunden (ggf. durch Admin entfernt).";
-                    return;
-                }
-                const memberSnap = await get(ref(db, `clubs/${userData.clubId}/members/${cred.user.uid}`));
-                if (!memberSnap.exists()) {
-                    authMsg.textContent = "Dein Zugang wurde im Verein entfernt.";
-                    return;
-                }
+                const uSnap = await get(ref(db, `users/${cred.user.uid}`));
+                const clubId = uSnap.val()?.clubId;
+                if (!clubId) { authMsg.textContent = "Kein Vereinszugang gefunden."; return; }
+                const mSnap = await get(ref(db, `clubs/${clubId}/members/${cred.user.uid}`));
+                if (!mSnap.exists()) { authMsg.textContent = "Dein Zugang wurde im Verein entfernt."; return; }
                 window.location.href = "kalender.html";
             } else {
                 const rawClub = clubSearch.value.trim();
-                if (!rawClub) {
-                    authMsg.textContent = "Bitte einen Vereinsnamen eingeben oder auswählen.";
-                    return;
-                }
+                if (!rawClub) { authMsg.textContent = "Bitte einen Vereinsnamen eingeben."; return; }
                 const clubId = selectedClub?.clubId || slugifyClub(rawClub);
                 const clubName = selectedClub?.clubName || rawClub;
 
-                const clubMetaSnap = await get(ref(db, `clubs/${clubId}/meta`));
-                const isFirstUser = !clubMetaSnap.exists();
+                const metaSnap = await get(ref(db, `clubs/${clubId}/meta`));
+                const isFirstUser = !metaSnap.exists();
                 const assignedRole = isFirstUser ? "admin" : "reader";
 
                 const cred = await createUserWithEmailAndPassword(auth, email, password);
                 const uid = cred.user.uid;
 
-                await set(ref(db, `users/${uid}`), {
-                    email,
-                    clubId,
-                    clubName,
-                    role: assignedRole,
-                    createdAt: new Date().toISOString()
-                });
-
+                await set(ref(db, `users/${uid}`), { email, clubId, clubName, role: assignedRole, createdAt: new Date().toISOString() });
                 if (isFirstUser) {
-                    await set(ref(db, `clubs/${clubId}/meta`), {
-                        clubId,
-                        clubName,
-                        createdAt: new Date().toISOString()
-                    });
+                    await set(ref(db, `clubs/${clubId}/meta`), { clubId, clubName, createdAt: new Date().toISOString() });
                 }
-
-                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
-                    uid,
-                    email,
-                    role: assignedRole,
-                    joinedAt: new Date().toISOString()
-                });
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email, role: assignedRole, joinedAt: new Date().toISOString() });
 
                 if (!isFirstUser) {
-                    const membersSnap = await get(ref(db, `clubs/${clubId}/members`));
-                    const members = membersSnap.val() || {};
-                    const adminEmails = Object.values(members)
+                    const mSnap = await get(ref(db, `clubs/${clubId}/members`));
+                    const adminEmails = Object.values(mSnap.val() || {})
                         .filter(m => m.role === "admin" && m.email)
                         .map(m => m.email);
-
-                    await notifyAdmins({
-                        event_type: "member_registered",
-                        client_payload: {
-                            clubId,
-                            clubName,
-                            memberEmail: email,
-                            adminEmails: adminEmails.join(",")
-                        }
-                    });
-                } else {
-                    await notifyAdmins({
-                        event_type: "club_created",
-                        client_payload: {
-                            clubId,
-                            clubName,
-                            createdAt: new Date().toISOString()
-                        }
-                    });
+                    await notifyAdmins({ clubId, clubName, memberEmail: email, adminEmails });
                 }
-
                 window.location.href = "kalender.html";
             }
         } catch (err) {
-            authMsg.textContent = err?.message || "Anmeldung/Registrierung fehlgeschlagen.";
+            authMsg.textContent = err?.message || "Vorgang fehlgeschlagen.";
         }
     };
 
     onAuthStateChanged(auth, async (user) => {
         if (!user) return;
         const snap = await get(ref(db, `users/${user.uid}`));
-        if (snap.exists() && snap.val().clubId) {
-            window.location.href = "kalender.html";
-        }
+        if (snap.exists() && snap.val().clubId) window.location.href = "kalender.html";
     });
 </script>
 </body>
