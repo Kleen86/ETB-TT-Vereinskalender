@@ -245,8 +245,7 @@
         .week-row-events {
             padding: 0.45rem 0.65rem;
             display: flex;
-            flex-wrap: wrap;
-            align-content: flex-start;
+            flex-direction: column;
             gap: 0.35rem;
             overflow: hidden;
         }
@@ -277,28 +276,38 @@
         .today .day-number { color: var(--crest-blue); }
 
         /* Day View */
-        .day-view { padding: 1.1rem; height: 460px; display: flex; flex-direction: column; gap: 0.45rem; overflow: hidden; cursor: pointer; }
+        .day-view { padding: 1.1rem; min-height: 460px; display: flex; flex-direction: column; gap: 0.55rem; cursor: pointer; }
         .day-view-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.55rem; border-bottom: 1px solid var(--crest-border); flex-shrink: 0; }
-        .day-view-events { display: flex; flex-direction: column; gap: 0.35rem; overflow: hidden; flex: 1; }
+        .day-view-events { display: flex; flex-direction: column; gap: 0.45rem; flex: 1; }
 
-        /* Kompakte Termin-Tickets: nur Vereins-/Mannschaftsname + Uhrzeit */
+        /* Termin-Tickets */
         .event-ticket {
-            padding: 0.24rem 0.46rem; border-radius: 6px; border-left: 3px solid;
-            cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.35rem;
-            min-width: 0; flex-shrink: 0; line-height: 1.15;
-            font-size: clamp(0.62rem, 9.5cqi, 0.78rem);
+            padding: 0.26rem 0.5rem; border-radius: 6px; border-left: 3px solid;
+            cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
+            min-width: 0; flex-shrink: 0; line-height: 1.25;
+            font-size: clamp(0.64rem, 9.5cqi, 0.78rem);
             transition: filter 0.12s;
         }
-        .week-row .event-ticket { font-size: 0.8rem; padding: 0.32rem 0.55rem; }
+        .week-row .event-ticket,
+        .day-view .event-ticket {
+            font-size: 0.84rem;
+            padding: 0.38rem 0.65rem;
+        }
         .event-ticket:hover { filter: brightness(0.96); }
         .event-team { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .week-row .event-team,
+        .day-view .event-team {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+        }
         .event-time { font-weight: 700; font-size: 0.9em; white-space: nowrap; flex-shrink: 0; opacity: 0.92; }
 
         .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
 
-        /* PDF-Export-Overlay (nur während der Erzeugung sichtbar) */
+        /* PDF-Export-Overlay: 1 Monat = exakt 1 Seite im Querformat */
         .pdf-export-wrapper {
             display: none;
             position: fixed;
@@ -306,40 +315,63 @@
             z-index: 9999;
             background: #ffffff;
             color: #0c2d4e;
-            padding: 18px 22px;
             overflow: auto;
         }
         .pdf-export-wrapper.rendering {
             display: block;
         }
         .pdf-export-sheet {
-            width: 1080px;
+            width: 1060px;
             margin: 0 auto;
             background: #ffffff;
         }
+        .pdf-page {
+            width: 1060px;
+            height: 710px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            page-break-after: always;
+            break-after: page;
+            overflow: hidden;
+        }
+        .pdf-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
         .pdf-page-header {
             display: flex; align-items: baseline; justify-content: space-between;
-            border-bottom: 2px solid #0b5ba8; padding-bottom: 8px; margin-bottom: 12px;
+            border-bottom: 2px solid #0b5ba8; padding-bottom: 5px; margin-bottom: 8px;
+            flex-shrink: 0;
         }
-        .pdf-page-title { font-size: 20px; font-weight: 800; color: #08437d; }
-        .pdf-page-club { font-size: 13px; font-weight: 700; color: #547291; }
+        .pdf-page-title { font-size: 18px; font-weight: 800; color: #08437d; }
+        .pdf-page-club { font-size: 12px; font-weight: 700; color: #547291; }
         .pdf-month-grid {
-            display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-            border-top: 1px solid #c5dcf2; border-left: 1px solid #c5dcf2;
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-rows: 26px repeat(6, minmax(0, 1fr));
+            flex: 1;
+            min-height: 0;
+            border-top: 1px solid #c5dcf2;
+            border-left: 1px solid #c5dcf2;
         }
         .pdf-day-header {
-            background: #eef5fc; color: #08437d; font-weight: 800; font-size: 11px;
-            text-align: center; padding: 6px 4px; border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
+            background: #eef5fc; color: #08437d; font-weight: 800; font-size: 10.5px;
+            display: flex; align-items: center; justify-content: center;
+            border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
         }
         .pdf-day-cell {
-            min-height: 118px; padding: 5px; border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
-            display: flex; flex-direction: column; gap: 3px; background: #ffffff;
+            padding: 3px 4px; border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
+            display: flex; flex-direction: column; gap: 2px; background: #ffffff;
+            overflow: hidden; min-height: 0;
         }
         .pdf-day-cell.other-month { background: #f8fafc; opacity: 0.65; }
-        .pdf-day-num { font-size: 11px; font-weight: 800; color: #08437d; margin-bottom: 1px; }
+        .pdf-day-num { font-size: 10px; font-weight: 800; color: #08437d; line-height: 1.1; flex-shrink: 0; }
         .pdf-event {
-            font-size: 9.5px; line-height: 1.2; padding: 3px 5px; border-radius: 4px;
-            border-left: 3px solid; word-break: break-word; font-weight: 600;
+            font-size: 8.4px; line-height: 1.15; padding: 2px 4px; border-radius: 3px;
+            border-left: 2.5px solid; word-break: break-word; font-weight: 600;
+            overflow: hidden;
         }
 
         /* Modals */
@@ -531,7 +563,7 @@
         <h2>Exportieren</h2>
         <div style="display: flex; flex-direction: column; gap: 0.7rem;">
             <button class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Alle Termine)</button>
-            <button class="btn" id="exportPdfBtn">📄 PDF Monatskalender (Aktueller Monat)</button>
+            <button class="btn" id="exportPdfBtn">📄 PDF Monatskalender (ab heute bis letzter Termin)</button>
             <button class="btn" id="closeExportModal" style="margin-top: 0.35rem;">Schließen</button>
         </div>
     </div>
@@ -819,18 +851,32 @@
         else renderDay(container);
     }
 
-    function createEventElement(ev) {
+    function formatFullMatchLabel(ev) {
+        const team = ev.team || getDisplayClubName();
+        const opponent = ev.opponent || 'Gegner';
+        if (ev.type === 'Sperre') {
+            return `Halle gesperrt${ev.endTime ? ' bis ' + ev.endTime : ''}`;
+        }
+        if (ev.type === 'Auswärts') {
+            return `Auswärts: ${opponent} - ${team}`;
+        }
+        return `${team} - ${opponent}`;
+    }
+
+    function createEventElement(ev, mode = 'short') {
         const div = document.createElement('div');
         div.className = 'event-ticket';
         if (ev.type === 'Heim') div.classList.add('event-heim');
         else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
         else div.classList.add('event-sperre');
 
-        const teamLabel = ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || getDisplayClubName());
+        const labelText = mode === 'full'
+            ? formatFullMatchLabel(ev)
+            : (ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || getDisplayClubName()));
 
         const teamSpan = document.createElement('span');
         teamSpan.className = 'event-team';
-        teamSpan.textContent = teamLabel;
+        teamSpan.textContent = labelText;
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'event-time';
@@ -869,7 +915,7 @@
 
             const evBox = document.createElement('div');
             evBox.className = 'week-row-events';
-            getEventsForDate(iso).forEach(ev => evBox.appendChild(createEventElement(ev)));
+            getEventsForDate(iso).forEach(ev => evBox.appendChild(createEventElement(ev, 'full')));
 
             row.append(label, evBox);
             row.onclick = () => openNewModal(iso);
@@ -901,7 +947,7 @@
             num.textContent = `${d.getDate()}.`;
             cell.appendChild(num);
 
-            getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev)));
+            getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, 'short')));
             cell.onclick = () => openNewModal(iso);
             grid.appendChild(cell);
         }
@@ -932,7 +978,7 @@
             empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
             list.appendChild(empty);
         } else {
-            dayEvents.forEach(ev => list.appendChild(createEventElement(ev)));
+            dayEvents.forEach(ev => list.appendChild(createEventElement(ev, 'full')));
         }
         view.appendChild(list);
         view.onclick = () => openNewModal(iso);
@@ -1092,10 +1138,42 @@
         return `${team} - ${opponent} ${ev.time}`;
     }
 
-    function buildPdfMonthContent(year, month) {
-        const wrapper = document.getElementById('pdfExportWrapper');
-        const sheet = document.getElementById('pdfExportSheet');
-        sheet.innerHTML = '';
+    function getPdfMonthRange() {
+        const now = new Date();
+        const startYear = now.getFullYear();
+        const startMonth = now.getMonth();
+        let endYear = startYear;
+        let endMonth = startMonth;
+
+        events.forEach((ev) => {
+            if (!ev.date) return;
+            const parts = ev.date.split('-').map(Number);
+            if (parts.length !== 3 || !parts[0] || !parts[1]) return;
+            const y = parts[0];
+            const m = parts[1] - 1;
+            if (y > endYear || (y === endYear && m > endMonth)) {
+                endYear = y;
+                endMonth = m;
+            }
+        });
+
+        const months = [];
+        let y = startYear;
+        let m = startMonth;
+        while (y < endYear || (y === endYear && m <= endMonth)) {
+            months.push({ year: y, month: m });
+            m += 1;
+            if (m > 11) {
+                m = 0;
+                y += 1;
+            }
+        }
+        return months;
+    }
+
+    function buildPdfMonthPage(year, month) {
+        const page = document.createElement('div');
+        page.className = 'pdf-page';
 
         const header = document.createElement('div');
         header.className = 'pdf-page-header';
@@ -1109,7 +1187,7 @@
         club.textContent = getDisplayClubName();
 
         header.append(title, club);
-        sheet.appendChild(header);
+        page.appendChild(header);
 
         const grid = document.createElement('div');
         grid.className = 'pdf-month-grid';
@@ -1148,8 +1226,20 @@
             grid.appendChild(cell);
         }
 
-        sheet.appendChild(grid);
-        return { wrapper, sheet };
+        page.appendChild(grid);
+        return page;
+    }
+
+    function buildPdfContent() {
+        const wrapper = document.getElementById('pdfExportWrapper');
+        const sheet = document.getElementById('pdfExportSheet');
+        sheet.innerHTML = '';
+
+        const months = getPdfMonthRange();
+        months.forEach(({ year, month }) => {
+            sheet.appendChild(buildPdfMonthPage(year, month));
+        });
+        return { wrapper, sheet, months };
     }
 
     const exportModal = document.getElementById('exportModal');
@@ -1171,20 +1261,25 @@
 
     document.getElementById('exportPdfBtn').onclick = async () => {
         const activeClub = getDisplayClubName();
-        const year = currentDate.getFullYear();
-        const month = currentDate.getMonth();
         exportModal.classList.remove('open');
 
-        const { wrapper, sheet } = buildPdfMonthContent(year, month);
+        const { wrapper, sheet, months } = buildPdfContent();
+        const first = months[0];
+        const last = months[months.length - 1];
+        const rangeLabel = first.year === last.year && first.month === last.month
+            ? `${monthNames[first.month]}_${first.year}`
+            : `${monthNames[first.month]}_${first.year}_bis_${monthNames[last.month]}_${last.year}`;
+
         wrapper.classList.add('rendering');
         wrapper.scrollTop = 0;
 
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         const opt = {
-            margin: 6,
-            filename: `${safeFileSlug(activeClub)}_Monatskalender_${monthNames[month]}_${year}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
+            margin: 5,
+            filename: `${safeFileSlug(activeClub)}_Monatskalender_${rangeLabel}.pdf`,
+            image: { type: 'jpeg', quality: 0.96 },
+            pagebreak: { mode: ['css', 'legacy'] },
             html2canvas: {
                 scale: 2,
                 useCORS: true,
