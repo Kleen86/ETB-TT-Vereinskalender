@@ -89,7 +89,8 @@
 
     const GITHUB_OWNER = "Kleen86";
     const GITHUB_REPO = "ETB-TT-Vereinskalender";
-    const MAIL_WEBHOOK_URL = ""; // Optionaler Mail-Webhook (z. B. Google Apps Script Web-App)
+    const MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/DEINE_DEPLOYMENT_ID/exec";
+    const MAIL_WEBHOOK_TOKEN = ""; // Optional: muss zu SHARED_TOKEN im Apps Script passen
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -191,12 +192,14 @@
     };
 
     async function notifyAdmins(payload) {
-        if (!MAIL_WEBHOOK_URL) return;
+        if (!MAIL_WEBHOOK_URL || MAIL_WEBHOOK_URL.includes("DEINE_DEPLOYMENT_ID")) return;
+        const body = MAIL_WEBHOOK_TOKEN ? { ...payload, token: MAIL_WEBHOOK_TOKEN } : payload;
         try {
             await fetch(MAIL_WEBHOOK_URL, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(body)
             });
         } catch (_) {}
     }
