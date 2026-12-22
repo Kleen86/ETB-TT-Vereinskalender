@@ -1,0 +1,51 @@
+name: Club Directory & Admin Notification
+
+on:
+  repository_dispatch:
+    types: [member_registered, club_created]
+
+jobs:
+  process-event:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create club directory file if new
+        if: github.event.event_type == 'club_created'
+        run: |
+          mkdir -p vereine
+          cat <<EOF > "vereine/${{ github.event.client_payload.clubId }}.json"
+          {
+            "clubId": "${{ github.event.client_payload.clubId }}",
+            "clubName": "${{ github.event.client_payload.clubName }}",
+            "createdAt": "${{ github.event.client_payload.createdAt }}"
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vereine/
+          git commit -m "chore: register club ${{ github.event.client_payload.clubId }}" || true
+          git push
+
+      - name: Notify club admins on member registration
+        if: github.event.event_type == 'member_registered'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: ${{ secrets.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          subject: "Neues Mitglied im Verein ${{ github.event.client_payload.clubName }}"
+          to: ${{ github.event.client_payload.adminEmails }}
+          from: "Vereinskalender <${{ secrets.SMTP_USERNAME }}>"
+          body: |
+            Hallo Admin,
+
+            folgendes Mitglied hat sich für den Verein "${{ github.event.client_payload.clubName }}" registriert:
+            E-Mail: ${{ github.event.client_payload.memberEmail }}
+            Startrolle: Leserecht (reader)
+
+            Bitte weise dem Mitglied in den Einstellungen die gewünschten Rechte zu.
