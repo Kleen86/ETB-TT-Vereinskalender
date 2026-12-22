@@ -417,7 +417,7 @@
     <div class="header-left">
         <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
         <h1 id="headerTitle">
-            <span class="header-club-name" id="headerClubName">Verein</span>
+            <span class="header-club-name" id="headerClubName">Mein Verein Vereinskalender</span>
             <span class="header-subtitle" id="headerSubtitle">Vereinskalender</span>
         </h1>
     </div>
@@ -476,7 +476,7 @@
         <div id="clubSavedContainer"></div>
         <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Ändern zuerst löschen)</label>
         <div class="club-row">
-            <input type="text" id="clubInput" placeholder="z.B. Verein" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            <input type="text" id="clubInput" placeholder="TV Sportverein 1909" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
         </div>
         <div class="club-feedback" id="clubFeedback"></div>
@@ -598,10 +598,9 @@
     const eventsRef = ref(db, 'etb_tt/events');
     const logoRef = ref(db, 'etb_tt/logo');
 
-    const DEFAULT_CLUB = 'Verein';
     const LOCAL_CLUB_KEY = 'verein_club_state_v1';
-    let clubName = DEFAULT_CLUB;
-    let clubLocked = true;
+    let clubName = '';
+    let clubLocked = false;
     let pendingClubWrite = false;
     let isConnected = false;
     let teams = [];
@@ -628,9 +627,12 @@
         } catch (_) {}
     }
 
+    function hasSavedClub() {
+        return Boolean(clubLocked && clubName);
+    }
+
     function updateDocumentTitle() {
-        const hasClub = Boolean(clubLocked && clubName);
-        document.title = (isConnected && hasClub) ? `${clubName} Vereinskalender` : 'Vereinskalender';
+        document.title = (isConnected && hasSavedClub()) ? `${clubName} Vereinskalender` : 'Vereinskalender';
     }
 
     function setLiveStatus(connected) {
@@ -649,7 +651,7 @@
     }
 
     function getDisplayClubName() {
-        return clubLocked && clubName ? clubName : 'Verein';
+        return hasSavedClub() ? clubName : 'Verein';
     }
 
     function renderClubControls() {
@@ -658,7 +660,7 @@
         const container = document.getElementById('clubSavedContainer');
         container.innerHTML = '';
 
-        if (clubLocked && clubName) {
+        if (hasSavedClub()) {
             input.value = '';
             input.disabled = true;
             saveBtn.disabled = true;
@@ -700,21 +702,21 @@
     }
 
     function applyClubBranding() {
+        const saved = hasSavedClub();
         const activeLabel = getDisplayClubName();
-        const hasClub = Boolean(clubLocked && clubName);
         updateDocumentTitle();
-        document.getElementById('headerClubName').textContent = hasClub ? clubName : 'Verein';
-        document.getElementById('headerSubtitle').style.display = hasClub ? 'inline' : 'none';
-        document.getElementById('teamsHeading').textContent = hasClub ? `Mannschaften (${clubName})` : 'Mannschaften';
-        document.getElementById('eventTeamLabel').textContent = hasClub ? `${clubName} Mannschaft` : 'Mannschaft';
-        document.getElementById('headerLogoWrap').title = `Vereinswappen ${activeLabel}`;
-        document.getElementById('headerLogoFallback').textContent = getClubShortCode(activeLabel);
+        document.getElementById('headerClubName').textContent = saved ? clubName : 'Mein Verein Vereinskalender';
+        document.getElementById('headerSubtitle').style.display = saved ? 'inline' : 'none';
+        document.getElementById('teamsHeading').textContent = saved ? `Mannschaften (${clubName})` : 'Mannschaften';
+        document.getElementById('eventTeamLabel').textContent = saved ? `${clubName} Mannschaft` : 'Mannschaft';
+        document.getElementById('headerLogoWrap').title = saved ? `Vereinswappen ${clubName}` : 'Vereinswappen';
+        document.getElementById('headerLogoFallback').textContent = saved ? getClubShortCode(activeLabel) : 'V';
         renderClubControls();
         render();
     }
 
     document.getElementById('saveClubBtn').onclick = async () => {
-        if (clubLocked && clubName) return;
+        if (hasSavedClub()) return;
         const input = document.getElementById('clubInput');
         const val = input.value.trim();
         if (!val) {
@@ -747,10 +749,8 @@
                 clubName = local.locked && local.name ? String(local.name).trim() : '';
                 clubLocked = local.locked && clubName.length > 0;
             } else {
-                clubName = DEFAULT_CLUB;
-                clubLocked = true;
-                writeLocalClubState({ name: DEFAULT_CLUB, locked: true });
-                set(clubStateRef, { name: DEFAULT_CLUB, locked: true }).catch(() => {});
+                clubName = '';
+                clubLocked = false;
             }
         } else {
             const parsedName = state.name ? String(state.name).trim() : '';
@@ -765,8 +765,11 @@
         if (local) {
             clubName = local.locked && local.name ? String(local.name).trim() : '';
             clubLocked = local.locked && clubName.length > 0;
-            applyClubBranding();
+        } else {
+            clubName = '';
+            clubLocked = false;
         }
+        applyClubBranding();
         clubFeedback.textContent = 'Lesefehler bei Firebase Realtime Database (lokaler Fallback aktiv).';
     });
 
