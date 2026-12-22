@@ -472,14 +472,14 @@
     getAnalytics(app);
     const db = getDatabase(app);
     const connectedRef = ref(db, '.info/connected');
-    const clubRef = ref(db, 'etb_tt/clubName');
+    const clubStateRef = ref(db, 'etb_tt/clubState');
     const teamsRef = ref(db, 'etb_tt/teams');
     const eventsRef = ref(db, 'etb_tt/events');
     const logoRef = ref(db, 'etb_tt/logo');
 
     const DEFAULT_CLUB = 'Elsflether TB 1862';
-    let clubName = '';
-    let clubLocked = false;
+    let clubName = DEFAULT_CLUB;
+    let clubLocked = true;
     let clubInitialized = false;
     let teams = [];
     let events = [];
@@ -532,7 +532,7 @@
                 clubName = '';
                 clubLocked = false;
                 applyClubBranding();
-                await set(clubRef, '');
+                await set(clubStateRef, { name: '', locked: false });
             };
 
             row.append(label, delBtn);
@@ -566,20 +566,23 @@
         clubInitialized = true;
         input.value = '';
         applyClubBranding();
-        await set(clubRef, val);
+        await set(clubStateRef, { name: val, locked: true });
     };
 
-    onValue(clubRef, (snapshot) => {
-        const val = snapshot.val();
-        if (val === null && !clubInitialized) {
-            clubInitialized = true;
-            clubName = DEFAULT_CLUB;
-            clubLocked = true;
-            set(clubRef, DEFAULT_CLUB);
+    onValue(clubStateRef, (snapshot) => {
+        const state = snapshot.val();
+        if (state === null) {
+            if (!clubInitialized) {
+                clubInitialized = true;
+                clubName = DEFAULT_CLUB;
+                clubLocked = true;
+                set(clubStateRef, { name: DEFAULT_CLUB, locked: true });
+            }
         } else {
             clubInitialized = true;
-            clubName = val ? String(val).trim() : '';
-            clubLocked = clubName.length > 0;
+            const parsedName = state.name ? String(state.name).trim() : '';
+            clubLocked = state.locked === true && parsedName.length > 0;
+            clubName = clubLocked ? parsedName : '';
         }
         applyClubBranding();
     });
