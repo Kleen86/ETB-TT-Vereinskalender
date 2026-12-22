@@ -298,10 +298,24 @@
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
 
-        /* PDF-Export-Container (nur für html2pdf gerendert) */
+        /* PDF-Export-Overlay (nur während der Erzeugung sichtbar) */
         .pdf-export-wrapper {
-            position: fixed; left: -9999px; top: 0; width: 1120px;
-            background: #ffffff; color: #0c2d4e; padding: 18px 22px;
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #ffffff;
+            color: #0c2d4e;
+            padding: 18px 22px;
+            overflow: auto;
+        }
+        .pdf-export-wrapper.rendering {
+            display: block;
+        }
+        .pdf-export-sheet {
+            width: 1080px;
+            margin: 0 auto;
+            background: #ffffff;
         }
         .pdf-page-header {
             display: flex; align-items: baseline; justify-content: space-between;
@@ -523,7 +537,9 @@
     </div>
 </div>
 
-<div class="pdf-export-wrapper" id="pdfExportWrapper" aria-hidden="true"></div>
+<div class="pdf-export-wrapper" id="pdfExportWrapper" aria-hidden="true">
+    <div class="pdf-export-sheet" id="pdfExportSheet"></div>
+</div>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -1078,7 +1094,8 @@
 
     function buildPdfMonthContent(year, month) {
         const wrapper = document.getElementById('pdfExportWrapper');
-        wrapper.innerHTML = '';
+        const sheet = document.getElementById('pdfExportSheet');
+        sheet.innerHTML = '';
 
         const header = document.createElement('div');
         header.className = 'pdf-page-header';
@@ -1092,7 +1109,7 @@
         club.textContent = getDisplayClubName();
 
         header.append(title, club);
-        wrapper.appendChild(header);
+        sheet.appendChild(header);
 
         const grid = document.createElement('div');
         grid.className = 'pdf-month-grid';
@@ -1131,8 +1148,8 @@
             grid.appendChild(cell);
         }
 
-        wrapper.appendChild(grid);
-        return wrapper;
+        sheet.appendChild(grid);
+        return { wrapper, sheet };
     }
 
     const exportModal = document.getElementById('exportModal');
@@ -1152,21 +1169,37 @@
         exportModal.classList.remove('open');
     };
 
-    document.getElementById('exportPdfBtn').onclick = () => {
+    document.getElementById('exportPdfBtn').onclick = async () => {
         const activeClub = getDisplayClubName();
         const year = currentDate.getFullYear();
         const month = currentDate.getMonth();
         exportModal.classList.remove('open');
 
-        const pdfEl = buildPdfMonthContent(year, month);
+        const { wrapper, sheet } = buildPdfMonthContent(year, month);
+        wrapper.classList.add('rendering');
+        wrapper.scrollTop = 0;
+
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
         const opt = {
-            margin: 8,
+            margin: 6,
             filename: `${safeFileSlug(activeClub)}_Monatskalender_${monthNames[month]}_${year}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                scrollX: 0,
+                scrollY: 0,
+                windowWidth: sheet.scrollWidth
+            },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
-        html2pdf().set(opt).from(pdfEl).save();
+
+        try {
+            await html2pdf().set(opt).from(sheet).save();
+        } finally {
+            wrapper.classList.remove('rendering');
+        }
     };
 </script>
 </body>
