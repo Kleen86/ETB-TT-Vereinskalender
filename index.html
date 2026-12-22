@@ -164,6 +164,13 @@
             font-size: 0.88rem;
             color: #1e293b;
         }
+        .club-feedback {
+            margin-top: 0.4rem;
+            font-size: 0.78rem;
+            color: #b91c1c;
+            font-weight: 600;
+            min-height: 1.1em;
+        }
 
         .logo-preview-box {
             display: flex; align-items: center; gap: 0.75rem; margin-top: 0.6rem;
@@ -363,6 +370,7 @@
             <input type="text" id="clubInput" placeholder="z.B. Elsflether TB 1862" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
         </div>
+        <div class="club-feedback" id="clubFeedback"></div>
     </div>
 
     <div class="settings-section">
@@ -480,13 +488,14 @@
     const DEFAULT_CLUB = 'Elsflether TB 1862';
     let clubName = DEFAULT_CLUB;
     let clubLocked = true;
-    let clubInitialized = false;
+    let pendingClubWrite = false;
     let teams = [];
     let events = [];
     let currentView = 'week';
     let currentDate = new Date();
 
     const syncStatus = document.getElementById('syncStatus');
+    const clubFeedback = document.getElementById('clubFeedback');
 
     function setLiveStatus(isConnected) {
         syncStatus.textContent = 'Live';
@@ -529,17 +538,25 @@
             delBtn.style.fontSize = '0.78rem';
             delBtn.textContent = 'Löschen';
             delBtn.onclick = async () => {
+                clubFeedback.textContent = '';
+                pendingClubWrite = true;
                 clubName = '';
                 clubLocked = false;
                 applyClubBranding();
-                await set(clubStateRef, { name: '', locked: false });
+                try {
+                    await set(clubStateRef, { name: '', locked: false });
+                } catch (err) {
+                    clubFeedback.textContent = 'Fehler beim Löschen in Firebase (Regeln prüfen).';
+                } finally {
+                    pendingClubWrite = false;
+                }
             };
 
             row.append(label, delBtn);
             container.appendChild(row);
         } else {
-            input.disabled = false;
-            saveBtn.disabled = false;
+            input.disabled = pendingClubWrite;
+            saveBtn.disabled = pendingClubWrite;
         }
     }
 
@@ -560,31 +577,44 @@
         if (clubLocked && clubName) return;
         const input = document.getElementById('clubInput');
         const val = input.value.trim();
-        if (!val) return;
+        if (!val) {
+            clubFeedback.textContent = 'Bitte einen Vereinsnamen eingeben.';
+            return;
+        }
+        clubFeedback.textContent = '';
+        pendingClubWrite = true;
         clubName = val;
         clubLocked = true;
-        clubInitialized = true;
         input.value = '';
         applyClubBranding();
-        await set(clubStateRef, { name: val, locked: true });
+        try {
+            await set(clubStateRef, { name: val, locked: true });
+        } catch (err) {
+            clubLocked = false;
+            clubName = '';
+            clubFeedback.textContent = 'Speichern fehlgeschlagen (Firebase-Regeln prüfen).';
+            applyClubBranding();
+        } finally {
+            pendingClubWrite = false;
+            renderClubControls();
+        }
     };
 
     onValue(clubStateRef, (snapshot) => {
+        if (pendingClubWrite) return;
         const state = snapshot.val();
         if (state === null) {
-            if (!clubInitialized) {
-                clubInitialized = true;
-                clubName = DEFAULT_CLUB;
-                clubLocked = true;
-                set(clubStateRef, { name: DEFAULT_CLUB, locked: true });
-            }
+            clubName = DEFAULT_CLUB;
+            clubLocked = true;
+            set(clubStateRef, { name: DEFAULT_CLUB, locked: true }).catch(() => {});
         } else {
-            clubInitialized = true;
             const parsedName = state.name ? String(state.name).trim() : '';
             clubLocked = state.locked === true && parsedName.length > 0;
             clubName = clubLocked ? parsedName : '';
         }
         applyClubBranding();
+    }, () => {
+        clubFeedback.textContent = 'Lesefehler bei Firebase Realtime Database.';
     });
 
     function applyLogo(dataUrl) {
