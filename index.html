@@ -149,20 +149,20 @@
         .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.15rem; border-bottom: 1px solid var(--crest-border); padding-bottom: 0.7rem; color: var(--crest-dark); }
         .settings-section { margin-bottom: 1.25rem; padding-bottom: 1.05rem; border-bottom: 1px solid var(--crest-soft); }
         .settings-section h3 { font-size: 0.93rem; color: var(--crest-dark); margin-bottom: 0.45rem; }
-        .club-row { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
+        .club-row { display: flex; gap: 0.45rem; margin-top: 0.4rem; }
         .club-saved-row {
-            margin-top: 0.65rem;
+            margin-bottom: 0.55rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.5rem;
             padding: 0.55rem 0.7rem;
             border-radius: 8px;
-            border: 1px solid var(--crest-blue);
-            background: var(--crest-soft);
+            border: 1px solid #cbd5e1;
+            background: #e2e8f0;
             font-weight: 700;
             font-size: 0.88rem;
-            color: var(--crest-dark);
+            color: #1e293b;
         }
 
         .logo-preview-box {
@@ -357,12 +357,12 @@
 
     <div class="settings-section">
         <h3>Verein</h3>
-        <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Löschen zuerst entfernen)</label>
+        <div id="clubSavedContainer"></div>
+        <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Ändern zuerst löschen)</label>
         <div class="club-row">
             <input type="text" id="clubInput" placeholder="z.B. Elsflether TB 1862" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
         </div>
-        <div id="clubSavedContainer"></div>
     </div>
 
     <div class="settings-section">
@@ -478,8 +478,9 @@
     const logoRef = ref(db, 'etb_tt/logo');
 
     const DEFAULT_CLUB = 'Elsflether TB 1862';
-    let clubName = DEFAULT_CLUB;
-    let clubLocked = true;
+    let clubName = '';
+    let clubLocked = false;
+    let clubInitialized = false;
     let teams = [];
     let events = [];
     let currentView = 'week';
@@ -511,7 +512,7 @@
         container.innerHTML = '';
 
         if (clubLocked && clubName) {
-            input.value = clubName;
+            input.value = '';
             input.disabled = true;
             saveBtn.disabled = true;
 
@@ -528,13 +529,15 @@
             delBtn.style.fontSize = '0.78rem';
             delBtn.textContent = 'Löschen';
             delBtn.onclick = async () => {
+                clubName = '';
+                clubLocked = false;
+                applyClubBranding();
                 await set(clubRef, '');
             };
 
             row.append(label, delBtn);
             container.appendChild(row);
         } else {
-            input.value = '';
             input.disabled = false;
             saveBtn.disabled = false;
         }
@@ -555,18 +558,27 @@
 
     document.getElementById('saveClubBtn').onclick = async () => {
         if (clubLocked && clubName) return;
-        const val = document.getElementById('clubInput').value.trim();
+        const input = document.getElementById('clubInput');
+        const val = input.value.trim();
         if (!val) return;
+        clubName = val;
+        clubLocked = true;
+        clubInitialized = true;
+        input.value = '';
+        applyClubBranding();
         await set(clubRef, val);
     };
 
     onValue(clubRef, (snapshot) => {
         const val = snapshot.val();
-        if (val === null) {
+        if (val === null && !clubInitialized) {
+            clubInitialized = true;
             clubName = DEFAULT_CLUB;
             clubLocked = true;
+            set(clubRef, DEFAULT_CLUB);
         } else {
-            clubName = String(val).trim();
+            clubInitialized = true;
+            clubName = val ? String(val).trim() : '';
             clubLocked = clubName.length > 0;
         }
         applyClubBranding();
