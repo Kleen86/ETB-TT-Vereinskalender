@@ -3,580 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vereinskalender</title>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <title>Vereinskalender – Login & Registrierung</title>
     <style>
         :root {
             --crest-blue: #0b5ba8;
             --crest-dark: #08437d;
-            --crest-mid: #1d70b8;
             --crest-soft: #eef5fc;
             --crest-border: #c5dcf2;
-            --bg: #f4f8fd;
-            --surface: #ffffff;
             --text: #0c2d4e;
-            --text-muted: #547291;
-
-            /* Heim = Grün */
-            --heim-bg: #dcfce7;
-            --heim-border: #16a34a;
-            --heim-text: #14532d;
-
-            /* Auswärts = Gelb */
-            --auswaerts-bg: #fef9c3;
-            --auswaerts-border: #ca8a04;
-            --auswaerts-text: #713f12;
-
-            /* Halle gesperrt = Rot */
-            --sperre-bg: #fee2e2;
-            --sperre-border: #dc2626;
-            --sperre-text: #7f1d1d;
-
-            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
-            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
+            --muted: #547291;
         }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
-        body { background: linear-gradient(180deg, #e7f1fb 0%, #f7faff 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
-
-        /* Header */
-        header {
-            background: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            color: #ffffff;
-            padding: 0.65rem 1.25rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            box-shadow: 0 4px 16px rgba(8, 67, 125, 0.25);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            border-bottom: 3px solid #ffffff;
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #08437d 0%, #0b5ba8 55%, #dcebfa 100%);
+            display: flex; align-items: center; justify-content: center; padding: 1.2rem; color: var(--text);
         }
-        .header-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; flex: 1; }
-        .burger-btn {
-            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.45);
-            color: #ffffff; font-size: 1.25rem; cursor: pointer; padding: 0.3rem 0.6rem;
-            border-radius: 9px; transition: background 0.15s; flex-shrink: 0;
-        }
-        .burger-btn:hover { background: rgba(255,255,255,0.28); }
-        header h1 {
-            font-size: clamp(0.92rem, 2.2vw, 1.2rem);
-            font-weight: 800;
-            letter-spacing: 0.01em;
-            line-height: 1.15;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 0.08rem;
-            min-width: 0;
-            width: 100%;
-        }
-        .header-club-name {
-            white-space: normal;
-            overflow-wrap: anywhere;
-            word-break: break-word;
-            max-width: 100%;
-        }
-        .header-subtitle {
-            font-size: 0.76rem;
-            font-weight: 600;
-            opacity: 0.94;
-            white-space: nowrap;
-        }
-        .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
-
-        /* Live-Anzeige in den Einstellungen */
-        .sync-status {
-            font-size: 0.76rem; font-weight: 700; padding: 0.26rem 0.68rem;
-            border-radius: 999px; display: inline-flex; align-items: center; gap: 0.38rem;
-            letter-spacing: 0.02em; border: 1px solid rgba(8, 67, 125, 0.2);
-            background: #64748b; color: #ffffff; line-height: 1.1;
-        }
-        .sync-status::before {
-            content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-            box-shadow: 0 0 0 2px rgba(255,255,255,0.35);
-        }
-        .sync-status.online { background: #15803d; border-color: #166534; }
-        .sync-status.offline { background: #b91c1c; border-color: #991b1b; }
-        .sidebar-status-row {
-            display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-            padding: 0.55rem 0.7rem; border-radius: 9px; background: var(--crest-soft);
-            border: 1px solid var(--crest-border); margin-bottom: 1.15rem; font-size: 0.84rem; font-weight: 700;
-            color: var(--crest-dark);
-        }
-
-        /* Vereinslogo im Header */
-        .header-logo-wrap {
-            width: 46px; height: 46px; border-radius: 50%; background: #ffffff;
-            border: 2px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.22);
-            display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
-        }
-        .header-logo-wrap img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .header-logo-wrap img.visible { display: block; }
-        .logo-fallback {
-            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-            color: var(--crest-blue); font-weight: 900; font-size: 0.65rem; letter-spacing: -0.03em;
-            background: radial-gradient(circle, #ffffff 62%, var(--crest-soft) 100%);
-            padding: 2px; text-align: center;
-        }
-
-        /* Toolbar */
-        .toolbar {
-            background: rgba(255,255,255,0.94); backdrop-filter: blur(8px);
-            padding: 0.7rem 1.25rem; border-bottom: 1px solid var(--crest-border);
-            display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; justify-content: space-between;
-        }
-        .toolbar-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
-        .nav-title { font-weight: 700; min-width: 170px; text-align: center; color: var(--crest-dark); font-size: 0.92rem; }
-
-        /* Buttons */
-        .btn {
-            padding: 0.45rem 0.85rem; border-radius: 9px; border: 1px solid var(--crest-border);
-            background: var(--surface); color: var(--crest-dark); font-weight: 600; cursor: pointer;
-            font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease;
-        }
-        .btn:hover:not(:disabled) { background: var(--crest-soft); border-color: var(--crest-blue); }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-primary { background: var(--crest-blue); color: #ffffff; border-color: var(--crest-blue); }
-        .btn-primary:hover:not(:disabled) { background: var(--crest-dark); border-color: var(--crest-dark); }
-
-        /* Aktive Ansicht bleibt dunkel (auch bei Hover) */
-        .view-btn.btn-active,
-        .view-btn.btn-active:hover {
-            background: #062c54;
-            color: #ffffff;
-            border-color: #062c54;
-        }
-
-        .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
-        .btn-danger:hover:not(:disabled) { background: #b91c1c; }
-
-        /* Legende */
-        .legend {
-            display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center;
-            padding: 0.5rem 1.25rem 0; max-width: 1400px; width: 100%; margin: 0 auto;
-            font-size: 0.78rem; color: var(--text-muted);
-        }
-        .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
-        .legend-dot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid transparent; }
-
-        /* Sidebar */
-        .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
-        .sidebar {
-            position: fixed; top: 0; left: 0; bottom: 0; width: 330px; max-width: 88vw;
-            background: var(--surface); z-index: 201; transform: translateX(-100%);
-            transition: transform 0.25s ease; display: flex; flex-direction: column; padding: 1.35rem;
-            overflow-y: auto; box-shadow: var(--shadow-md); border-right: 2px solid var(--crest-border);
-        }
-        .sidebar.open { transform: translateX(0); }
-        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--crest-border); padding-bottom: 0.7rem; color: var(--crest-dark); }
-        .settings-section { margin-bottom: 1.25rem; padding-bottom: 1.05rem; border-bottom: 1px solid var(--crest-soft); }
-        .settings-section h3 { font-size: 0.93rem; color: var(--crest-dark); margin-bottom: 0.45rem; }
-        .club-row { display: flex; gap: 0.45rem; margin-top: 0.4rem; }
-        .club-saved-row {
-            margin-bottom: 0.55rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.55rem 0.7rem;
-            border-radius: 8px;
-            border: 1px solid #cbd5e1;
-            background: #e2e8f0;
-            font-weight: 700;
-            font-size: 0.88rem;
-            color: #1e293b;
-        }
-        .club-feedback {
-            margin-top: 0.4rem;
-            font-size: 0.78rem;
-            color: #b91c1c;
-            font-weight: 600;
-            min-height: 1.1em;
-        }
-
-        .logo-preview-box {
-            display: flex; align-items: center; gap: 0.75rem; margin-top: 0.6rem;
-            padding: 0.6rem; background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 10px;
-        }
-        .logo-preview-box img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff; border: 1px solid var(--crest-border); display: none; }
-        .logo-preview-box img.visible { display: block; }
-        .team-list { list-style: none; margin: 0.75rem 0 0; display: flex; flex-direction: column; gap: 0.45rem; }
-        .team-item { display: flex; justify-content: space-between; align-items: center; padding: 0.48rem 0.65rem; background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 8px; font-weight: 600; font-size: 0.86rem; }
-
-        /* Main Calendar Container */
-        main { flex: 1; padding: 0.75rem 1.25rem 1.35rem; max-width: 1400px; width: 100%; margin: 0 auto; }
-        .calendar-card {
-            background: var(--surface); border-radius: 14px; border: 1.5px solid var(--crest-border);
-            overflow: hidden; box-shadow: var(--shadow-sm);
-        }
-
-        /* Wochenansicht: Tage untereinander */
-        .week-list { display: flex; flex-direction: column; }
-        .week-row {
-            display: grid;
-            grid-template-columns: 118px minmax(0, 1fr);
-            min-height: 76px;
-            border-bottom: 1px solid var(--crest-border);
-            background: #ffffff;
-            cursor: pointer;
-            transition: background 0.12s;
-            container-type: inline-size;
-        }
-        .week-row:last-child { border-bottom: none; }
-        .week-row:hover { background: #f8fbff; }
-        .week-row.today { background: #eef6ff; box-shadow: inset 4px 0 0 var(--crest-blue); }
-        .week-day-label {
-            padding: 0.55rem 0.7rem;
-            background: var(--crest-soft);
-            border-right: 1px solid var(--crest-border);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 0.12rem;
-            font-weight: 700;
-            color: var(--crest-dark);
-            font-size: 0.84rem;
-        }
-        .week-day-sub { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
-        .week-row-events {
-            padding: 0.45rem 0.65rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.35rem;
-            overflow: hidden;
-        }
-
-        /* Monatsraster (konstant, ohne Plus) */
-        .month-grid {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-            grid-template-rows: 36px repeat(6, 118px);
-        }
-        .day-header {
-            background: var(--crest-soft); color: var(--crest-dark); padding: 0.5rem 0.25rem;
-            text-align: center; font-weight: 800; font-size: 0.76rem; text-transform: uppercase;
-            border-bottom: 1px solid var(--crest-border); border-right: 1px solid var(--crest-border);
-            display: flex; align-items: center; justify-content: center;
-        }
-        .day-header:last-child { border-right: none; }
-        .day-cell {
-            border-right: 1px solid var(--crest-border); border-bottom: 1px solid var(--crest-border);
-            padding: 0.35rem; display: flex; flex-direction: column; gap: 0.25rem;
-            background: #ffffff; overflow: hidden; min-width: 0; min-height: 0;
-            cursor: pointer; container-type: inline-size;
-        }
-        .day-cell:last-child { border-right: none; }
-        .day-cell.other-month { background: #f4f8fd; opacity: 0.65; }
-        .day-cell.today { background: #eef6ff; box-shadow: inset 0 0 0 2px var(--crest-blue); }
-        .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text); flex-shrink: 0; }
-        .today .day-number { color: var(--crest-blue); }
-
-        /* Day View */
-        .day-view { padding: 1.1rem; min-height: 460px; display: flex; flex-direction: column; gap: 0.55rem; cursor: pointer; }
-        .day-view-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.55rem; border-bottom: 1px solid var(--crest-border); flex-shrink: 0; }
-        .day-view-events { display: flex; flex-direction: column; gap: 0.45rem; flex: 1; }
-
-        /* Termin-Tickets */
-        .event-ticket {
-            padding: 0.26rem 0.5rem; border-radius: 6px; border-left: 3px solid;
-            cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
-            min-width: 0; flex-shrink: 0; line-height: 1.25;
-            font-size: clamp(0.64rem, 9.5cqi, 0.78rem);
-            transition: filter 0.12s;
-        }
-        .week-row .event-ticket,
-        .day-view .event-ticket {
-            font-size: 0.84rem;
-            padding: 0.38rem 0.65rem;
-        }
-        .event-ticket:hover { filter: brightness(0.96); }
-        .event-team { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-        .week-row .event-team,
-        .day-view .event-team {
-            white-space: normal;
-            overflow: visible;
-            text-overflow: clip;
-        }
-        .event-time { font-weight: 700; font-size: 0.9em; white-space: nowrap; flex-shrink: 0; opacity: 0.92; }
-
-        .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
-        .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
-        .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
-
-        /* PDF-Export-Overlay: 1 Monat = exakt 1 Seite im Querformat */
-        .pdf-export-wrapper {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 9999;
-            background: #ffffff;
-            color: #0c2d4e;
-            overflow: auto;
-        }
-        .pdf-export-wrapper.rendering {
-            display: block;
-        }
-        .pdf-export-sheet {
-            width: 1060px;
-            margin: 0 auto;
-            background: #ffffff;
-        }
-        .pdf-page {
-            width: 1060px;
-            height: 710px;
-            padding: 12px 16px;
-            display: flex;
-            flex-direction: column;
-            background: #ffffff;
-            page-break-after: always;
-            break-after: page;
-            overflow: hidden;
-        }
-        .pdf-page:last-child {
-            page-break-after: auto;
-            break-after: auto;
-        }
-        .pdf-page-header {
-            display: flex; align-items: baseline; justify-content: space-between;
-            border-bottom: 2px solid #0b5ba8; padding-bottom: 5px; margin-bottom: 8px;
-            flex-shrink: 0;
-        }
-        .pdf-page-title { font-size: 18px; font-weight: 800; color: #08437d; }
-        .pdf-page-club { font-size: 12px; font-weight: 700; color: #547291; }
-        .pdf-month-grid {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-            grid-template-rows: 26px repeat(6, minmax(0, 1fr));
-            flex: 1;
-            min-height: 0;
-            border-top: 1px solid #c5dcf2;
-            border-left: 1px solid #c5dcf2;
-        }
-        .pdf-day-header {
-            background: #eef5fc; color: #08437d; font-weight: 800; font-size: 10.5px;
-            display: flex; align-items: center; justify-content: center;
-            border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
-        }
-        .pdf-day-cell {
-            padding: 3px 4px; border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
-            display: flex; flex-direction: column; gap: 2px; background: #ffffff;
-            overflow: hidden; min-height: 0;
-        }
-        .pdf-day-cell.other-month { background: #f8fafc; opacity: 0.65; }
-        .pdf-day-num { font-size: 10px; font-weight: 800; color: #08437d; line-height: 1.1; flex-shrink: 0; }
-        .pdf-event {
-            font-size: 8.4px; line-height: 1.15; padding: 2px 4px; border-radius: 3px;
-            border-left: 2.5px solid; word-break: break-word; font-weight: 600;
-            overflow: hidden;
-        }
-
-        /* Modals */
-        .modal-overlay {
-            position: fixed; inset: 0; background: rgba(8, 67, 125, 0.42); backdrop-filter: blur(2px);
-            z-index: 300; display: none; align-items: center; justify-content: center; padding: 1rem;
-        }
-        .modal-overlay.open { display: flex; }
-        .modal {
-            background: var(--surface); border-radius: 14px; width: 100%; max-width: 470px;
-            padding: 1.4rem; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md);
+        .auth-card {
+            width: 100%; max-width: 440px; background: #ffffff; border-radius: 16px;
+            padding: 1.8rem; box-shadow: 0 20px 50px rgba(8, 67, 125, 0.28);
             border: 1.5px solid var(--crest-border);
         }
-        .modal h2 { margin-bottom: 0.9rem; font-size: 1.15rem; color: var(--crest-dark); }
-        .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
-        .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
-        .form-group input, .form-group select, .form-group textarea {
-            padding: 0.52rem 0.65rem; border: 1px solid var(--crest-border); border-radius: 8px;
-            font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
+        h1 { font-size: 1.35rem; color: var(--crest-dark); margin-bottom: 0.3rem; }
+        .sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 1.2rem; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 1.2rem; background: var(--crest-soft); padding: 0.25rem; border-radius: 10px; }
+        .tab-btn { border: none; background: transparent; padding: 0.55rem; border-radius: 8px; font-weight: 700; color: var(--crest-dark); cursor: pointer; }
+        .tab-btn.active { background: var(--crest-blue); color: #ffffff; }
+        .field { margin-bottom: 0.9rem; position: relative; }
+        label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 0.3rem; }
+        input {
+            width: 100%; padding: 0.62rem 0.75rem; border: 1px solid var(--crest-border);
+            border-radius: 9px; background: var(--crest-soft); font-size: 0.94rem;
         }
-        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
-            outline: none; border-color: var(--crest-blue); background: #ffffff;
+        input:focus { outline: none; border-color: var(--crest-blue); background: #ffffff; }
+        .search-results {
+            position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
+            background: #ffffff; border: 1px solid var(--crest-border); border-radius: 9px;
+            margin-top: 4px; box-shadow: 0 10px 24px rgba(8,67,125,0.16); max-height: 180px; overflow-y: auto; display: none;
         }
-        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; }
-        .alert-box {
-            background: var(--sperre-bg); border: 1px solid var(--sperre-border); color: var(--sperre-text);
-            padding: 0.7rem; border-radius: 8px; font-size: 0.84rem; margin-bottom: 0.9rem; display: none;
+        .search-results.open { display: block; }
+        .search-item { padding: 0.55rem 0.75rem; cursor: pointer; font-size: 0.88rem; display: flex; justify-content: space-between; }
+        .search-item:hover { background: var(--crest-soft); }
+        .badge { font-size: 0.74rem; padding: 0.12rem 0.45rem; border-radius: 999px; background: #e2e8f0; color: #334155; font-weight: 700; }
+        .submit-btn {
+            width: 100%; padding: 0.72rem; border: none; border-radius: 10px;
+            background: var(--crest-blue); color: #ffffff; font-weight: 700; font-size: 0.95rem; cursor: pointer;
         }
-
-        @media (max-width: 768px) {
-            header, .toolbar, main, .legend { padding-left: 0.7rem; padding-right: 0.7rem; }
-            .week-row { grid-template-columns: 88px minmax(0, 1fr); min-height: 68px; }
-            .month-grid { grid-template-rows: 32px repeat(6, 92px); }
-            .day-cell { padding: 0.24rem; }
-            .header-logo-wrap { width: 40px; height: 40px; }
-        }
+        .submit-btn:hover { background: var(--crest-dark); }
+        .msg { margin-top: 0.85rem; font-size: 0.85rem; min-height: 1.2em; color: #b91c1c; font-weight: 600; }
+        .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
     </style>
 </head>
 <body>
+<div class="auth-card">
+    <h1>Vereinskalender</h1>
+    <p class="sub">Bitte anmelden oder für deinen Verein registrieren.</p>
 
-<header>
-    <div class="header-left">
-        <button class="burger-btn" id="openSidebar" title="Einstellungen">☰</button>
-        <h1 id="headerTitle">
-            <span class="header-club-name" id="headerClubName">Mein Verein Vereinskalender</span>
-            <span class="header-subtitle" id="headerSubtitle">Vereinskalender</span>
-        </h1>
+    <div class="tabs">
+        <button type="button" class="tab-btn active" id="tabLogin">Anmelden</button>
+        <button type="button" class="tab-btn" id="tabRegister">Registrieren</button>
     </div>
-    <div class="header-right">
-        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
-            <img id="headerLogoImg" alt="Vereinslogo">
-            <span class="logo-fallback" id="headerLogoFallback">V</span>
+
+    <form id="authForm">
+        <div class="field">
+            <label for="email">E-Mail-Adresse</label>
+            <input type="email" id="email" required autocomplete="email">
         </div>
-    </div>
-</header>
-
-<div class="toolbar">
-    <div class="toolbar-group">
-        <button class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
-        <button class="btn" id="exportBtn">Export (Excel / PDF)</button>
-    </div>
-    <div class="toolbar-group">
-        <button class="btn" id="prevBtn">◀</button>
-        <button class="btn" id="todayBtn">Heute</button>
-        <button class="btn" id="nextBtn">▶</button>
-        <span class="nav-title" id="periodLabel"></span>
-    </div>
-    <div class="toolbar-group">
-        <button class="btn view-btn" data-view="day">Tag</button>
-        <button class="btn view-btn btn-active" data-view="week">Woche</button>
-        <button class="btn view-btn" data-view="month">Monat</button>
-    </div>
-</div>
-
-<div class="legend">
-    <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
-    <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
-    <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
-</div>
-
-<main>
-    <div class="calendar-card" id="calendarExportArea">
-        <div id="calendarContainer"></div>
-    </div>
-</main>
-
-<div class="sidebar-overlay" id="sidebarOverlay"></div>
-<aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-        <h2>Einstellungen</h2>
-        <button class="btn" id="closeSidebar">✕</button>
-    </div>
-
-    <div class="sidebar-status-row">
-        <span>Verbindungsstatus</span>
-        <span class="sync-status" id="syncStatus">Live</span>
-    </div>
-
-    <div class="settings-section">
-        <h3>Verein</h3>
-        <div id="clubSavedContainer"></div>
-        <label for="clubInput" style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Vereinsname (zum Ändern zuerst löschen)</label>
-        <div class="club-row">
-            <input type="text" id="clubInput" placeholder="TV Sportverein 1909" style="flex:1; padding:0.46rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-            <button type="button" class="btn btn-primary" id="saveClubBtn">Übernehmen</button>
+        <div class="field">
+            <label for="password">Passwort</label>
+            <input type="password" id="password" required minlength="6" autocomplete="current-password">
         </div>
-        <div class="club-feedback" id="clubFeedback"></div>
-    </div>
 
-    <div class="settings-section">
-        <h3>Vereinslogo</h3>
-        <p style="font-size: 0.8rem; color: var(--text-muted);">Wird im Header für alle Geräte gespeichert.</p>
-        <div class="logo-preview-box">
-            <img id="previewLogoImg" alt="Vorschau Vereinslogo">
-            <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
-                <label class="btn" for="logoFileInput" style="justify-content:center; padding:0.35rem 0.6rem; font-size:0.8rem;">Logo hochladen</label>
-                <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
-                <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; padding:0.3rem 0.6rem; font-size:0.78rem;">Entfernen</button>
+        <div id="registerFields" style="display:none;">
+            <div class="field">
+                <label for="clubSearch">Verein (suchen oder neu anlegen)</label>
+                <input type="text" id="clubSearch" placeholder="z. B. Elsflether TB" autocomplete="off">
+                <div class="search-results" id="clubResults"></div>
+                <div class="hint" id="clubRoleHint">Neuer Verein → Erstnutzer erhält automatisch Admin-Rechte.</div>
             </div>
         </div>
-    </div>
 
-    <div class="settings-section" style="border-bottom:none; margin-bottom:0;">
-        <h3 id="teamsHeading">Mannschaften</h3>
-        <div style="display: flex; gap: 0.45rem; margin-top: 0.65rem;">
-            <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex: 1; padding: 0.48rem; border: 1px solid var(--crest-border); border-radius: 8px; background: var(--crest-soft);">
-            <button class="btn btn-primary" id="addTeamBtn">Add</button>
-        </div>
-        <ul class="team-list" id="teamList"></ul>
-    </div>
-</aside>
-
-<div class="modal-overlay" id="eventModal">
-    <div class="modal">
-        <h2 id="eventModalTitle">Neuen Termin anlegen</h2>
-        <div class="alert-box" id="sperreWarning">
-            ⚠️ <strong>Halle gesperrt!</strong> In diesem Zeitraum ist die Halle gesperrt. Es können nur Auswärtsspiele eingetragen werden.
-        </div>
-        <form id="eventForm">
-            <input type="hidden" id="eventId">
-            <div class="form-group">
-                <label for="eventType">Art des Termins</label>
-                <select id="eventType">
-                    <option value="Heim">Heimspiel</option>
-                    <option value="Auswärts">Auswärtsspiel</option>
-                    <option value="Sperre">Halle gesperrt</option>
-                </select>
-            </div>
-            <div id="matchFields">
-                <div class="form-group">
-                    <label for="eventTeam" id="eventTeamLabel">Mannschaft</label>
-                    <select id="eventTeam"></select>
-                </div>
-                <div class="form-group">
-                    <label for="eventOpponent">Gegner (Vereinsname)</label>
-                    <input type="text" id="eventOpponent" placeholder="z.B. TTC Waddens">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="eventDate">Datum</label>
-                    <input type="date" id="eventDate" required>
-                </div>
-                <div class="form-group">
-                    <label for="eventTime">Uhrzeit (Start)</label>
-                    <input type="time" id="eventTime" required>
-                </div>
-            </div>
-            <div class="form-group" id="endTimeGroup" style="display: none;">
-                <label for="eventEndTime">Uhrzeit (Ende der Sperrung)</label>
-                <input type="time" id="eventEndTime">
-            </div>
-            <div class="form-group">
-                <label for="eventNote">Bemerkung (Freitext)</label>
-                <textarea id="eventNote" rows="2" placeholder="Optional..."></textarea>
-            </div>
-            <div class="modal-actions">
-                <button type="button" class="btn btn-danger" id="deleteEventBtn" style="display: none; margin-right: auto;">Löschen</button>
-                <button type="button" class="btn" id="closeEventModal">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Speichern</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="modal-overlay" id="exportModal">
-    <div class="modal" style="max-width: 360px;">
-        <h2>Exportieren</h2>
-        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
-            <button class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Alle Termine)</button>
-            <button class="btn" id="exportPdfBtn">📄 PDF Monatskalender (ab heute bis letzter Termin)</button>
-            <button class="btn" id="closeExportModal" style="margin-top: 0.35rem;">Schließen</button>
-        </div>
-    </div>
-</div>
-
-<div class="pdf-export-wrapper" id="pdfExportWrapper" aria-hidden="true">
-    <div class="pdf-export-sheet" id="pdfExportSheet"></div>
+        <button type="submit" class="submit-btn" id="submitBtn">Anmelden</button>
+        <div class="msg" id="authMsg"></div>
+    </form>
 </div>
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -585,741 +100,218 @@
         projectId: "etb---tt-vereinskalender-2ba3f",
         storageBucket: "etb---tt-vereinskalender-2ba3f.firebasestorage.app",
         messagingSenderId: "661167104896",
-        appId: "1:661167104896:web:2811bc38be441467115765",
-        measurementId: "G-HCD9VWPPJE"
+        appId: "1:661167104896:web:2811bc38be441467115765"
     };
+
+    // Optional: GitHub-Repo für Vereinsverzeichnis (nur Lesen öffentlicher JSON-Dateien)
+    const GITHUB_OWNER = "DEIN_GITHUB_USER";
+    const GITHUB_REPO = "DEIN_REPO";
+    const DISPATCH_RELAY_URL = ""; // Optionaler Backend-Relay für repository_dispatch (E-Mail an Admins)
 
     const app = initializeApp(firebaseConfig);
-    getAnalytics(app);
+    const auth = getAuth(app);
     const db = getDatabase(app);
-    const connectedRef = ref(db, '.info/connected');
-    const clubStateRef = ref(db, 'etb_tt/clubState');
-    const teamsRef = ref(db, 'etb_tt/teams');
-    const eventsRef = ref(db, 'etb_tt/events');
-    const logoRef = ref(db, 'etb_tt/logo');
 
-    const LOCAL_CLUB_KEY = 'verein_club_state_v1';
-    let clubName = '';
-    let clubLocked = false;
-    let pendingClubWrite = false;
-    let isConnected = false;
-    let teams = [];
-    let events = [];
-    let currentView = 'week';
-    let currentDate = new Date();
+    let mode = "login";
+    let knownClubs = [];
+    let selectedClub = null;
 
-    const syncStatus = document.getElementById('syncStatus');
-    const clubFeedback = document.getElementById('clubFeedback');
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const registerFields = document.getElementById("registerFields");
+    const submitBtn = document.getElementById("submitBtn");
+    const authMsg = document.getElementById("authMsg");
+    const clubSearch = document.getElementById("clubSearch");
+    const clubResults = document.getElementById("clubResults");
+    const clubRoleHint = document.getElementById("clubRoleHint");
 
-    function readLocalClubState() {
+    function slugifyClub(name) {
+        return name.toLowerCase().trim()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    async function loadKnownClubs() {
+        const map = new Map();
         try {
-            const raw = localStorage.getItem(LOCAL_CLUB_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed.locked === 'boolean') return parsed;
-        } catch (_) {}
-        return null;
-    }
-
-    function writeLocalClubState(state) {
-        try {
-            localStorage.setItem(LOCAL_CLUB_KEY, JSON.stringify(state));
-        } catch (_) {}
-    }
-
-    function hasSavedClub() {
-        return Boolean(clubLocked && clubName);
-    }
-
-    function updateDocumentTitle() {
-        document.title = (isConnected && hasSavedClub()) ? `${clubName} Vereinskalender` : 'Vereinskalender';
-    }
-
-    function setLiveStatus(connected) {
-        isConnected = Boolean(connected);
-        syncStatus.textContent = 'Live';
-        syncStatus.classList.toggle('online', isConnected);
-        syncStatus.classList.toggle('offline', !isConnected);
-        updateDocumentTitle();
-    }
-
-    onValue(connectedRef, (snap) => setLiveStatus(snap.val() === true));
-
-    function getClubShortCode(name) {
-        const words = (name || 'Verein').trim().split(/\s+/).filter(w => !/^\d+$/.test(w));
-        return (words.map(w => w[0]).join('').slice(0, 3) || 'V').toUpperCase();
-    }
-
-    function getDisplayClubName() {
-        return hasSavedClub() ? clubName : 'Verein';
-    }
-
-    function renderClubControls() {
-        const input = document.getElementById('clubInput');
-        const saveBtn = document.getElementById('saveClubBtn');
-        const container = document.getElementById('clubSavedContainer');
-        container.innerHTML = '';
-
-        if (hasSavedClub()) {
-            input.value = '';
-            input.disabled = true;
-            saveBtn.disabled = true;
-
-            const row = document.createElement('div');
-            row.className = 'club-saved-row';
-
-            const label = document.createElement('span');
-            label.textContent = clubName;
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn btn-danger';
-            delBtn.style.padding = '0.25rem 0.6rem';
-            delBtn.style.fontSize = '0.78rem';
-            delBtn.textContent = 'Löschen';
-            delBtn.onclick = async () => {
-                clubFeedback.textContent = '';
-                pendingClubWrite = true;
-                clubName = '';
-                clubLocked = false;
-                writeLocalClubState({ name: '', locked: false });
-                applyClubBranding();
-                try {
-                    await set(clubStateRef, { name: '', locked: false });
-                } catch (err) {
-                    clubFeedback.textContent = 'Fehler beim Löschen in Firebase (lokal gelöscht).';
-                } finally {
-                    pendingClubWrite = false;
+            const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/vereine`);
+            if (res.ok) {
+                const files = await res.json();
+                for (const f of files) {
+                    if (!f.name.endsWith(".json")) continue;
+                    const raw = await fetch(f.download_url);
+                    if (raw.ok) {
+                        const data = await raw.json();
+                        if (data.clubId && data.clubName) {
+                            map.set(data.clubId, { clubId: data.clubId, clubName: data.clubName });
+                        }
+                    }
                 }
-            };
-
-            row.append(label, delBtn);
-            container.appendChild(row);
-        } else {
-            input.disabled = pendingClubWrite;
-            saveBtn.disabled = pendingClubWrite;
-        }
+            }
+        } catch (_) {}
+        knownClubs = Array.from(map.values());
     }
 
-    function applyClubBranding() {
-        const saved = hasSavedClub();
-        const activeLabel = getDisplayClubName();
-        updateDocumentTitle();
-        document.getElementById('headerClubName').textContent = saved ? clubName : 'Mein Verein Vereinskalender';
-        document.getElementById('headerSubtitle').style.display = saved ? 'inline' : 'none';
-        document.getElementById('teamsHeading').textContent = saved ? `Mannschaften (${clubName})` : 'Mannschaften';
-        document.getElementById('eventTeamLabel').textContent = saved ? `${clubName} Mannschaft` : 'Mannschaft';
-        document.getElementById('headerLogoWrap').title = saved ? `Vereinswappen ${clubName}` : 'Vereinswappen';
-        document.getElementById('headerLogoFallback').textContent = saved ? getClubShortCode(activeLabel) : 'V';
-        renderClubControls();
-        render();
-    }
-
-    document.getElementById('saveClubBtn').onclick = async () => {
-        if (hasSavedClub()) return;
-        const input = document.getElementById('clubInput');
-        const val = input.value.trim();
-        if (!val) {
-            clubFeedback.textContent = 'Bitte einen Vereinsnamen eingeben.';
+    function renderClubSearch(query) {
+        const q = query.trim().toLowerCase();
+        const matches = knownClubs.filter(c => c.clubName.toLowerCase().includes(q) || c.clubId.includes(q));
+        clubResults.innerHTML = "";
+        if (!q || !matches.length) {
+            clubResults.classList.remove("open");
+            selectedClub = null;
+            clubRoleHint.textContent = q
+                ? "Kein Treffer: Verein wird bei Registrierung neu angelegt → Rolle: Admin."
+                : "Neuer Verein → Erstnutzer erhält automatisch Admin-Rechte.";
             return;
         }
-        clubFeedback.textContent = '';
-        pendingClubWrite = true;
-        clubName = val;
-        clubLocked = true;
-        input.value = '';
-        writeLocalClubState({ name: val, locked: true });
-        applyClubBranding();
+        matches.forEach(c => {
+            const div = document.createElement("div");
+            div.className = "search-item";
+            div.innerHTML = `<span>${c.clubName}</span><span class="badge">vorhanden</span>`;
+            div.onclick = () => {
+                selectedClub = c;
+                clubSearch.value = c.clubName;
+                clubResults.classList.remove("open");
+                clubRoleHint.textContent = "Bestehender Verein gewählt → Startrolle: Leserecht (Admin kann Rechte ändern).";
+            };
+            clubResults.appendChild(div);
+        });
+        clubResults.classList.add("open");
+    }
+
+    clubSearch.addEventListener("input", () => renderClubSearch(clubSearch.value));
+
+    tabLogin.onclick = () => {
+        mode = "login";
+        tabLogin.classList.add("active");
+        tabRegister.classList.remove("active");
+        registerFields.style.display = "none";
+        submitBtn.textContent = "Anmelden";
+        authMsg.textContent = "";
+    };
+
+    tabRegister.onclick = async () => {
+        mode = "register";
+        tabRegister.classList.add("active");
+        tabLogin.classList.remove("active");
+        registerFields.style.display = "block";
+        submitBtn.textContent = "Registrieren & starten";
+        authMsg.textContent = "";
+        await loadKnownClubs();
+    };
+
+    async function notifyAdmins(payload) {
+        if (!DISPATCH_RELAY_URL) return;
         try {
-            await set(clubStateRef, { name: val, locked: true });
-        } catch (err) {
-            clubFeedback.textContent = 'Firebase-Speichern fehlgeschlagen (lokal gespeichert).';
-        } finally {
-            pendingClubWrite = false;
-            renderClubControls();
-        }
-    };
-
-    onValue(clubStateRef, (snapshot) => {
-        if (pendingClubWrite) return;
-        const state = snapshot.val();
-        if (state === null) {
-            const local = readLocalClubState();
-            if (local) {
-                clubName = local.locked && local.name ? String(local.name).trim() : '';
-                clubLocked = local.locked && clubName.length > 0;
-            } else {
-                clubName = '';
-                clubLocked = false;
-            }
-        } else {
-            const parsedName = state.name ? String(state.name).trim() : '';
-            clubLocked = state.locked === true && parsedName.length > 0;
-            clubName = clubLocked ? parsedName : '';
-            writeLocalClubState({ name: clubName, locked: clubLocked });
-        }
-        clubFeedback.textContent = '';
-        applyClubBranding();
-    }, () => {
-        const local = readLocalClubState();
-        if (local) {
-            clubName = local.locked && local.name ? String(local.name).trim() : '';
-            clubLocked = local.locked && clubName.length > 0;
-        } else {
-            clubName = '';
-            clubLocked = false;
-        }
-        applyClubBranding();
-        clubFeedback.textContent = 'Lesefehler bei Firebase Realtime Database (lokaler Fallback aktiv).';
-    });
-
-    function applyLogo(dataUrl) {
-        const headerImg = document.getElementById('headerLogoImg');
-        const fallback = document.getElementById('headerLogoFallback');
-        const previewImg = document.getElementById('previewLogoImg');
-        if (dataUrl) {
-            headerImg.src = dataUrl;
-            headerImg.classList.add('visible');
-            fallback.style.display = 'none';
-            previewImg.src = dataUrl;
-            previewImg.classList.add('visible');
-        } else {
-            headerImg.removeAttribute('src');
-            headerImg.classList.remove('visible');
-            fallback.style.display = 'flex';
-            previewImg.removeAttribute('src');
-            previewImg.classList.remove('visible');
-        }
-    }
-
-    onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
-
-    document.getElementById('logoFileInput').onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            const img = new Image();
-            img.onload = async () => {
-                const size = 256;
-                const canvas = document.createElement('canvas');
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, size, size);
-                const scale = Math.min(size / img.width, size / img.height);
-                const w = img.width * scale;
-                const h = img.height * scale;
-                ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-                await set(logoRef, canvas.toDataURL('image/png', 0.9));
-            };
-            img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-        e.target.value = '';
-    };
-
-    document.getElementById('removeLogoBtn').onclick = async () => {
-        await remove(logoRef);
-    };
-
-    function formatDateISO(date) {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    }
-
-    function getMonday(d) {
-        const date = new Date(d);
-        const day = date.getDay();
-        const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-        return new Date(date.setDate(diff));
-    }
-
-    const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-
-    onValue(teamsRef, (snapshot) => {
-        const data = snapshot.val();
-        teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
-        renderTeams();
-    });
-
-    onValue(eventsRef, (snapshot) => {
-        const data = snapshot.val();
-        events = data ? Object.values(data) : [];
-        render();
-    });
-
-    function render() {
-        const container = document.getElementById('calendarContainer');
-        container.innerHTML = '';
-        document.querySelectorAll('.view-btn').forEach(btn => btn.classList.toggle('btn-active', btn.dataset.view === currentView));
-        if (currentView === 'week') renderWeek(container);
-        else if (currentView === 'month') renderMonth(container);
-        else renderDay(container);
-    }
-
-    function formatBlockedHallLabel(ev) {
-        const start = ev.time || '';
-        const end = ev.endTime ? ` bis ${ev.endTime}` : '';
-        return `Halle gesperrt${start ? ` ${start}${end} Uhr` : ''}`;
-    }
-
-    function formatFullMatchLabel(ev) {
-        const team = ev.team || getDisplayClubName();
-        const opponent = ev.opponent || 'Gegner';
-        if (ev.type === 'Sperre') {
-            return formatBlockedHallLabel(ev);
-        }
-        if (ev.type === 'Auswärts') {
-            return `${opponent} - ${team}`;
-        }
-        return `${team} - ${opponent}`;
-    }
-
-    function createEventElement(ev, mode = 'short') {
-        const div = document.createElement('div');
-        div.className = 'event-ticket';
-        if (ev.type === 'Heim') div.classList.add('event-heim');
-        else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
-        else div.classList.add('event-sperre');
-
-        if (ev.type === 'Sperre') {
-            const labelSpan = document.createElement('span');
-            labelSpan.className = 'event-team';
-            labelSpan.textContent = formatBlockedHallLabel(ev);
-            div.appendChild(labelSpan);
-        } else {
-            const labelText = mode === 'full'
-                ? formatFullMatchLabel(ev)
-                : (ev.team || getDisplayClubName());
-
-            const teamSpan = document.createElement('span');
-            teamSpan.className = 'event-team';
-            teamSpan.textContent = labelText;
-
-            const timeSpan = document.createElement('span');
-            timeSpan.className = 'event-time';
-            timeSpan.textContent = ev.time;
-
-            div.append(teamSpan, timeSpan);
-        }
-
-        div.onclick = (e) => { e.stopPropagation(); openEditModal(ev); };
-        return div;
-    }
-
-    function getEventsForDate(isoDate) {
-        return events.filter(e => e.date === isoDate).sort((a, b) => a.time.localeCompare(b.time));
-    }
-
-    function renderWeek(container) {
-        const monday = getMonday(currentDate);
-        const sunday = new Date(monday);
-        sunday.setDate(monday.getDate() + 6);
-        document.getElementById('periodLabel').textContent = `${monday.getDate()}.${monday.getMonth() + 1}. – ${sunday.getDate()}.${sunday.getMonth() + 1}.${sunday.getFullYear()}`;
-
-        const list = document.createElement('div');
-        list.className = 'week-list';
-        const todayISO = formatDateISO(new Date());
-
-        for (let i = 0; i < 7; i++) {
-            const d = new Date(monday);
-            d.setDate(monday.getDate() + i);
-            const iso = formatDateISO(d);
-
-            const row = document.createElement('div');
-            row.className = 'week-row' + (iso === todayISO ? ' today' : '');
-
-            const label = document.createElement('div');
-            label.className = 'week-day-label';
-            label.innerHTML = `<span>${dayNamesShort[i]}</span><span class="week-day-sub">${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</span>`;
-
-            const evBox = document.createElement('div');
-            evBox.className = 'week-row-events';
-            getEventsForDate(iso).forEach(ev => evBox.appendChild(createEventElement(ev, 'full')));
-
-            row.append(label, evBox);
-            row.onclick = () => openNewModal(iso);
-            list.appendChild(row);
-        }
-        container.appendChild(list);
-    }
-
-    function renderMonth(container) {
-        const year = currentDate.getFullYear(), month = currentDate.getMonth();
-        document.getElementById('periodLabel').textContent = `${monthNames[month]} ${year}`;
-        const grid = document.createElement('div');
-        grid.className = 'month-grid';
-        dayNamesShort.forEach(name => {
-            const h = document.createElement('div');
-            h.className = 'day-header'; h.textContent = name; grid.appendChild(h);
-        });
-        const startDay = getMonday(new Date(year, month, 1));
-        const todayISO = formatDateISO(new Date());
-        for (let i = 0; i < 42; i++) {
-            const d = new Date(startDay);
-            d.setDate(startDay.getDate() + i);
-            const iso = formatDateISO(d);
-            const cell = document.createElement('div');
-            cell.className = 'day-cell' + (d.getMonth() !== month ? ' other-month' : '') + (iso === todayISO ? ' today' : '');
-
-            const num = document.createElement('div');
-            num.className = 'day-number';
-            num.textContent = `${d.getDate()}.`;
-            cell.appendChild(num);
-
-            getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, 'short')));
-            cell.onclick = () => openNewModal(iso);
-            grid.appendChild(cell);
-        }
-        container.appendChild(grid);
-    }
-
-    function renderDay(container) {
-        const iso = formatDateISO(currentDate);
-        document.getElementById('periodLabel').textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
-        const view = document.createElement('div');
-        view.className = 'day-view';
-
-        const header = document.createElement('div');
-        header.className = 'day-view-header';
-        const title = document.createElement('strong');
-        title.style.color = 'var(--crest-dark)';
-        title.textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
-        header.appendChild(title);
-        view.appendChild(header);
-
-        const list = document.createElement('div');
-        list.className = 'day-view-events';
-        const dayEvents = getEventsForDate(iso);
-        if (!dayEvents.length) {
-            const empty = document.createElement('p');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.9rem';
-            empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
-            list.appendChild(empty);
-        } else {
-            dayEvents.forEach(ev => list.appendChild(createEventElement(ev, 'full')));
-        }
-        view.appendChild(list);
-        view.onclick = () => openNewModal(iso);
-        container.appendChild(view);
-    }
-
-    document.getElementById('prevBtn').onclick = () => {
-        if (currentView === 'day') currentDate.setDate(currentDate.getDate() - 1);
-        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
-        else currentDate.setMonth(currentDate.getMonth() - 1);
-        render();
-    };
-    document.getElementById('nextBtn').onclick = () => {
-        if (currentView === 'day') currentDate.setDate(currentDate.getDate() + 1);
-        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
-        else currentDate.setMonth(currentDate.getMonth() + 1);
-        render();
-    };
-    document.getElementById('todayBtn').onclick = () => { currentDate = new Date(); render(); };
-    document.querySelectorAll('.view-btn').forEach(btn => btn.onclick = () => { currentView = btn.dataset.view; render(); });
-
-    const sidebar = document.getElementById('sidebar');
-    const sidebarOverlay = document.getElementById('sidebarOverlay');
-    const toggleSidebar = (open) => {
-        sidebar.classList.toggle('open', open);
-        sidebarOverlay.style.display = open ? 'block' : 'none';
-    };
-    document.getElementById('openSidebar').onclick = () => toggleSidebar(true);
-    document.getElementById('closeSidebar').onclick = () => toggleSidebar(false);
-    sidebarOverlay.onclick = () => toggleSidebar(false);
-
-    function renderTeams() {
-        const list = document.getElementById('teamList');
-        const select = document.getElementById('eventTeam');
-        list.innerHTML = ''; select.innerHTML = '';
-        teams.forEach((team, idx) => {
-            const li = document.createElement('li');
-            li.className = 'team-item';
-            const span = document.createElement('span');
-            span.textContent = team;
-            const btn = document.createElement('button');
-            btn.className = 'btn';
-            btn.style.padding = '0.2rem 0.5rem';
-            btn.textContent = '✕';
-            btn.onclick = () => set(teamsRef, teams.filter((_, i) => i !== idx));
-            li.append(span, btn);
-            list.appendChild(li);
-            const opt = document.createElement('option');
-            opt.value = team; opt.textContent = team;
-            select.appendChild(opt);
-        });
-    }
-
-    document.getElementById('addTeamBtn').onclick = () => {
-        const input = document.getElementById('newTeamInput');
-        const val = input.value.trim();
-        if (val && !teams.includes(val)) {
-            set(teamsRef, [...teams, val]);
-            input.value = '';
-        }
-    };
-
-    function isHallBlocked(dateISO, startTime) {
-        return events.some(ev => ev.type === 'Sperre' && ev.date === dateISO && startTime >= ev.time && startTime <= (ev.endTime || '23:59'));
-    }
-
-    const eventModal = document.getElementById('eventModal');
-    const eventType = document.getElementById('eventType');
-    const eventDate = document.getElementById('eventDate');
-    const eventTime = document.getElementById('eventTime');
-    const sperreWarning = document.getElementById('sperreWarning');
-
-    function updateModalUI() {
-        const type = eventType.value;
-        document.getElementById('matchFields').style.display = type === 'Sperre' ? 'none' : 'block';
-        document.getElementById('endTimeGroup').style.display = type === 'Sperre' ? 'flex' : 'none';
-        document.getElementById('eventOpponent').required = type !== 'Sperre';
-        const blocked = type === 'Heim' && eventDate.value && eventTime.value && isHallBlocked(eventDate.value, eventTime.value);
-        sperreWarning.style.display = blocked ? 'block' : 'none';
-    }
-
-    eventType.onchange = updateModalUI;
-    eventDate.onchange = updateModalUI;
-    eventTime.onchange = updateModalUI;
-
-    function openNewModal(prefillDate = null) {
-        document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen';
-        document.getElementById('eventForm').reset();
-        document.getElementById('eventId').value = '';
-        document.getElementById('eventDate').value = prefillDate || formatDateISO(currentDate);
-        document.getElementById('eventTime').value = '19:30';
-        document.getElementById('eventEndTime').value = '22:00';
-        document.getElementById('deleteEventBtn').style.display = 'none';
-        updateModalUI();
-        eventModal.classList.add('open');
-    }
-
-    function openEditModal(ev) {
-        document.getElementById('eventModalTitle').textContent = 'Termin bearbeiten';
-        document.getElementById('eventId').value = ev.id;
-        document.getElementById('eventType').value = ev.type;
-        document.getElementById('eventTeam').value = ev.team || (teams[0] || '');
-        document.getElementById('eventOpponent').value = ev.opponent || '';
-        document.getElementById('eventDate').value = ev.date;
-        document.getElementById('eventTime').value = ev.time;
-        document.getElementById('eventEndTime').value = ev.endTime || '';
-        document.getElementById('eventNote').value = ev.note || '';
-        document.getElementById('deleteEventBtn').style.display = 'inline-flex';
-        updateModalUI();
-        eventModal.classList.add('open');
-    }
-
-    document.getElementById('newEventBtn').onclick = () => openNewModal();
-    document.getElementById('closeEventModal').onclick = () => eventModal.classList.remove('open');
-
-    document.getElementById('eventForm').onsubmit = async (e) => {
-        e.preventDefault();
-        const type = eventType.value, date = eventDate.value, time = eventTime.value;
-        if (type === 'Heim' && isHallBlocked(date, time)) {
-            alert('Achtung: In diesem Zeitraum ist die Halle gesperrt! Bitte wähle "Auswärtsspiel" oder eine andere Uhrzeit.');
-            return;
-        }
-        const id = document.getElementById('eventId').value || Date.now().toString();
-        const newEvent = {
-            id, type, club: getDisplayClubName(),
-            team: type === 'Sperre' ? '' : document.getElementById('eventTeam').value,
-            opponent: type === 'Sperre' ? 'Halle gesperrt' : document.getElementById('eventOpponent').value.trim(),
-            date, time,
-            endTime: type === 'Sperre' ? document.getElementById('eventEndTime').value : '',
-            note: document.getElementById('eventNote').value.trim()
-        };
-        await set(ref(db, `etb_tt/events/${id}`), newEvent);
-        eventModal.classList.remove('open');
-    };
-
-    document.getElementById('deleteEventBtn').onclick = async () => {
-        const id = document.getElementById('eventId').value;
-        if (confirm('Termin wirklich löschen?')) {
-            await remove(ref(db, `etb_tt/events/${id}`));
-            eventModal.classList.remove('open');
-        }
-    };
-
-    function safeFileSlug(name) {
-        return (name || 'Verein').replace(/[^a-zA-Z0-9_-]+/g, '_');
-    }
-
-    function formatPdfEventText(ev) {
-        const team = ev.team || getDisplayClubName();
-        const opponent = ev.opponent || 'Gegner';
-        if (ev.type === 'Sperre') {
-            return formatBlockedHallLabel(ev);
-        }
-        if (ev.type === 'Auswärts') {
-            return `${opponent} - ${team} ${ev.time}`;
-        }
-        return `${team} - ${opponent} ${ev.time}`;
-    }
-
-    function getPdfMonthRange() {
-        const now = new Date();
-        const startYear = now.getFullYear();
-        const startMonth = now.getMonth();
-        let endYear = startYear;
-        let endMonth = startMonth;
-
-        events.forEach((ev) => {
-            if (!ev.date) return;
-            const parts = ev.date.split('-').map(Number);
-            if (parts.length !== 3 || !parts[0] || !parts[1]) return;
-            const y = parts[0];
-            const m = parts[1] - 1;
-            if (y > endYear || (y === endYear && m > endMonth)) {
-                endYear = y;
-                endMonth = m;
-            }
-        });
-
-        const months = [];
-        let y = startYear;
-        let m = startMonth;
-        while (y < endYear || (y === endYear && m <= endMonth)) {
-            months.push({ year: y, month: m });
-            m += 1;
-            if (m > 11) {
-                m = 0;
-                y += 1;
-            }
-        }
-        return months;
-    }
-
-    function buildPdfMonthPage(year, month) {
-        const page = document.createElement('div');
-        page.className = 'pdf-page';
-
-        const header = document.createElement('div');
-        header.className = 'pdf-page-header';
-
-        const title = document.createElement('div');
-        title.className = 'pdf-page-title';
-        title.textContent = `${monthNames[month]} ${year}`;
-
-        const club = document.createElement('div');
-        club.className = 'pdf-page-club';
-        club.textContent = getDisplayClubName();
-
-        header.append(title, club);
-        page.appendChild(header);
-
-        const grid = document.createElement('div');
-        grid.className = 'pdf-month-grid';
-
-        dayNamesShort.forEach(name => {
-            const h = document.createElement('div');
-            h.className = 'pdf-day-header';
-            h.textContent = name;
-            grid.appendChild(h);
-        });
-
-        const startDay = getMonday(new Date(year, month, 1));
-        for (let i = 0; i < 42; i++) {
-            const d = new Date(startDay);
-            d.setDate(startDay.getDate() + i);
-            const iso = formatDateISO(d);
-
-            const cell = document.createElement('div');
-            cell.className = 'pdf-day-cell' + (d.getMonth() !== month ? ' other-month' : '');
-
-            const num = document.createElement('div');
-            num.className = 'pdf-day-num';
-            num.textContent = `${d.getDate()}.${d.getMonth() + 1}.`;
-            cell.appendChild(num);
-
-            getEventsForDate(iso).forEach(ev => {
-                const item = document.createElement('div');
-                item.className = 'pdf-event';
-                if (ev.type === 'Heim') item.classList.add('event-heim');
-                else if (ev.type === 'Auswärts') item.classList.add('event-auswaerts');
-                else item.classList.add('event-sperre');
-                item.textContent = formatPdfEventText(ev);
-                cell.appendChild(item);
+            await fetch(DISPATCH_RELAY_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
             });
-
-            grid.appendChild(cell);
-        }
-
-        page.appendChild(grid);
-        return page;
+        } catch (_) {}
     }
 
-    function buildPdfContent() {
-        const wrapper = document.getElementById('pdfExportWrapper');
-        const sheet = document.getElementById('pdfExportSheet');
-        sheet.innerHTML = '';
-
-        const months = getPdfMonthRange();
-        months.forEach(({ year, month }) => {
-            sheet.appendChild(buildPdfMonthPage(year, month));
-        });
-        return { wrapper, sheet, months };
-    }
-
-    const exportModal = document.getElementById('exportModal');
-    document.getElementById('exportBtn').onclick = () => exportModal.classList.add('open');
-    document.getElementById('closeExportModal').onclick = () => exportModal.classList.remove('open');
-
-    document.getElementById('exportExcelBtn').onclick = () => {
-        const activeClub = getDisplayClubName();
-        const rows = events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(ev => ({
-            Datum: ev.date, Uhrzeit: ev.time, Typ: ev.type, Verein: ev.club || activeClub,
-            Mannschaft: ev.team, Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '', Bemerkung: ev.note
-        }));
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Termine');
-        XLSX.writeFile(wb, `${safeFileSlug(activeClub)}_Termine_${currentDate.getFullYear()}.xlsx`);
-        exportModal.classList.remove('open');
-    };
-
-    document.getElementById('exportPdfBtn').onclick = async () => {
-        const activeClub = getDisplayClubName();
-        exportModal.classList.remove('open');
-
-        const { wrapper, sheet, months } = buildPdfContent();
-        const first = months[0];
-        const last = months[months.length - 1];
-        const rangeLabel = first.year === last.year && first.month === last.month
-            ? `${monthNames[first.month]}_${first.year}`
-            : `${monthNames[first.month]}_${first.year}_bis_${monthNames[last.month]}_${last.year}`;
-
-        wrapper.classList.add('rendering');
-        wrapper.scrollTop = 0;
-
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-        const opt = {
-            margin: 5,
-            filename: `${safeFileSlug(activeClub)}_Monatskalender_${rangeLabel}.pdf`,
-            image: { type: 'jpeg', quality: 0.96 },
-            pagebreak: { mode: ['css', 'legacy'] },
-            html2canvas: {
-                scale: 2,
-                useCORS: true,
-                scrollX: 0,
-                scrollY: 0,
-                windowWidth: sheet.scrollWidth
-            },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-        };
+    document.getElementById("authForm").onsubmit = async (e) => {
+        e.preventDefault();
+        authMsg.textContent = "";
+        const email = document.getElementById("email").value.trim().toLowerCase();
+        const password = document.getElementById("password").value;
 
         try {
-            await html2pdf().set(opt).from(sheet).save();
-        } finally {
-            wrapper.classList.remove('rendering');
+            if (mode === "login") {
+                const cred = await signInWithEmailAndPassword(auth, email, password);
+                const userSnap = await get(ref(db, `users/${cred.user.uid}`));
+                const userData = userSnap.val();
+                if (!userData?.clubId) {
+                    authMsg.textContent = "Kein Vereinszugang gefunden (ggf. durch Admin entfernt).";
+                    return;
+                }
+                const memberSnap = await get(ref(db, `clubs/${userData.clubId}/members/${cred.user.uid}`));
+                if (!memberSnap.exists()) {
+                    authMsg.textContent = "Dein Zugang wurde im Verein entfernt.";
+                    return;
+                }
+                window.location.href = "kalender.html";
+            } else {
+                const rawClub = clubSearch.value.trim();
+                if (!rawClub) {
+                    authMsg.textContent = "Bitte einen Vereinsnamen eingeben oder auswählen.";
+                    return;
+                }
+                const clubId = selectedClub?.clubId || slugifyClub(rawClub);
+                const clubName = selectedClub?.clubName || rawClub;
+
+                const clubMetaSnap = await get(ref(db, `clubs/${clubId}/meta`));
+                const isFirstUser = !clubMetaSnap.exists();
+                const assignedRole = isFirstUser ? "admin" : "reader";
+
+                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                const uid = cred.user.uid;
+
+                await set(ref(db, `users/${uid}`), {
+                    email,
+                    clubId,
+                    clubName,
+                    role: assignedRole,
+                    createdAt: new Date().toISOString()
+                });
+
+                if (isFirstUser) {
+                    await set(ref(db, `clubs/${clubId}/meta`), {
+                        clubId,
+                        clubName,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                    uid,
+                    email,
+                    role: assignedRole,
+                    joinedAt: new Date().toISOString()
+                });
+
+                if (!isFirstUser) {
+                    const membersSnap = await get(ref(db, `clubs/${clubId}/members`));
+                    const members = membersSnap.val() || {};
+                    const adminEmails = Object.values(members)
+                        .filter(m => m.role === "admin" && m.email)
+                        .map(m => m.email);
+
+                    await notifyAdmins({
+                        event_type: "member_registered",
+                        client_payload: {
+                            clubId,
+                            clubName,
+                            memberEmail: email,
+                            adminEmails: adminEmails.join(",")
+                        }
+                    });
+                } else {
+                    await notifyAdmins({
+                        event_type: "club_created",
+                        client_payload: {
+                            clubId,
+                            clubName,
+                            createdAt: new Date().toISOString()
+                        }
+                    });
+                }
+
+                window.location.href = "kalender.html";
+            }
+        } catch (err) {
+            authMsg.textContent = err?.message || "Anmeldung/Registrierung fehlgeschlagen.";
         }
     };
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) return;
+        const snap = await get(ref(db, `users/${user.uid}`));
+        if (snap.exists() && snap.val().clubId) {
+            window.location.href = "kalender.html";
+        }
+    });
 </script>
 </body>
 </html>
