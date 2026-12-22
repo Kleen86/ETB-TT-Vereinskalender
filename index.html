@@ -1087,7 +1087,7 @@
             return `Halle gesperrt ${ev.time}${ev.endTime ? ' - ' + ev.endTime : ''}`;
         }
         if (ev.type === 'Auswärts') {
-            return `Auswärts: ${opponent} - ${team} ${ev.time}`;
+            return `${opponent} - ${team} ${ev.time}`;
         }
         return `${team} - ${opponent} ${ev.time}`;
     }
