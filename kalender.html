@@ -89,10 +89,10 @@
             background: radial-gradient(circle, #ffffff 62%, var(--crest-soft) 100%);
         }
 
-        /* Kompakte Sidebar (ca. halbe Breite) */
+        /* Kompakte Sidebar */
         .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
         .sidebar {
-            position: fixed; top: 0; left: 0; bottom: 0; width: 165px; max-width: 72vw;
+            position: fixed; top: 0; left: 0; bottom: 0; width: 175px; max-width: 75vw;
             background: var(--surface); z-index: 201; transform: translateX(-100%);
             transition: transform 0.22s ease; display: flex; flex-direction: column; padding: 0.85rem 0.65rem;
             overflow-y: auto; box-shadow: var(--shadow-md); border-right: 2px solid var(--crest-border);
@@ -153,15 +153,30 @@
             overflow: hidden; box-shadow: var(--shadow-sm);
         }
 
-        /* Einstellungen-Ansicht (komplett getrennt vom Kalender) */
-        .settings-page { display: flex; flex-direction: column; gap: 1rem; }
-        .settings-card {
+        /* Einstellungs- & Administrations-Ansichten */
+        .page-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 780px; }
+        .panel-card {
             background: #ffffff; border-radius: 14px; border: 1.5px solid var(--crest-border);
-            padding: 1.1rem; box-shadow: var(--shadow-sm);
+            padding: 1.15rem; box-shadow: var(--shadow-sm);
         }
-        .settings-card h2 { font-size: 1rem; color: var(--crest-dark); margin-bottom: 0.65rem; }
+        .panel-card h2 { font-size: 1.02rem; color: var(--crest-dark); margin-bottom: 0.75rem; }
+        .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; }
+        .field-group { display: flex; flex-direction: column; gap: 0.3rem; }
+        .field-group label { font-size: 0.8rem; font-weight: 700; color: var(--text); }
+        .field-group input {
+            padding: 0.54rem 0.68rem; border: 1px solid var(--crest-border); border-radius: 8px;
+            font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
+        }
+        .field-group input[readonly] {
+            background: #e2e8f0;
+            color: #475569;
+            border-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+        .profile-feedback { margin-top: 0.65rem; font-size: 0.84rem; font-weight: 600; color: #15803d; min-height: 1.2em; }
+        .profile-feedback.error { color: #b91c1c; }
 
-        /* Zugriffsberechtigungen (Mobile-safe mit solidem Hintergrund) */
+        /* Zugriffsberechtigungen */
         .table-wrap {
             width: 100%; overflow-x: auto; background: #ffffff;
             border: 1px solid var(--crest-border); border-radius: 10px;
@@ -217,7 +232,7 @@
         /* Monatsraster */
         .month-grid {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-            grid-template-rows: 36px repeat(6, 118px);
+            grid-template-rows: 36px repeat(6, 128px);
         }
         .day-header {
             background: var(--crest-soft); color: var(--crest-dark); padding: 0.5rem 0.25rem;
@@ -246,15 +261,25 @@
         /* Farbliche Tickets */
         .event-ticket {
             padding: 0.26rem 0.5rem; border-radius: 6px; border-left: 3px solid;
-            cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
-            min-width: 0; flex-shrink: 0; line-height: 1.25;
+            cursor: pointer; display: flex; flex-direction: column; gap: 0.14rem;
+            min-width: 0; flex-shrink: 0; line-height: 1.22;
             font-size: clamp(0.64rem, 9.5cqi, 0.78rem);
         }
-        .week-row .event-ticket, .day-view .event-ticket { font-size: 0.84rem; padding: 0.38rem 0.65rem; }
+        .week-row .event-ticket, .day-view .event-ticket { font-size: 0.84rem; padding: 0.4rem 0.65rem; }
         .event-ticket:hover { filter: brightness(0.96); }
+        .event-main-line { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; min-width: 0; }
         .event-team { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         .week-row .event-team, .day-view .event-team { white-space: normal; overflow: visible; text-overflow: clip; }
         .event-time { font-weight: 700; font-size: 0.9em; white-space: nowrap; flex-shrink: 0; opacity: 0.92; }
+        .event-author {
+            font-size: 0.66rem;
+            opacity: 0.82;
+            line-height: 1.1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .week-row .event-author, .day-view .event-author { font-size: 0.72rem; white-space: normal; }
 
         .event-heim { background: var(--heim-bg); border-color: var(--heim-border); color: var(--heim-text); }
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
@@ -295,9 +320,10 @@
         .pdf-day-cell.other-month { background: #f8fafc; opacity: 0.65; }
         .pdf-day-num { font-size: 10px; font-weight: 800; color: #08437d; line-height: 1.1; flex-shrink: 0; }
         .pdf-event {
-            font-size: 8.4px; line-height: 1.15; padding: 2px 4px; border-radius: 3px;
+            font-size: 8.2px; line-height: 1.15; padding: 2px 4px; border-radius: 3px;
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
+        .pdf-event-author { font-size: 7px; opacity: 0.82; }
 
         /* Modals */
         .modal-overlay {
@@ -328,7 +354,7 @@
         @media (max-width: 768px) {
             header, .toolbar, main, .legend { padding-left: 0.65rem; padding-right: 0.65rem; }
             .week-row { grid-template-columns: 88px minmax(0, 1fr); min-height: 68px; }
-            .month-grid { grid-template-rows: 32px repeat(6, 92px); }
+            .month-grid { grid-template-rows: 32px repeat(6, 102px); }
             .day-cell { padding: 0.24rem; }
             .header-logo-wrap { width: 38px; height: 38px; }
         }
@@ -357,7 +383,8 @@
         <button class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
     <button type="button" class="nav-item active" id="navCalendar">Kalender</button>
-    <button type="button" class="nav-item hidden" id="navSettings">Einstellungen</button>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
@@ -396,10 +423,43 @@
     </main>
 </div>
 
-<!-- ANSICHT 2: EINSTELLUNGEN (komplett ohne Kalender/Ticketerstellung) -->
+<!-- ANSICHT 2: EINSTELLUNGEN (für alle sichtbar) -->
 <main id="settingsViewWrapper" class="hidden">
-    <div class="settings-page">
-        <div class="settings-card">
+    <div class="page-stack">
+        <div class="panel-card">
+            <h2>Persönliche Daten</h2>
+            <form id="profileForm">
+                <div class="profile-grid">
+                    <div class="field-group">
+                        <label for="profileEmail">E-Mail-Adresse (Anmeldung)</label>
+                        <input type="email" id="profileEmail" readonly tabindex="-1">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileFirstName">Vorname</label>
+                        <input type="text" id="profileFirstName" placeholder="z. B. Bernd">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileLastName">Nachname</label>
+                        <input type="text" id="profileLastName" placeholder="z. B. Kleen">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileBirthDate">Geburtsdatum</label>
+                        <input type="date" id="profileBirthDate">
+                    </div>
+                </div>
+                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
+                    <span class="profile-feedback" id="profileFeedback"></span>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<!-- ANSICHT 3: ADMINISTRATION (nur für Admins) -->
+<main id="adminViewWrapper" class="hidden">
+    <div class="page-stack">
+        <div class="panel-card">
             <h2>Zugriffsberechtigungen</h2>
             <div class="table-wrap">
                 <table class="members-table">
@@ -414,7 +474,7 @@
             </div>
         </div>
 
-        <div class="settings-card">
+        <div class="panel-card">
             <h2>Vereinslogo</h2>
             <p style="font-size:0.82rem; color:var(--text-muted);">Wird im Header für alle Geräte des Vereins gespeichert.</p>
             <div class="logo-preview-box">
@@ -427,7 +487,7 @@
             </div>
         </div>
 
-        <div class="settings-card">
+        <div class="panel-card">
             <h2 id="teamsHeading">Mannschaften</h2>
             <div style="display:flex; gap:0.45rem; margin-top:0.4rem;">
                 <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
@@ -511,7 +571,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getDatabase, ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -527,13 +587,15 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
+    let currentUser = null;
     let clubId = null;
     let clubName = 'Verein';
     let currentRole = 'reader';
+    let profileData = { firstName: '', lastName: '', birthDate: '', email: '' };
     let teams = [];
     let events = [];
     let currentView = 'week';
-    let activeTab = 'calendar';
+    let activeTab = 'calendar'; // 'calendar' | 'settings' | 'admin'
     let currentDate = new Date();
     let draggedTeamIndex = null;
 
@@ -545,16 +607,33 @@
     const sidebarOverlay = document.getElementById('sidebarOverlay');
     const calendarViewWrapper = document.getElementById('calendarViewWrapper');
     const settingsViewWrapper = document.getElementById('settingsViewWrapper');
+    const adminViewWrapper = document.getElementById('adminViewWrapper');
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
+    const navAdmin = document.getElementById('navAdmin');
 
     function canEditEvents() {
         return currentRole === 'admin' || currentRole === 'captain';
     }
 
+    function getCurrentDisplayName() {
+        const fullName = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+        return fullName || profileData.email || currentUser?.email || '';
+    }
+
+    function getEventCreatorLabel(ev) {
+        const storedName = `${ev?.createdByName || ''}`.trim();
+        if (storedName) return storedName;
+        const storedEmail = `${ev?.createdByEmail || ''}`.trim();
+        if (storedEmail) return storedEmail;
+        return '';
+    }
+
     function updateHeaderTitle() {
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
-        const suffix = activeTab === 'settings' ? 'Einstellungen' : 'Vereinskalender';
+        let suffix = 'Vereinskalender';
+        if (activeTab === 'settings') suffix = 'Einstellungen';
+        else if (activeTab === 'admin') suffix = 'Administration';
         const title = `${cleanClub} ${suffix}`;
         document.title = title;
         document.getElementById('headerTitle').textContent = title;
@@ -570,21 +649,52 @@
     sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
 
     function switchTab(tab) {
-        const showSettings = tab === 'settings' && currentRole === 'admin';
-        activeTab = showSettings ? 'settings' : 'calendar';
-        calendarViewWrapper.classList.toggle('hidden', showSettings);
-        settingsViewWrapper.classList.toggle('hidden', !showSettings);
-        navCalendar.classList.toggle('active', !showSettings);
-        navSettings.classList.toggle('active', showSettings);
+        if (tab === 'admin' && currentRole !== 'admin') tab = 'calendar';
+        activeTab = tab;
+
+        calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
+        settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
+        adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
+
+        navCalendar.classList.toggle('active', tab === 'calendar');
+        navSettings.classList.toggle('active', tab === 'settings');
+        navAdmin.classList.toggle('active', tab === 'admin');
+
         updateHeaderTitle();
         toggleSidebar(false);
     }
 
     navCalendar.addEventListener('click', () => switchTab('calendar'));
     navSettings.addEventListener('click', () => switchTab('settings'));
+    navAdmin.addEventListener('click', () => switchTab('admin'));
+
     document.getElementById('logoutBtn').addEventListener('click', async () => {
         await signOut(auth);
         window.location.href = 'index.html';
+    });
+
+    // Persönliche Daten speichern
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const feedback = document.getElementById('profileFeedback');
+        const firstName = document.getElementById('profileFirstName').value.trim();
+        const lastName = document.getElementById('profileLastName').value.trim();
+        const birthDate = document.getElementById('profileBirthDate').value;
+
+        try {
+            const payload = { firstName, lastName, birthDate };
+            await update(ref(db, `users/${currentUser.uid}`), payload);
+            if (clubId) {
+                await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
+            }
+            profileData = { ...profileData, ...payload };
+            feedback.classList.remove('error');
+            feedback.textContent = 'Gespeichert.';
+        } catch (err) {
+            feedback.classList.add('error');
+            feedback.textContent = 'Fehler beim Speichern.';
+        }
     });
 
     function getClubShortCode(name) {
@@ -630,11 +740,14 @@
         else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
         else div.classList.add('event-sperre');
 
+        const mainLine = document.createElement('div');
+        mainLine.className = 'event-main-line';
+
         if (ev.type === 'Sperre') {
             const labelSpan = document.createElement('span');
             labelSpan.className = 'event-team';
             labelSpan.textContent = formatBlockedHallLabel(ev);
-            div.appendChild(labelSpan);
+            mainLine.appendChild(labelSpan);
         } else {
             const teamSpan = document.createElement('span');
             teamSpan.className = 'event-team';
@@ -643,7 +756,16 @@
             const timeSpan = document.createElement('span');
             timeSpan.className = 'event-time';
             timeSpan.textContent = ev.time || '';
-            div.append(teamSpan, timeSpan);
+            mainLine.append(teamSpan, timeSpan);
+        }
+        div.appendChild(mainLine);
+
+        const author = getEventCreatorLabel(ev);
+        if (author) {
+            const authorSpan = document.createElement('div');
+            authorSpan.className = 'event-author';
+            authorSpan.textContent = author;
+            div.appendChild(authorSpan);
         }
 
         if (canEditEvents()) {
@@ -759,7 +881,7 @@
         container.appendChild(view);
     }
 
-    // Navigation & Ansicht-Buttons (Tag / Woche / Monat)
+    // Navigation & Ansicht-Buttons
     document.getElementById('prevBtn').addEventListener('click', () => {
         if (currentView === 'day') currentDate.setDate(currentDate.getDate() - 1);
         else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
@@ -852,17 +974,9 @@
             li.className = 'team-item';
             li.draggable = currentRole === 'admin';
 
-            li.addEventListener('dragstart', () => {
-                draggedTeamIndex = idx;
-                li.classList.add('dragging');
-            });
-            li.addEventListener('dragend', () => {
-                draggedTeamIndex = null;
-                li.classList.remove('dragging');
-            });
-            li.addEventListener('dragover', (e) => {
-                if (currentRole === 'admin') e.preventDefault();
-            });
+            li.addEventListener('dragstart', () => { draggedTeamIndex = idx; li.classList.add('dragging'); });
+            li.addEventListener('dragend', () => { draggedTeamIndex = null; li.classList.remove('dragging'); });
+            li.addEventListener('dragover', (e) => { if (currentRole === 'admin') e.preventDefault(); });
             li.addEventListener('drop', (e) => {
                 e.preventDefault();
                 if (currentRole !== 'admin' || draggedTeamIndex === null) return;
@@ -878,26 +992,17 @@
             actions.className = 'team-actions';
 
             const upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'btn team-move-btn';
-            upBtn.title = 'Nach oben';
-            upBtn.textContent = '▲';
+            upBtn.type = 'button'; upBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach oben'; upBtn.textContent = '▲';
             upBtn.disabled = idx === 0 || currentRole !== 'admin';
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button';
-            downBtn.className = 'btn team-move-btn';
-            downBtn.title = 'Nach unten';
-            downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
             const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn team-move-btn';
-            delBtn.title = 'Löschen';
-            delBtn.textContent = '✕';
+            delBtn.type = 'button'; delBtn.className = 'btn team-move-btn'; delBtn.title = 'Löschen'; delBtn.textContent = '✕';
             delBtn.disabled = currentRole !== 'admin';
             delBtn.onclick = () => saveTeamsOrder(teams.filter((_, i) => i !== idx));
 
@@ -906,14 +1011,11 @@
             list.appendChild(li);
 
             const opt = document.createElement('option');
-            opt.value = team;
-            opt.textContent = team;
+            opt.value = team; opt.textContent = team;
             select.appendChild(opt);
         });
 
-        if (previousSelection && teams.includes(previousSelection)) {
-            select.value = previousSelection;
-        }
+        if (previousSelection && teams.includes(previousSelection)) select.value = previousSelection;
     }
 
     document.getElementById('addTeamBtn').onclick = () => {
@@ -933,7 +1035,8 @@
         Object.entries(membersObj || {}).forEach(([uid, m]) => {
             const tr = document.createElement('tr');
             const tdEmail = document.createElement('td');
-            tdEmail.textContent = m.email || uid;
+            const fullName = `${m.firstName || ''} ${m.lastName || ''}`.trim();
+            tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
             const tdRole = document.createElement('td');
             const sel = document.createElement('select');
             [['admin', 'Admin'], ['captain', 'Captain'], ['reader', 'Leser']].forEach(([val, label]) => {
@@ -1009,20 +1112,26 @@
 
     document.getElementById('eventForm').onsubmit = async (e) => {
         e.preventDefault();
-        if (!canEditEvents() || !clubId) return;
+        if (!canEditEvents() || !clubId || !currentUser) return;
         const type = eventType.value, date = eventDate.value, time = eventTime.value;
         if (type === 'Heim' && isHallBlocked(date, time)) {
             alert('Achtung: In diesem Zeitraum ist die Halle gesperrt! Bitte wähle "Auswärtsspiel" oder eine andere Uhrzeit.');
             return;
         }
         const id = document.getElementById('eventId').value || Date.now().toString();
+        const existingEvent = events.find(ev => ev.id === id);
+        const fullName = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+
         const newEvent = {
             id, type, club: clubName,
             team: type === 'Sperre' ? '' : document.getElementById('eventTeam').value,
             opponent: type === 'Sperre' ? 'Halle gesperrt' : document.getElementById('eventOpponent').value.trim(),
             date, time,
             endTime: type === 'Sperre' ? document.getElementById('eventEndTime').value : '',
-            note: document.getElementById('eventNote').value.trim()
+            note: document.getElementById('eventNote').value.trim(),
+            createdByUid: existingEvent?.createdByUid || currentUser.uid,
+            createdByEmail: existingEvent?.createdByEmail || profileData.email || currentUser.email || '',
+            createdByName: existingEvent?.createdByName || fullName
         };
         await set(ref(db, `clubs/${clubId}/events/${id}`), newEvent);
         eventModal.classList.remove('open');
@@ -1109,7 +1218,18 @@
                 if (ev.type === 'Heim') item.classList.add('event-heim');
                 else if (ev.type === 'Auswärts') item.classList.add('event-auswaerts');
                 else item.classList.add('event-sperre');
-                item.textContent = formatPdfEventText(ev);
+
+                const line = document.createElement('div');
+                line.textContent = formatPdfEventText(ev);
+                item.appendChild(line);
+
+                const author = getEventCreatorLabel(ev);
+                if (author) {
+                    const sub = document.createElement('div');
+                    sub.className = 'pdf-event-author';
+                    sub.textContent = author;
+                    item.appendChild(sub);
+                }
                 cell.appendChild(item);
             });
             grid.appendChild(cell);
@@ -1125,7 +1245,8 @@
     document.getElementById('exportExcelBtn').addEventListener('click', () => {
         const rows = events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(ev => ({
             Datum: ev.date, Uhrzeit: ev.time, Typ: ev.type, Verein: ev.club || clubName,
-            Mannschaft: ev.team, Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '', Bemerkung: ev.note
+            Mannschaft: ev.team, Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '',
+            Angelegt_von: getEventCreatorLabel(ev), Bemerkung: ev.note
         }));
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
@@ -1169,16 +1290,29 @@
     // Firebase Auth Guard & Daten laden
     onAuthStateChanged(auth, async (user) => {
         if (!user) { window.location.href = 'index.html'; return; }
+        currentUser = user;
         document.getElementById('sidebarUserEmail').textContent = user.email || '';
 
         const uSnap = await get(ref(db, `users/${user.uid}`));
-        const uData = uSnap.val();
+        const uData = uSnap.val() || {};
         if (!uData?.clubId) { window.location.href = 'index.html'; return; }
 
         clubId = uData.clubId;
         clubName = uData.clubName || clubId;
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
-        currentRole = mSnap.val()?.role || uData.role || 'reader';
+        const mData = mSnap.val() || {};
+        currentRole = mData.role || uData.role || 'reader';
+
+        profileData = {
+            email: user.email || uData.email || '',
+            firstName: uData.firstName || mData.firstName || '',
+            lastName: uData.lastName || mData.lastName || '',
+            birthDate: uData.birthDate || mData.birthDate || ''
+        };
+        document.getElementById('profileEmail').value = profileData.email;
+        document.getElementById('profileFirstName').value = profileData.firstName;
+        document.getElementById('profileLastName').value = profileData.lastName;
+        document.getElementById('profileBirthDate').value = profileData.birthDate;
 
         updateHeaderTitle();
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
@@ -1187,7 +1321,7 @@
         document.getElementById('roleBadge').textContent = currentRole === 'admin' ? 'Admin' : (currentRole === 'captain' ? 'Captain' : 'Leser');
 
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
-        navSettings.classList.toggle('hidden', currentRole !== 'admin');
+        navAdmin.classList.toggle('hidden', currentRole !== 'admin');
 
         teamsRef = ref(db, `clubs/${clubId}/teams`);
         eventsRef = ref(db, `clubs/${clubId}/events`);
