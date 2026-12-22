@@ -63,13 +63,11 @@
         }
         .burger-btn:hover { background: rgba(255,255,255,0.28); }
         header h1 {
-            font-size: clamp(0.92rem, 2.2vw, 1.18rem);
-            font-weight: 800; line-height: 1.15;
-            display: flex; flex-direction: column; align-items: flex-start; gap: 0.08rem;
-            min-width: 0; width: 100%;
+            font-size: clamp(0.95rem, 2.2vw, 1.18rem);
+            font-weight: 800; line-height: 1.2;
+            overflow-wrap: anywhere;
+            min-width: 0;
         }
-        .header-club-name { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
-        .header-subtitle { font-size: 0.74rem; font-weight: 600; opacity: 0.94; white-space: nowrap; }
         .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
         .role-pill {
             font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px;
@@ -132,7 +130,7 @@
             font-size: 0.83rem; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.15s ease;
         }
         .btn:hover:not(:disabled) { background: var(--crest-soft); border-color: var(--crest-blue); }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .btn-primary { background: var(--crest-blue); color: #ffffff; border-color: var(--crest-blue); }
         .btn-primary:hover:not(:disabled) { background: var(--crest-dark); border-color: var(--crest-dark); }
         .view-btn.btn-active, .view-btn.btn-active:hover { background: #062c54; color: #ffffff; border-color: #062c54; }
@@ -185,8 +183,18 @@
         }
         .logo-preview-box img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff; border: 1px solid var(--crest-border); display: none; }
         .logo-preview-box img.visible { display: block; }
+
+        /* Mannschaftsliste + Sortierung */
         .team-list { list-style: none; margin: 0.75rem 0 0; display: flex; flex-direction: column; gap: 0.45rem; }
-        .team-item { display: flex; justify-content: space-between; align-items: center; padding: 0.48rem 0.65rem; background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 8px; font-weight: 600; font-size: 0.86rem; }
+        .team-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+            padding: 0.48rem 0.65rem; background: var(--crest-soft); border: 1px solid var(--crest-border);
+            border-radius: 8px; font-weight: 600; font-size: 0.86rem;
+        }
+        .team-item.dragging { opacity: 0.55; border-style: dashed; }
+        .team-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .team-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+        .team-move-btn { padding: 0.2rem 0.42rem; font-size: 0.74rem; line-height: 1; }
 
         /* Wochenansicht */
         .week-list { display: flex; flex-direction: column; }
@@ -331,10 +339,7 @@
 <header>
     <div class="header-left">
         <button class="burger-btn" id="openSidebar" title="Menü">☰</button>
-        <h1>
-            <span class="header-club-name" id="headerClubName">Vereinskalender</span>
-            <span class="header-subtitle" id="headerSubtitle">Vereinskalender</span>
-        </h1>
+        <h1 id="headerTitle">Vereinskalender</h1>
     </div>
     <div class="header-right">
         <span class="role-pill" id="roleBadge">–</span>
@@ -528,7 +533,9 @@
     let teams = [];
     let events = [];
     let currentView = 'week';
+    let activeTab = 'calendar';
     let currentDate = new Date();
+    let draggedTeamIndex = null;
 
     let teamsRef = null;
     let eventsRef = null;
@@ -545,9 +552,12 @@
         return currentRole === 'admin' || currentRole === 'captain';
     }
 
-    function formatHeaderTitle(name) {
-        const clean = (name || 'Vereinskalender').trim();
-        return /vereinskalender$/i.test(clean) ? clean : `${clean} Vereinskalender`;
+    function updateHeaderTitle() {
+        const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
+        const suffix = activeTab === 'settings' ? 'Einstellungen' : 'Vereinskalender';
+        const title = `${cleanClub} ${suffix}`;
+        document.title = title;
+        document.getElementById('headerTitle').textContent = title;
     }
 
     function toggleSidebar(open) {
@@ -561,11 +571,12 @@
 
     function switchTab(tab) {
         const showSettings = tab === 'settings' && currentRole === 'admin';
+        activeTab = showSettings ? 'settings' : 'calendar';
         calendarViewWrapper.classList.toggle('hidden', showSettings);
         settingsViewWrapper.classList.toggle('hidden', !showSettings);
         navCalendar.classList.toggle('active', !showSettings);
         navSettings.classList.toggle('active', showSettings);
-        document.getElementById('headerSubtitle').textContent = showSettings ? 'Einstellungen' : 'Vereinskalender';
+        updateHeaderTitle();
         toggleSidebar(false);
     }
 
@@ -812,30 +823,105 @@
         if (currentRole === 'admin' && logoRef) await remove(logoRef);
     };
 
-    // Teams
+    // Teams + Sortierung
+    async function saveTeamsOrder(nextTeams) {
+        teams = nextTeams;
+        renderTeams();
+        if (currentRole === 'admin' && teamsRef) {
+            await set(teamsRef, nextTeams);
+        }
+    }
+
+    function moveTeam(fromIdx, toIdx) {
+        if (toIdx < 0 || toIdx >= teams.length || fromIdx === toIdx) return;
+        const next = teams.slice();
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        saveTeamsOrder(next);
+    }
+
     function renderTeams() {
         const list = document.getElementById('teamList');
         const select = document.getElementById('eventTeam');
-        list.innerHTML = ''; select.innerHTML = '';
+        const previousSelection = select.value;
+        list.innerHTML = '';
+        select.innerHTML = '';
+
         teams.forEach((team, idx) => {
             const li = document.createElement('li');
             li.className = 'team-item';
-            const span = document.createElement('span'); span.textContent = team;
-            const btn = document.createElement('button');
-            btn.className = 'btn'; btn.style.padding = '0.2rem 0.5rem'; btn.textContent = '✕';
-            btn.onclick = () => { if (currentRole === 'admin' && teamsRef) set(teamsRef, teams.filter((_, i) => i !== idx)); };
-            li.append(span, btn); list.appendChild(li);
+            li.draggable = currentRole === 'admin';
+
+            li.addEventListener('dragstart', () => {
+                draggedTeamIndex = idx;
+                li.classList.add('dragging');
+            });
+            li.addEventListener('dragend', () => {
+                draggedTeamIndex = null;
+                li.classList.remove('dragging');
+            });
+            li.addEventListener('dragover', (e) => {
+                if (currentRole === 'admin') e.preventDefault();
+            });
+            li.addEventListener('drop', (e) => {
+                e.preventDefault();
+                if (currentRole !== 'admin' || draggedTeamIndex === null) return;
+                moveTeam(draggedTeamIndex, idx);
+                draggedTeamIndex = null;
+            });
+
+            const span = document.createElement('span');
+            span.className = 'team-name';
+            span.textContent = team;
+
+            const actions = document.createElement('div');
+            actions.className = 'team-actions';
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'btn team-move-btn';
+            upBtn.title = 'Nach oben';
+            upBtn.textContent = '▲';
+            upBtn.disabled = idx === 0 || currentRole !== 'admin';
+            upBtn.onclick = () => moveTeam(idx, idx - 1);
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'btn team-move-btn';
+            downBtn.title = 'Nach unten';
+            downBtn.textContent = '▼';
+            downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
+            downBtn.onclick = () => moveTeam(idx, idx + 1);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn team-move-btn';
+            delBtn.title = 'Löschen';
+            delBtn.textContent = '✕';
+            delBtn.disabled = currentRole !== 'admin';
+            delBtn.onclick = () => saveTeamsOrder(teams.filter((_, i) => i !== idx));
+
+            actions.append(upBtn, downBtn, delBtn);
+            li.append(span, actions);
+            list.appendChild(li);
 
             const opt = document.createElement('option');
-            opt.value = team; opt.textContent = team; select.appendChild(opt);
+            opt.value = team;
+            opt.textContent = team;
+            select.appendChild(opt);
         });
+
+        if (previousSelection && teams.includes(previousSelection)) {
+            select.value = previousSelection;
+        }
     }
+
     document.getElementById('addTeamBtn').onclick = () => {
         if (currentRole !== 'admin' || !teamsRef) return;
         const input = document.getElementById('newTeamInput');
         const val = input.value.trim();
         if (val && !teams.includes(val)) {
-            set(teamsRef, [...teams, val]);
+            saveTeamsOrder([...teams, val]);
             input.value = '';
         }
     };
@@ -1094,9 +1180,7 @@
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         currentRole = mSnap.val()?.role || uData.role || 'reader';
 
-        const headerLabel = formatHeaderTitle(clubName);
-        document.title = headerLabel;
-        document.getElementById('headerClubName').textContent = headerLabel;
+        updateHeaderTitle();
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
