@@ -861,11 +861,17 @@
         else renderDay(container);
     }
 
+    function formatBlockedHallLabel(ev) {
+        const start = ev.time || '';
+        const end = ev.endTime ? ` bis ${ev.endTime}` : '';
+        return `Halle gesperrt${start ? ` ${start}${end} Uhr` : ''}`;
+    }
+
     function formatFullMatchLabel(ev) {
         const team = ev.team || getDisplayClubName();
         const opponent = ev.opponent || 'Gegner';
         if (ev.type === 'Sperre') {
-            return `Halle gesperrt${ev.endTime ? ' bis ' + ev.endTime : ''}`;
+            return formatBlockedHallLabel(ev);
         }
         if (ev.type === 'Auswärts') {
             return `${opponent} - ${team}`;
@@ -880,19 +886,27 @@
         else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
         else div.classList.add('event-sperre');
 
-        const labelText = mode === 'full'
-            ? formatFullMatchLabel(ev)
-            : (ev.type === 'Sperre' ? 'Halle gesperrt' : (ev.team || getDisplayClubName()));
+        if (ev.type === 'Sperre') {
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'event-team';
+            labelSpan.textContent = formatBlockedHallLabel(ev);
+            div.appendChild(labelSpan);
+        } else {
+            const labelText = mode === 'full'
+                ? formatFullMatchLabel(ev)
+                : (ev.team || getDisplayClubName());
 
-        const teamSpan = document.createElement('span');
-        teamSpan.className = 'event-team';
-        teamSpan.textContent = labelText;
+            const teamSpan = document.createElement('span');
+            teamSpan.className = 'event-team';
+            teamSpan.textContent = labelText;
 
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'event-time';
-        timeSpan.textContent = ev.time;
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'event-time';
+            timeSpan.textContent = ev.time;
 
-        div.append(teamSpan, timeSpan);
+            div.append(teamSpan, timeSpan);
+        }
+
         div.onclick = (e) => { e.stopPropagation(); openEditModal(ev); };
         return div;
     }
@@ -1140,7 +1154,7 @@
         const team = ev.team || getDisplayClubName();
         const opponent = ev.opponent || 'Gegner';
         if (ev.type === 'Sperre') {
-            return `Halle gesperrt ${ev.time}${ev.endTime ? ' - ' + ev.endTime : ''}`;
+            return formatBlockedHallLabel(ev);
         }
         if (ev.type === 'Auswärts') {
             return `${opponent} - ${team} ${ev.time}`;
