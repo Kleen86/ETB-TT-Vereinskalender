@@ -92,7 +92,7 @@
         /* Kompakte Sidebar */
         .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
         .sidebar {
-            position: fixed; top: 0; left: 0; bottom: 0; width: 175px; max-width: 75vw;
+            position: fixed; top: 0; left: 0; bottom: 0; width: 185px; max-width: 78vw;
             background: var(--surface); z-index: 201; transform: translateX(-100%);
             transition: transform 0.22s ease; display: flex; flex-direction: column; padding: 0.85rem 0.65rem;
             overflow-y: auto; box-shadow: var(--shadow-md); border-right: 2px solid var(--crest-border);
@@ -136,6 +136,8 @@
         .view-btn.btn-active, .view-btn.btn-active:hover { background: #062c54; color: #ffffff; border-color: #062c54; }
         .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
         .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+        .btn-success { background: #15803d; color: #ffffff; border-color: #15803d; }
+        .btn-success:hover:not(:disabled) { background: #166534; }
 
         /* Legende */
         .legend {
@@ -154,7 +156,7 @@
         }
 
         /* Einstellungs- & Administrations-Ansichten */
-        .page-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 780px; }
+        .page-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 860px; }
         .panel-card {
             background: #ffffff; border-radius: 14px; border: 1.5px solid var(--crest-border);
             padding: 1.15rem; box-shadow: var(--shadow-sm);
@@ -168,13 +170,79 @@
             font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
         }
         .field-group input[readonly] {
-            background: #e2e8f0;
-            color: #475569;
-            border-color: #cbd5e1;
-            cursor: not-allowed;
+            background: #e2e8f0; color: #475569; border-color: #cbd5e1; cursor: not-allowed;
         }
         .profile-feedback { margin-top: 0.65rem; font-size: 0.84rem; font-weight: 600; color: #15803d; min-height: 1.2em; }
         .profile-feedback.error { color: #b91c1c; }
+
+        /* Admin Trainingstage & Hallen */
+        .schedule-form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem; align-items: end;
+        }
+        .schedule-list { list-style: none; margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
+        .schedule-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+            padding: 0.55rem 0.7rem; background: var(--crest-soft); border: 1px solid var(--crest-border);
+            border-radius: 8px; font-size: 0.86rem; flex-wrap: wrap;
+        }
+
+        /* Mein Verein Ansicht */
+        .club-page-header {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+            gap: 0.75rem; margin-bottom: 1rem;
+        }
+        .club-page-header h2 { font-size: 1.12rem; color: var(--crest-dark); }
+        .club-page-sub { font-size: 0.84rem; color: var(--text-muted); }
+        .hall-sections { display: flex; flex-direction: column; gap: 1.2rem; }
+        .hall-calendar-card {
+            background: #ffffff; border-radius: 14px; border: 1.5px solid var(--crest-border);
+            box-shadow: var(--shadow-sm); overflow: hidden;
+        }
+        .hall-calendar-header {
+            background: var(--crest-soft); border-bottom: 1px solid var(--crest-border);
+            padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 0.5rem;
+        }
+        .hall-calendar-title { font-weight: 800; color: var(--crest-dark); font-size: 1rem; }
+        .hall-day-row {
+            display: grid; grid-template-columns: 140px minmax(0, 1fr);
+            border-bottom: 1px solid var(--crest-border);
+        }
+        .hall-day-row:last-child { border-bottom: none; }
+        .hall-day-label {
+            background: #f8fbff; border-right: 1px solid var(--crest-border);
+            padding: 0.7rem 0.85rem; display: flex; flex-direction: column; justify-content: center;
+            font-weight: 700; color: var(--crest-dark); font-size: 0.86rem;
+        }
+        .hall-day-sub { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+        .hall-day-sessions {
+            padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;
+        }
+        .training-session-card {
+            border: 1.5px solid var(--crest-border); border-left: 4px solid var(--crest-blue);
+            border-radius: 10px; padding: 0.7rem 0.85rem; background: #fcfdff;
+            display: flex; flex-direction: column; gap: 0.45rem;
+        }
+        .training-session-card.special { border-left-color: #d97706; background: #fffdf7; }
+        .training-session-top {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 0.6rem; flex-wrap: wrap;
+        }
+        .training-session-time { font-weight: 800; color: var(--crest-dark); font-size: 0.92rem; }
+        .training-badge {
+            font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;
+            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
+        }
+        .training-badge.special { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+        .training-meta { font-size: 0.78rem; color: var(--text-muted); }
+        .training-attendees {
+            display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.8rem;
+        }
+        .attendee-chip {
+            background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
+            padding: 0.16rem 0.55rem; border-radius: 999px; font-weight: 600; font-size: 0.76rem;
+        }
+        .training-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
 
         /* Zugriffsberechtigungen */
         .table-wrap {
@@ -275,7 +343,7 @@
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
 
-        /* PDF-Export-Overlay (Monatsübersicht Querformat) */
+        /* PDF-Export-Overlay */
         .pdf-export-wrapper {
             display: none; position: fixed; inset: 0; z-index: 9999;
             background: #ffffff; color: #0c2d4e; overflow: auto;
@@ -314,10 +382,7 @@
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
 
-        /* PDF-Auflistung Mannschaft (Querformat, 20 mm Rand) */
-        .team-pdf-sheet {
-            width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e;
-        }
+        .team-pdf-sheet { width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e; }
         .team-pdf-header {
             border-bottom: 2.5px solid #0b5ba8; padding-bottom: 8px; margin-bottom: 12px;
             display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem;
@@ -329,21 +394,13 @@
             background: #eef5fc; border: 1px solid #c5dcf2; color: #08437d;
             font-size: 12px; font-weight: 800;
         }
-        .team-pdf-table {
-            width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed;
-        }
+        .team-pdf-table { width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed; }
         .team-pdf-table th {
             background: #eef5fc; color: #08437d; text-align: left; padding: 6px 7px;
             border-bottom: 2px solid #0b5ba8; font-weight: 800; overflow-wrap: anywhere;
         }
-        .team-pdf-table td {
-            padding: 6px 7px; border-bottom: 1px solid #dbe8f5; vertical-align: top;
-            overflow-wrap: anywhere;
-        }
-        .team-pdf-tag {
-            display: inline-block; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 9.5px;
-            white-space: nowrap;
-        }
+        .team-pdf-table td { padding: 6px 7px; border-bottom: 1px solid #dbe8f5; vertical-align: top; overflow-wrap: anywhere; }
+        .team-pdf-tag { display: inline-block; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 9.5px; white-space: nowrap; }
         .team-pdf-tag.heim { background: var(--heim-bg); color: var(--heim-text); }
         .team-pdf-tag.auswaerts { background: var(--auswaerts-bg); color: var(--auswaerts-text); }
 
@@ -376,7 +433,7 @@
 
         @media (max-width: 768px) {
             header, .toolbar, main, .legend { padding-left: 0.65rem; padding-right: 0.65rem; }
-            .week-row { grid-template-columns: 88px minmax(0, 1fr); min-height: 68px; }
+            .week-row, .hall-day-row { grid-template-columns: 92px minmax(0, 1fr); }
             .month-grid { grid-template-rows: 32px repeat(6, 92px); }
             .day-cell { padding: 0.24rem; }
             .header-logo-wrap { width: 38px; height: 38px; }
@@ -405,6 +462,7 @@
         <span>Menü</span>
         <button class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
+    <button type="button" class="nav-item" id="navClub">Mein Verein</button>
     <button type="button" class="nav-item active" id="navCalendar">Kalender</button>
     <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
@@ -412,6 +470,18 @@
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
+
+<!-- ANSICHT 0: MEIN VEREIN -->
+<main id="clubViewWrapper" class="hidden">
+    <div class="club-page-header">
+        <div>
+            <h2>Trainingstage der nächsten 7 Tage</h2>
+            <p class="club-page-sub" id="clubRangeLabel"></p>
+        </div>
+        <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
+    </div>
+    <div class="hall-sections" id="hallSectionsContainer"></div>
+</main>
 
 <!-- ANSICHT 1: KALENDER -->
 <div id="calendarViewWrapper">
@@ -446,7 +516,7 @@
     </main>
 </div>
 
-<!-- ANSICHT 2: EINSTELLUNGEN (für alle sichtbar) -->
+<!-- ANSICHT 2: EINSTELLUNGEN -->
 <main id="settingsViewWrapper" class="hidden">
     <div class="page-stack">
         <div class="panel-card">
@@ -485,7 +555,7 @@
     </div>
 </main>
 
-<!-- ANSICHT 3: ADMINISTRATION (nur für Admins) -->
+<!-- ANSICHT 3: ADMINISTRATION -->
 <main id="adminViewWrapper" class="hidden">
     <div class="page-stack">
         <div class="panel-card">
@@ -501,6 +571,47 @@
                     <tbody id="membersTableBody"></tbody>
                 </table>
             </div>
+        </div>
+
+        <div class="panel-card">
+            <h2>Hallen verwalten</h2>
+            <div style="display:flex; gap:0.45rem;">
+                <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+            </div>
+            <ul class="team-list" id="hallList"></ul>
+        </div>
+
+        <div class="panel-card">
+            <h2>Trainingstage (Standard-Wochenplan)</h2>
+            <form id="trainingScheduleForm" class="schedule-form-grid">
+                <div class="field-group">
+                    <label for="scheduleWeekday">Wochentag</label>
+                    <select id="scheduleWeekday">
+                        <option value="1">Montag</option>
+                        <option value="2">Dienstag</option>
+                        <option value="3">Mittwoch</option>
+                        <option value="4">Donnerstag</option>
+                        <option value="5">Freitag</option>
+                        <option value="6">Samstag</option>
+                        <option value="0">Sonntag</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleStart">Startzeit</label>
+                    <input type="time" id="scheduleStart" value="20:00" required>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleEnd">Endzeit</label>
+                    <input type="time" id="scheduleEnd" value="22:00" required>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleHall">Halle</label>
+                    <select id="scheduleHall"></select>
+                </div>
+                <button type="submit" class="btn btn-primary">Hinzufügen</button>
+            </form>
+            <ul class="schedule-list" id="trainingScheduleList"></ul>
         </div>
 
         <div class="panel-card">
@@ -582,6 +693,41 @@
     </div>
 </div>
 
+<!-- Sondertraining Modal -->
+<div class="modal-overlay" id="trainingModal">
+    <div class="modal">
+        <h2>Trainingstag / Sondertraining anlegen</h2>
+        <form id="trainingForm">
+            <div class="form-group">
+                <label for="trainingDate">Datum</label>
+                <input type="date" id="trainingDate" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="trainingStart">Startzeit</label>
+                    <input type="time" id="trainingStart" value="20:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="trainingEnd">Endzeit</label>
+                    <input type="time" id="trainingEnd" value="22:00" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="trainingHall">Halle</label>
+                <select id="trainingHall" required></select>
+            </div>
+            <div class="form-group">
+                <label for="trainingTitle">Bezeichnung / Hinweis (optional)</label>
+                <input type="text" id="trainingTitle" placeholder="z.B. Kadertraining, Technik, Spielersatz">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeTrainingModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Export Modal (3 Reports) -->
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width:400px;">
@@ -630,6 +776,9 @@
     let currentRole = 'reader';
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
     let teams = [];
+    let halls = [];
+    let trainingSchedules = [];
+    let trainingSessions = [];
     let events = [];
     let currentView = 'week';
     let activeTab = 'calendar';
@@ -637,20 +786,37 @@
     let draggedTeamIndex = null;
 
     let teamsRef = null;
+    let hallsRef = null;
+    let schedulesRef = null;
+    let sessionsRef = null;
     let eventsRef = null;
     let logoRef = null;
 
+    const weekdayNames = {
+        0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
+        4: 'Donnerstag', 5: 'Freitag', 6: 'Samstag'
+    };
+    const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
     const sidebar = document.getElementById('sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const clubViewWrapper = document.getElementById('clubViewWrapper');
     const calendarViewWrapper = document.getElementById('calendarViewWrapper');
     const settingsViewWrapper = document.getElementById('settingsViewWrapper');
     const adminViewWrapper = document.getElementById('adminViewWrapper');
+    const navClub = document.getElementById('navClub');
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
     const navAdmin = document.getElementById('navAdmin');
 
     function canEditEvents() {
         return currentRole === 'admin' || currentRole === 'captain';
+    }
+
+    function getCurrentUserDisplayName() {
+        const full = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+        return full || profileData.email || currentUser?.email || 'Mitglied';
     }
 
     function getEventCreatorLabel(ev) {
@@ -664,7 +830,8 @@
     function updateHeaderTitle() {
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         let suffix = 'Vereinskalender';
-        if (activeTab === 'settings') suffix = 'Einstellungen';
+        if (activeTab === 'club') suffix = 'Mein Verein';
+        else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') suffix = 'Administration';
         const title = `${cleanClub} ${suffix}`;
         document.title = title;
@@ -684,18 +851,22 @@
         if (tab === 'admin' && currentRole !== 'admin') tab = 'calendar';
         activeTab = tab;
 
+        clubViewWrapper.classList.toggle('hidden', tab !== 'club');
         calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
         settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
         adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
 
+        navClub.classList.toggle('active', tab === 'club');
         navCalendar.classList.toggle('active', tab === 'calendar');
         navSettings.classList.toggle('active', tab === 'settings');
         navAdmin.classList.toggle('active', tab === 'admin');
 
         updateHeaderTitle();
         toggleSidebar(false);
+        if (tab === 'club') renderClubView();
     }
 
+    navClub.addEventListener('click', () => switchTab('club'));
     navCalendar.addEventListener('click', () => switchTab('calendar'));
     navSettings.addEventListener('click', () => switchTab('settings'));
     navAdmin.addEventListener('click', () => switchTab('admin'));
@@ -755,8 +926,17 @@
         return new Date(date.setDate(diff));
     }
 
-    const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    function getNext7Days() {
+        const res = [];
+        const base = new Date();
+        base.setHours(0, 0, 0, 0);
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(base);
+            d.setDate(base.getDate() + i);
+            res.push({ date: d, iso: formatDateISO(d), weekday: d.getDay() });
+        }
+        return res;
+    }
 
     function formatBlockedHallLabel(ev) {
         const start = ev.time || '';
@@ -970,6 +1150,335 @@
         if (currentRole === 'admin' && logoRef) await remove(logoRef);
     };
 
+    // Hallenverwaltung
+    function renderHalls() {
+        const list = document.getElementById('hallList');
+        const schedSelect = document.getElementById('scheduleHall');
+        const modalSelect = document.getElementById('trainingHall');
+        const prevSched = schedSelect.value;
+        const prevModal = modalSelect.value;
+
+        list.innerHTML = '';
+        schedSelect.innerHTML = '';
+        modalSelect.innerHTML = '';
+
+        const effectiveHalls = halls.length ? halls : ['Haupthalle'];
+
+        halls.forEach((hall, idx) => {
+            const li = document.createElement('li');
+            li.className = 'team-item';
+            const span = document.createElement('span');
+            span.className = 'team-name';
+            span.textContent = hall;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button'; delBtn.className = 'btn team-move-btn'; delBtn.textContent = '✕';
+            delBtn.disabled = currentRole !== 'admin';
+            delBtn.onclick = async () => {
+                const next = halls.filter((_, i) => i !== idx);
+                if (hallsRef) await set(hallsRef, next);
+            };
+            li.append(span, delBtn);
+            list.appendChild(li);
+        });
+
+        effectiveHalls.forEach((hall) => {
+            const opt1 = document.createElement('option');
+            opt1.value = hall; opt1.textContent = hall;
+            schedSelect.appendChild(opt1);
+
+            const opt2 = document.createElement('option');
+            opt2.value = hall; opt2.textContent = hall;
+            modalSelect.appendChild(opt2);
+        });
+
+        if (prevSched && effectiveHalls.includes(prevSched)) schedSelect.value = prevSched;
+        if (prevModal && effectiveHalls.includes(prevModal)) modalSelect.value = prevModal;
+        else modalSelect.value = effectiveHalls[0];
+
+        if (activeTab === 'club') renderClubView();
+    }
+
+    document.getElementById('addHallBtn').onclick = async () => {
+        if (currentRole !== 'admin' || !hallsRef) return;
+        const input = document.getElementById('newHallInput');
+        const name = input.value.trim();
+        if (!name || halls.includes(name)) return;
+        await set(hallsRef, [...halls, name]);
+        input.value = '';
+    };
+
+    // Standard-Trainingstage (Admin)
+    function renderTrainingSchedules() {
+        const list = document.getElementById('trainingScheduleList');
+        list.innerHTML = '';
+        trainingSchedules.forEach((sch) => {
+            const li = document.createElement('li');
+            li.className = 'schedule-item';
+            const info = document.createElement('span');
+            info.textContent = `${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall}`;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button'; delBtn.className = 'btn team-move-btn'; delBtn.textContent = '✕';
+            delBtn.disabled = currentRole !== 'admin';
+            delBtn.onclick = async () => {
+                if (schedulesRef) await remove(ref(db, `clubs/${clubId}/trainingSchedules/${sch.id}`));
+            };
+            li.append(info, delBtn);
+            list.appendChild(li);
+        });
+        if (activeTab === 'club') renderClubView();
+    }
+
+    document.getElementById('trainingScheduleForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (currentRole !== 'admin' || !schedulesRef) return;
+        const weekday = Number(document.getElementById('scheduleWeekday').value);
+        const startTime = document.getElementById('scheduleStart').value;
+        const endTime = document.getElementById('scheduleEnd').value;
+        const hall = document.getElementById('scheduleHall').value || (halls[0] || 'Haupthalle');
+        const id = `${weekday}_${startTime.replace(':', '')}_${Date.now()}`;
+        await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), {
+            id, weekday, startTime, endTime, hall
+        });
+    };
+
+    // Mein Verein: Trainings der nächsten 7 Tage, getrennt nach Halle
+    function getSessionsForHallAndDate(hall, dayInfo) {
+        const list = [];
+
+        // Standard-Trainingstage aus der Administration
+        trainingSchedules
+            .filter(sch => Number(sch.weekday) === dayInfo.weekday && (sch.hall || 'Haupthalle') === hall)
+            .forEach((sch) => {
+                const key = `std_${dayInfo.iso}_${sch.id}`;
+                const override = trainingSessions.find(s => s.key === key);
+                list.push({
+                    key,
+                    isSpecial: false,
+                    date: dayInfo.iso,
+                    startTime: override?.startTime || sch.startTime,
+                    endTime: override?.endTime || sch.endTime,
+                    hall,
+                    title: override?.title || 'Standardtraining',
+                    createdByName: override?.createdByName || 'Administration',
+                    attendees: override?.attendees || {}
+                });
+            });
+
+        // Manuell angelegte Sondertrainingstage (auch an Tagen ohne Standard-Training)
+        trainingSessions
+            .filter(s => s.isSpecial && s.date === dayInfo.iso && (s.hall || 'Haupthalle') === hall)
+            .forEach((s) => {
+                list.push({
+                    key: s.key,
+                    isSpecial: true,
+                    date: s.date,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    hall,
+                    title: s.title || 'Sondertraining',
+                    createdByName: s.createdByName || 'Mitglied',
+                    attendees: s.attendees || {}
+                });
+            });
+
+        return list.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || (a.key || '').localeCompare(b.key || ''));
+    }
+
+    async function toggleAttendance(session) {
+        if (!currentUser || !clubId) return;
+        const uid = currentUser.uid;
+        const existing = trainingSessions.find(s => s.key === session.key);
+        const currentAttendees = { ...(existing?.attendees || session.attendees || {}) };
+        const isAttending = Boolean(currentAttendees[uid]);
+
+        if (isAttending) {
+            delete currentAttendees[uid];
+        } else {
+            currentAttendees[uid] = {
+                name: getCurrentUserDisplayName(),
+                updatedAt: Date.now()
+            };
+        }
+
+        const payload = {
+            key: session.key,
+            isSpecial: Boolean(session.isSpecial),
+            date: session.date,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            hall: session.hall,
+            title: session.title,
+            createdByName: existing?.createdByName || session.createdByName || getCurrentUserDisplayName(),
+            attendees: currentAttendees
+        };
+        await set(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`), payload);
+    }
+
+    function renderClubView() {
+        const days = getNext7Days();
+        const first = days[0], last = days[days.length - 1];
+        document.getElementById('clubRangeLabel').textContent =
+            `Zeitraum: ${formatDateDE(first.iso)} – ${formatDateDE(last.iso)} · Tage ohne Training entfallen`;
+
+        const container = document.getElementById('hallSectionsContainer');
+        container.innerHTML = '';
+
+        const effectiveHalls = halls.length ? halls : ['Haupthalle'];
+
+        effectiveHalls.forEach((hall) => {
+            const card = document.createElement('div');
+            card.className = 'hall-calendar-card';
+
+            const header = document.createElement('div');
+            header.className = 'hall-calendar-header';
+            const title = document.createElement('div');
+            title.className = 'hall-calendar-title';
+            title.textContent = hall;
+            header.appendChild(title);
+            card.appendChild(header);
+
+            let hasAnyDay = false;
+
+            days.forEach((dayInfo) => {
+                const daySessions = getSessionsForHallAndDate(hall, dayInfo);
+                if (!daySessions.length) return;
+                hasAnyDay = true;
+
+                const row = document.createElement('div');
+                row.className = 'hall-day-row';
+
+                const label = document.createElement('div');
+                label.className = 'hall-day-label';
+                label.innerHTML = `<span>${weekdayNames[dayInfo.weekday]}</span><span class="hall-day-sub">${formatDateDE(dayInfo.iso)}</span>`;
+
+                const sessionsBox = document.createElement('div');
+                sessionsBox.className = 'hall-day-sessions';
+
+                daySessions.forEach((sess) => {
+                    const cardSess = document.createElement('div');
+                    cardSess.className = 'training-session-card' + (sess.isSpecial ? ' special' : '');
+
+                    const top = document.createElement('div');
+                    top.className = 'training-session-top';
+
+                    const timeEl = document.createElement('div');
+                    timeEl.className = 'training-session-time';
+                    timeEl.textContent = `${sess.startTime}–${sess.endTime} Uhr · ${sess.title}`;
+
+                    const badge = document.createElement('span');
+                    badge.className = 'training-badge' + (sess.isSpecial ? ' special' : '');
+                    badge.textContent = sess.isSpecial ? 'Sondertraining' : 'Regeltraining';
+
+                    top.append(timeEl, badge);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'training-meta';
+                    meta.textContent = `Angelegt von: ${sess.createdByName || 'Unbekannt'}`;
+
+                    const attendeesWrap = document.createElement('div');
+                    attendeesWrap.className = 'training-attendees';
+                    const entries = Object.values(sess.attendees || {});
+                    const countLabel = document.createElement('strong');
+                    countLabel.textContent = `Meldungen (${entries.length}):`;
+                    attendeesWrap.appendChild(countLabel);
+
+                    if (!entries.length) {
+                        const none = document.createElement('span');
+                        none.className = 'training-meta';
+                        none.textContent = 'Noch keine Anmeldungen';
+                        attendeesWrap.appendChild(none);
+                    } else {
+                        entries.forEach((att) => {
+                            const chip = document.createElement('span');
+                            chip.className = 'attendee-chip';
+                            chip.textContent = att.name || 'Mitglied';
+                            attendeesWrap.appendChild(chip);
+                        });
+                    }
+
+                    const actions = document.createElement('div');
+                    actions.className = 'training-actions';
+                    const isAttending = Boolean(currentUser && sess.attendees && sess.attendees[currentUser.uid]);
+                    const regBtn = document.createElement('button');
+                    regBtn.type = 'button';
+                    regBtn.className = `btn ${isAttending ? 'btn-danger' : 'btn-success'}`;
+                    regBtn.textContent = isAttending ? 'Abmelden' : 'Anmelden';
+                    regBtn.onclick = () => toggleAttendance(sess);
+                    actions.appendChild(regBtn);
+
+                    if (sess.isSpecial && (currentRole === 'admin' || sess.createdByUid === currentUser?.uid)) {
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'btn';
+                        delBtn.textContent = 'Löschen';
+                        delBtn.onclick = async () => {
+                            if (confirm('Sondertraining wirklich löschen?')) {
+                                await remove(ref(db, `clubs/${clubId}/trainingSessions/${sess.key}`));
+                            }
+                        };
+                        actions.appendChild(delBtn);
+                    }
+
+                    cardSess.append(top, meta, attendeesWrap, actions);
+                    sessionsBox.appendChild(cardSess);
+                });
+
+                row.append(label, sessionsBox);
+                card.appendChild(row);
+            });
+
+            if (!hasAnyDay) {
+                const empty = document.createElement('div');
+                empty.style.padding = '0.95rem 1rem';
+                empty.style.color = 'var(--text-muted)';
+                empty.style.fontSize = '0.88rem';
+                empty.textContent = 'In den nächsten 7 Tagen sind für diese Halle keine Trainings eingetragen.';
+                card.appendChild(empty);
+            }
+
+            container.appendChild(card);
+        });
+    }
+
+    // Sondertraining Modal
+    const trainingModal = document.getElementById('trainingModal');
+    document.getElementById('openSpecialTrainingBtn').addEventListener('click', () => {
+        const effectiveHalls = halls.length ? halls : ['Haupthalle'];
+        document.getElementById('trainingDate').value = formatDateISO(new Date());
+        document.getElementById('trainingStart').value = '20:00';
+        document.getElementById('trainingEnd').value = '22:00';
+        document.getElementById('trainingHall').value = effectiveHalls[0];
+        document.getElementById('trainingTitle').value = '';
+        trainingModal.classList.add('open');
+    });
+    document.getElementById('closeTrainingModal').addEventListener('click', () => trainingModal.classList.remove('open'));
+
+    document.getElementById('trainingForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!currentUser || !clubId) return;
+        const date = document.getElementById('trainingDate').value;
+        const startTime = document.getElementById('trainingStart').value;
+        const endTime = document.getElementById('trainingEnd').value;
+        const hall = document.getElementById('trainingHall').value || (halls[0] || 'Haupthalle');
+        const title = document.getElementById('trainingTitle').value.trim() || 'Sondertraining';
+        const key = `special_${date}_${Date.now()}`;
+
+        await set(ref(db, `clubs/${clubId}/trainingSessions/${key}`), {
+            key,
+            isSpecial: true,
+            date,
+            startTime,
+            endTime,
+            hall,
+            title,
+            createdByUid: currentUser.uid,
+            createdByName: getCurrentUserDisplayName(),
+            attendees: {}
+        });
+        trainingModal.classList.remove('open');
+    };
+
+    // Mannschaften
     async function saveTeamsOrder(nextTeams) {
         teams = nextTeams;
         renderTeams();
@@ -1127,8 +1636,14 @@
         document.getElementById('eventForm').reset();
         document.getElementById('eventId').value = '';
         document.getElementById('eventDate').value = prefillDate || formatDateISO(currentDate);
-        document.getElementById('eventTime').value = '19:30';
+        document.getElementById('eventTime').value = '20:00';
         document.getElementById('eventEndTime').value = '22:00';
+        const preferredTeam = (profileData.team || '').trim();
+        if (preferredTeam && teams.includes(preferredTeam)) {
+            document.getElementById('eventTeam').value = preferredTeam;
+        } else if (teams.length) {
+            document.getElementById('eventTeam').value = teams[0];
+        }
         document.getElementById('deleteEventBtn').style.display = 'none';
         updateModalUI();
         eventModal.classList.add('open');
@@ -1428,7 +1943,6 @@
     });
     document.getElementById('closeExportModal').addEventListener('click', () => exportModal.classList.remove('open'));
 
-    // Report 1: Alle Spieltermine ohne Hallensperrungen (Excel)
     document.getElementById('exportExcelAllBtn').addEventListener('click', () => {
         const matchEvents = events.filter(ev => ev.type !== 'Sperre');
         const ws = XLSX.utils.json_to_sheet(mapMatchRows(matchEvents));
@@ -1438,7 +1952,6 @@
         exportModal.classList.remove('open');
     });
 
-    // Report 2: Monatsübersicht (PDF Querformat, direkt im Reader)
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
         const readerWindow = reserveReaderWindow();
         exportModal.classList.remove('open');
@@ -1477,7 +1990,6 @@
         }
     });
 
-    // Report 3: Spieltermine der eigenen Mannschaft (PDF Querformat, 20 mm Rand, direkt im Reader)
     exportTeamPdfBtn.addEventListener('click', async () => {
         const assignedTeam = (profileData.team || '').trim();
         if (!assignedTeam) return;
@@ -1558,6 +2070,9 @@
         navAdmin.classList.toggle('hidden', currentRole !== 'admin');
 
         teamsRef = ref(db, `clubs/${clubId}/teams`);
+        hallsRef = ref(db, `clubs/${clubId}/halls`);
+        schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
+        sessionsRef = ref(db, `clubs/${clubId}/trainingSessions`);
         eventsRef = ref(db, `clubs/${clubId}/events`);
         logoRef = ref(db, `clubs/${clubId}/logo`);
 
@@ -1565,6 +2080,21 @@
             const data = snapshot.val();
             teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
             renderTeams();
+        });
+        onValue(hallsRef, (snapshot) => {
+            const data = snapshot.val();
+            halls = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
+            renderHalls();
+        });
+        onValue(schedulesRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSchedules = data ? Object.values(data) : [];
+            renderTrainingSchedules();
+        });
+        onValue(sessionsRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSessions = data ? Object.values(data) : [];
+            if (activeTab === 'club') renderClubView();
         });
         onValue(eventsRef, (snapshot) => {
             const data = snapshot.val();
