@@ -1290,6 +1290,8 @@
     let activePollVotersModal = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
+    let isKickingOut = false;
+    let stopClubGuardListener = null;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -1352,6 +1354,20 @@
     const docPreviewBody = document.getElementById('docPreviewBody');
     const previewDownloadBtn = document.getElementById('previewDownloadBtn');
 
+    async function kickToLogin(notice) {
+        if (isKickingOut) return;
+        isKickingOut = true;
+        if (stopClubGuardListener) {
+            stopClubGuardListener();
+            stopClubGuardListener = null;
+        }
+        try {
+            sessionStorage.setItem('authNotice', notice);
+        } catch (_) {}
+        await signOut(auth).catch(() => {});
+        window.location.href = 'index.html';
+    }
+
     function renderClubSwitcher() {
         const entries = Object.entries(userMemberships || {});
         if (entries.length <= 1) {
@@ -1376,10 +1392,23 @@
         if (!targetId || targetId === clubId) return;
         const targetInfo = userMemberships[targetId] || {};
         try {
+            const dirSnap = await get(ref(db, `clubDirectory/${targetId}`)).catch(() => null);
+            const targetStatus = dirSnap?.val()?.status || 'approved';
+            if (targetStatus === 'pending') {
+                alert(`Der Verein „${targetInfo.clubName || targetId}“ wartet noch auf die Freigabe.`);
+                clubSwitchSelect.value = clubId;
+                return;
+            }
+            if (targetStatus === 'rejected' || !dirSnap?.exists()) {
+                alert(`Der Verein „${targetInfo.clubName || targetId}“ ist nicht verfügbar.`);
+                clubSwitchSelect.value = clubId;
+                return;
+            }
+
             const mSnap = await get(ref(db, `clubs/${targetId}/members/${currentUser.uid}`));
             const mData = mSnap.val() || {};
             const targetRole = mData.role || targetInfo.role || 'reader';
-            const targetClubName = targetInfo.clubName || targetId;
+            const targetClubName = dirSnap?.val()?.name || targetInfo.clubName || targetId;
             await update(ref(db, `users/${currentUser.uid}`), {
                 clubId: targetId,
                 clubName: targetClubName,
@@ -1606,6 +1635,7 @@
     navAdmin.addEventListener('click', () => switchTab('admin'));
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
+        if (stopClubGuardListener) stopClubGuardListener();
         await signOut(auth);
         window.location.href = 'index.html';
     });
@@ -2752,7 +2782,9 @@
                 const scale = Math.min(size / img.width, size / img.height);
                 const w = img.width * scale, h = img.height * scale;
                 ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-                await set(logoRef, canvas.toDataURL('image/png', 0.9));
+                const dataUrl = canvas.toDataURL('image/png', 0.9);
+                await set(logoRef, dataUrl);
+                if (clubId) await set(ref(db, `clubDirectory/${clubId}/logo`), dataUrl).catch(() => {});
             };
             img.src = reader.result;
         };
@@ -2760,7 +2792,10 @@
         e.target.value = '';
     };
     document.getElementById('removeLogoBtn').onclick = async () => {
-        if (currentRole === 'admin' && logoRef) await remove(logoRef);
+        if (currentRole === 'admin' && logoRef) {
+            await remove(logoRef);
+            if (clubId) await remove(ref(db, `clubDirectory/${clubId}/logo`)).catch(() => {});
+        }
     };
 
     function renderHalls() {
@@ -3419,8 +3454,7 @@
                 });
 
                 if (isSelf) {
-                    await signOut(auth);
-                    window.location.href = 'index.html';
+                    await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
                     return;
                 }
 
@@ -4009,10 +4043,61 @@
 
         const uSnap = await get(ref(db, `users/${user.uid}`));
         const uData = uSnap.val() || {};
-        if (!uData?.clubId) { window.location.href = 'index.html'; return; }
+        if (!uData?.clubId) {
+            await kickToLogin('Kein Verein zugeordnet.');
+            return;
+        }
 
         clubId = uData.clubId;
         clubName = uData.clubName || clubId;
+
+        const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
+        if (!dirSnap?.exists()) {
+            await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.');
+            return;
+        }
+        const dirData = dirSnap.val() || {};
+        if (dirData.status === 'pending') {
+            await kickToLogin('Der Verein wartet noch auf die Freigabe durch den System-Admin.');
+            return;
+        }
+        if (dirData.status === 'rejected') {
+            await kickToLogin('Der Verein wurde vom System-Admin abgelehnt.');
+            return;
+        }
+        clubName = dirData.name || clubName;
+
+        const banSnap = await get(ref(db, `clubs/${clubId}/bannedUsers/${user.uid}`)).catch(() => null);
+        if (banSnap?.exists()) {
+            await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
+            return;
+        }
+
+        if (stopClubGuardListener) stopClubGuardListener();
+        stopClubGuardListener = onValue(ref(db, `clubDirectory/${clubId}`), async (snap) => {
+            if (isKickingOut) return;
+            if (!snap.exists()) {
+                await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.');
+                return;
+            }
+            const val = snap.val() || {};
+            if (val.status === 'pending') {
+                await kickToLogin('Der Verein wartet noch auf die Freigabe durch den System-Admin.');
+                return;
+            }
+            if (val.status === 'rejected') {
+                await kickToLogin('Der Verein wurde vom System-Admin abgelehnt.');
+                return;
+            }
+            if (val.name && val.name !== clubName) {
+                clubName = val.name;
+                document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
+                document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
+                document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+                updateHeaderTitle();
+            }
+        });
+
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         const mData = mSnap.val() || {};
         currentRole = mData.role || uData.role || 'reader';
@@ -4098,8 +4183,12 @@
             renderAttendeesModal();
         });
 
-        onValue(bannedRef, (snap) => {
+        onValue(bannedRef, async (snap) => {
             bannedUsersMap = snap.val() || {};
+            if (currentUser && bannedUsersMap[currentUser.uid]) {
+                await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
+                return;
+            }
             if (currentRole === 'admin') renderBannedUsers(bannedUsersMap);
         });
 
