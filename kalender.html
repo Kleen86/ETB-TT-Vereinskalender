@@ -553,7 +553,7 @@
     <div class="modal" style="max-width:360px;">
         <h2>Exportieren</h2>
         <div style="display:flex; flex-direction:column; gap:0.7rem;">
-            <button type="button" class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Alle Termine)</button>
+            <button type="button" class="btn btn-primary" id="exportExcelBtn">📊 Excel-Report (Mannschaftstermine)</button>
             <button type="button" class="btn" id="exportPdfBtn">📄 PDF Monatskalender (ab heute bis letzter Termin)</button>
             <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
         </div>
@@ -1236,15 +1236,24 @@
     document.getElementById('closeExportModal').addEventListener('click', () => exportModal.classList.remove('open'));
 
     document.getElementById('exportExcelBtn').addEventListener('click', () => {
-        const rows = events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(ev => ({
-            Datum: ev.date, Uhrzeit: ev.time, Typ: ev.type, Verein: ev.club || clubName,
-            Mannschaft: ev.team, Gegner: ev.opponent, Ende_Sperrung: ev.endTime || '',
-            Angelegt_von: getEventCreatorLabel(ev), Bemerkung: ev.note
-        }));
+        const rows = events
+            .filter(ev => ev.type !== 'Sperre')
+            .slice()
+            .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+            .map(ev => ({
+                Datum: ev.date,
+                Uhrzeit: ev.time,
+                Typ: ev.type,
+                Verein: ev.club || clubName,
+                Mannschaft: ev.team,
+                Gegner: ev.opponent,
+                Angelegt_von: getEventCreatorLabel(ev),
+                Bemerkung: ev.note
+            }));
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Termine');
-        XLSX.writeFile(wb, `${safeFileSlug(clubName)}_Termine_${currentDate.getFullYear()}.xlsx`);
+        XLSX.utils.book_append_sheet(wb, ws, 'Mannschaftstermine');
+        XLSX.writeFile(wb, `${safeFileSlug(clubName)}_Mannschaftstermine_${currentDate.getFullYear()}.xlsx`);
         exportModal.classList.remove('open');
     });
 
