@@ -38,7 +38,7 @@
         .search-item { padding: 0.55rem 0.75rem; cursor: pointer; font-size: 0.88rem; display: flex; justify-content: space-between; }
         .search-item:hover { background: var(--crest-soft); }
         .submit-btn { width: 100%; padding: 0.72rem; border: none; border-radius: 10px; background: var(--crest-blue); color: #fff; font-weight: 700; cursor: pointer; }
-        .msg { margin-top: 0.85rem; font-size: 0.85rem; min-height: 1.2em; color: #b91c1c; font-weight: 600; }
+        .msg { margin-top: 0.85rem; font-size: 0.85rem; min-height: 1.2em; color: #b91c1c; font-weight: 600; line-height: 1.4; }
         .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
     </style>
 </head>
@@ -74,7 +74,7 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -91,13 +91,17 @@
     const GITHUB_REPO = "ETB-TT-Vereinskalender";
     const NOTIFICATION_EMAIL = "bernd.kleen@web.de";
     const MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwM_9_piDK_DpGujv7S18OLd1FtsiBA48Au9lf44aEbwYxB2kJoX7dmNTaSWku1qas8/exec";
-    const MAIL_WEBHOOK_TOKEN = ""; // Optional: muss zu SHARED_TOKEN im Apps Script passen
+    const MAIL_WEBHOOK_TOKEN = "";
+
+    const BANNED_LOGIN_MESSAGE =
+        "Dein Zugang für deinen bisherigen Verein wurde entfernt und gesperrt. Bitte wechsle auf „Registrieren“ und registriere dich für einen anderen Verein.";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
 
     let mode = "login";
+    let isSubmittingAuth = false;
     let knownClubs = [];
     let selectedClub = null;
 
@@ -114,6 +118,13 @@
         return name.toLowerCase().trim()
             .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
             .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    function isBannedForClub(uData, targetClubId = null) {
+        const ban = uData?.bannedFromClub;
+        if (!ban || !ban.active) return false;
+        if (!targetClubId) return true;
+        return ban.clubId === targetClubId;
     }
 
     async function loadKnownClubs() {
@@ -210,15 +221,35 @@
         authMsg.textContent = "";
         const email = document.getElementById("email").value.trim().toLowerCase();
         const password = document.getElementById("password").value;
+        isSubmittingAuth = true;
+        submitBtn.disabled = true;
 
         try {
             if (mode === "login") {
                 const cred = await signInWithEmailAndPassword(auth, email, password);
                 const uSnap = await get(ref(db, `users/${cred.user.uid}`));
-                const clubId = uSnap.val()?.clubId;
-                if (!clubId) { authMsg.textContent = "Kein Vereinszugang gefunden."; return; }
+                const uData = uSnap.val() || {};
+
+                if (isBannedForClub(uData)) {
+                    await signOut(auth);
+                    authMsg.textContent = BANNED_LOGIN_MESSAGE;
+                    return;
+                }
+
+                const clubId = uData?.clubId;
+                if (!clubId) {
+                    await signOut(auth);
+                    authMsg.textContent = "Kein Vereinszugang gefunden. Bitte wechsle auf „Registrieren“ und wähle einen Verein.";
+                    return;
+                }
+
                 const mSnap = await get(ref(db, `clubs/${clubId}/members/${cred.user.uid}`));
-                if (!mSnap.exists()) { authMsg.textContent = "Dein Zugang wurde im Verein entfernt."; return; }
+                if (!mSnap.exists()) {
+                    await signOut(auth);
+                    authMsg.textContent = BANNED_LOGIN_MESSAGE;
+                    return;
+                }
+
                 window.location.href = "kalender.html";
             } else {
                 const rawClub = clubSearch.value.trim();
@@ -230,16 +261,57 @@
                 const isFirstUser = !metaSnap.exists();
                 const assignedRole = isFirstUser ? "admin" : "reader";
 
-                const cred = await createUserWithEmailAndPassword(auth, email, password);
-                const uid = cred.user.uid;
+                let uid;
+                try {
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    uid = cred.user.uid;
+                } catch (regErr) {
+                    if (regErr?.code === "auth/email-already-in-use") {
+                        const cred = await signInWithEmailAndPassword(auth, email, password);
+                        uid = cred.user.uid;
+                    } else {
+                        throw regErr;
+                    }
+                }
 
-                await set(ref(db, `users/${uid}`), { email, clubId, clubName, role: assignedRole, createdAt: new Date().toISOString() });
+                const bannedSnap = await get(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
+                const prevUserSnap = await get(ref(db, `users/${uid}`));
+                const prevUser = prevUserSnap.val() || {};
+
+                if (bannedSnap.exists() || isBannedForClub(prevUser, clubId)) {
+                    await signOut(auth);
+                    authMsg.textContent = `Für „${clubName}“ besteht eine Sperre. Bitte registriere dich für einen anderen Verein.`;
+                    return;
+                }
+
+                await set(ref(db, `users/${uid}`), {
+                    email,
+                    clubId,
+                    clubName,
+                    role: assignedRole,
+                    bannedFromClub: null,
+                    firstName: prevUser.firstName || "",
+                    lastName: prevUser.lastName || "",
+                    birthDate: prevUser.birthDate || "",
+                    team: "",
+                    createdAt: prevUser.createdAt || new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                });
+
                 if (isFirstUser) {
                     await set(ref(db, `clubs/${clubId}/meta`), { clubId, clubName, createdAt: new Date().toISOString() });
                 }
-                await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email, role: assignedRole, joinedAt: new Date().toISOString() });
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                    uid,
+                    email,
+                    role: assignedRole,
+                    firstName: prevUser.firstName || "",
+                    lastName: prevUser.lastName || "",
+                    birthDate: prevUser.birthDate || "",
+                    team: "",
+                    joinedAt: new Date().toISOString()
+                });
 
-                // Benachrichtigung an feste Adresse + ggf. vorhandene Vereins-Admins
                 let adminEmails = [NOTIFICATION_EMAIL];
                 if (!isFirstUser) {
                     const mSnap = await get(ref(db, `clubs/${clubId}/members`));
@@ -261,13 +333,25 @@
             }
         } catch (err) {
             authMsg.textContent = err?.message || "Vorgang fehlgeschlagen.";
+        } finally {
+            isSubmittingAuth = false;
+            submitBtn.disabled = false;
         }
     };
 
     onAuthStateChanged(auth, async (user) => {
-        if (!user) return;
+        if (!user || isSubmittingAuth || mode !== "login") return;
         const snap = await get(ref(db, `users/${user.uid}`));
-        if (snap.exists() && snap.val().clubId) window.location.href = "kalender.html";
+        const uData = snap.val() || {};
+        if (isBannedForClub(uData)) {
+            await signOut(auth);
+            authMsg.textContent = BANNED_LOGIN_MESSAGE;
+            return;
+        }
+        if (uData?.clubId) {
+            const mSnap = await get(ref(db, `clubs/${uData.clubId}/members/${user.uid}`));
+            if (mSnap.exists()) window.location.href = "kalender.html";
+        }
     });
 </script>
 </body>
