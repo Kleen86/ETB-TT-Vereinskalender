@@ -724,9 +724,9 @@
     <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
         <div class="subtabs-inner">
             <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
-            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
             <button type="button" class="subtab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
             <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
         </div>
     </nav>
 
@@ -740,22 +740,6 @@
                 <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
             </div>
             <div class="hall-sections" id="hallSectionsContainer"></div>
-        </section>
-
-        <section id="clubDownloadsPanel" class="hidden">
-            <div class="club-page-header">
-                <div>
-                    <h2>Downloads</h2>
-                    <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
-                </div>
-                <button type="button" class="btn btn-primary hidden" id="openUploadDownloadBtn">+ Dokument hochladen</button>
-            </div>
-            <div class="downloads-stack">
-                <div class="panel-card">
-                    <h2>Verfügbare Dokumente</h2>
-                    <div class="download-list" id="downloadsListContainer"></div>
-                </div>
-            </div>
         </section>
 
         <section id="clubPollsPanel" class="hidden">
@@ -778,6 +762,22 @@
                 </div>
             </div>
             <div class="birthday-card" id="birthdayCardContainer"></div>
+        </section>
+
+        <section id="clubDownloadsPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Downloads</h2>
+                    <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
+                </div>
+                <button type="button" class="btn btn-primary hidden" id="openUploadDownloadBtn">+ Dokument hochladen</button>
+            </div>
+            <div class="downloads-stack">
+                <div class="panel-card">
+                    <h2>Verfügbare Dokumente</h2>
+                    <div class="download-list" id="downloadsListContainer"></div>
+                </div>
+            </div>
         </section>
     </main>
 </div>
@@ -1322,9 +1322,9 @@
     const clubSwitchSelect = document.getElementById('clubSwitchSelect');
 
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
-    const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
     const clubPollsPanel = document.getElementById('clubPollsPanel');
     const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
+    const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
 
     const adminClubPanel = document.getElementById('adminClubPanel');
     const adminHallPanel = document.getElementById('adminHallPanel');
@@ -1513,9 +1513,9 @@
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         let suffix = 'Vereinskalender';
         if (activeTab === 'club') {
-            if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
-            else if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
+            if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
             else if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
+            else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
             else suffix = 'Mein Verein · Training';
         } else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') {
@@ -1535,15 +1535,15 @@
             btn.classList.toggle('active', btn.dataset.clubTab === subTab);
         });
         clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
-        clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
         clubPollsPanel.classList.toggle('hidden', subTab !== 'polls');
         clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
+        clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
         updateHeaderTitle();
 
         if (subTab === 'training') renderClubView();
-        else if (subTab === 'downloads') renderDownloadsTab();
         else if (subTab === 'polls') renderPollsTab();
         else if (subTab === 'birthdays') renderBirthdaysTab();
+        else if (subTab === 'downloads') renderDownloadsTab();
     }
 
     document.querySelectorAll('[data-club-tab]').forEach((btn) => {
