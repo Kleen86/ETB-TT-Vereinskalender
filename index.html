@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vereinskalender – Login & Registrierung</title>
+    <title>Teamplay – Login & Registrierung</title>
     <style>
         :root {
             --crest-blue: #0b5ba8;
@@ -53,7 +53,8 @@
         }
         .auth-crest img { width: 100%; height: 100%; object-fit: cover; display: none; }
         .auth-crest img.visible { display: block; }
-        h1 { font-size: 1.4rem; color: var(--crest-dark); font-weight: 800; }
+        h1 { font-size: 1.45rem; color: var(--crest-dark); font-weight: 800; line-height: 1.15; }
+        .brand-tagline { color: var(--text-muted); font-size: 0.82rem; font-weight: 600; margin-top: 0.15rem; }
         .subtitle { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.35rem; }
         .tabs {
             display: flex; gap: 0.5rem; margin-bottom: 1.3rem;
@@ -139,6 +140,21 @@
         }
         .btn-delete:hover { background: #b91c1c; }
 
+        /* Plattform-Logo im Admin-Dashboard */
+        .platform-logo-box {
+            display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;
+            padding: 0.75rem 0.9rem; background: var(--crest-soft);
+            border: 1px solid var(--crest-border); border-radius: 12px;
+        }
+        .platform-logo-preview {
+            width: 56px; height: 56px; border-radius: 50%; background: #ffffff;
+            border: 1.5px solid var(--crest-border); display: flex; align-items: center;
+            justify-content: center; overflow: hidden; flex-shrink: 0; font-weight: 900; color: var(--crest-dark);
+        }
+        .platform-logo-preview img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .platform-logo-preview img.visible { display: block; }
+        .platform-logo-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+
         /* Dashboard */
         .dash-section { margin-top: 1rem; }
         .dash-section h3 { font-size: 0.98rem; color: var(--crest-dark); margin-bottom: 0.5rem; }
@@ -162,11 +178,12 @@
 <div class="auth-card">
     <div class="auth-brand">
         <div class="auth-crest" id="authCrest">
-            <img id="authLogoImg" alt="Vereinslogo">
-            <span id="authCrestText">VK</span>
+            <img id="authLogoImg" alt="Teamplay Logo">
+            <span id="authCrestText">TP</span>
         </div>
         <div>
-            <h1>Vereinskalender</h1>
+            <h1>Teamplay</h1>
+            <div class="brand-tagline">Vereinsarbeit leicht gemacht</div>
         </div>
     </div>
     <p class="subtitle">Anmelden oder einem Verein beitreten</p>
@@ -297,6 +314,21 @@
         <div id="platformDashboardMsg" class="msg" style="margin-top: 0; margin-bottom: 0.75rem;"></div>
 
         <div class="dash-section">
+            <h3>Teamplay-Logo (unabhängig von Vereinen)</h3>
+            <div class="platform-logo-box">
+                <div class="platform-logo-preview">
+                    <img id="platformLogoPreviewImg" alt="Teamplay Logo Vorschau">
+                    <span id="platformLogoPreviewFallback">TP</span>
+                </div>
+                <div class="platform-logo-actions">
+                    <label class="btn-secondary" for="platformLogoFileInput" style="cursor:pointer;">Logo hochladen</label>
+                    <input type="file" id="platformLogoFileInput" accept="image/*" style="display:none;">
+                    <button type="button" class="btn-secondary" id="removePlatformLogoBtn">Entfernen</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-section">
             <h3>Offene Vereinsanfragen</h3>
             <div class="dash-table-wrap">
                 <table class="dash-table">
@@ -342,7 +374,7 @@
         onAuthStateChanged,
         signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, get, set, remove, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -380,6 +412,8 @@
     const platformAdminLoginMsg = document.getElementById('platformAdminLoginMsg');
     const platformDashboardModal = document.getElementById('platformDashboardModal');
     const platformDashboardMsg = document.getElementById('platformDashboardMsg');
+    const platformLogoFileInput = document.getElementById('platformLogoFileInput');
+    const removePlatformLogoBtn = document.getElementById('removePlatformLogoBtn');
 
     let isSubmitting = false;
     let isPlatformAdminSession = false;
@@ -387,6 +421,7 @@
     let directoryRaw = {};
     let clubsList = [];
     let allClubsForAdmin = [];
+    let stopClubsListener = null;
 
     function showMsg(text, type = 'error') {
         msgBox.textContent = text;
@@ -418,22 +453,82 @@
         return base || 'verein';
     }
 
-    function applyBranding(clubName, logoDataUrl) {
-        const img = document.getElementById('authLogoImg');
-        const txt = document.getElementById('authCrestText');
+    /* Entkoppeltes Plattform-Logo (nur platformConfig/logo) */
+    function applyPlatformLogo(logoDataUrl) {
+        const authImg = document.getElementById('authLogoImg');
+        const authTxt = document.getElementById('authCrestText');
+        const prevImg = document.getElementById('platformLogoPreviewImg');
+        const prevTxt = document.getElementById('platformLogoPreviewFallback');
+
         if (logoDataUrl) {
-            img.src = logoDataUrl;
-            img.classList.add('visible');
-            txt.style.display = 'none';
+            authImg.src = logoDataUrl;
+            authImg.classList.add('visible');
+            authTxt.style.display = 'none';
+
+            prevImg.src = logoDataUrl;
+            prevImg.classList.add('visible');
+            prevTxt.style.display = 'none';
         } else {
-            img.removeAttribute('src');
-            img.classList.remove('visible');
-            txt.style.display = 'inline';
-            const words = (clubName || 'VK').trim().split(/\s+/).filter(w => !/^\d+$/.test(w));
-            txt.textContent = (words.map(w => w[0]).join('').slice(0, 3) || 'VK').toUpperCase();
+            authImg.removeAttribute('src');
+            authImg.classList.remove('visible');
+            authTxt.style.display = 'inline';
+
+            prevImg.removeAttribute('src');
+            prevImg.classList.remove('visible');
+            prevTxt.style.display = 'inline';
         }
-        document.title = `${clubName || 'Vereinskalender'} – Login`;
     }
+
+    onValue(ref(db, 'platformConfig/logo'), (snap) => {
+        applyPlatformLogo(snap.val() || '');
+    }, () => {
+        applyPlatformLogo('');
+    });
+
+    onValue(ref(db, 'platformConfig/adminEmail'), (snap) => {
+        const email = snap.val();
+        const input = document.getElementById('platformAdminEmail');
+        if (email && !input.value) input.value = email;
+    }, () => {});
+
+    platformLogoFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = async () => {
+                const size = 256;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const scale = Math.min(size / img.width, size / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                const dataUrl = canvas.toDataURL('image/png', 0.9);
+                try {
+                    await set(ref(db, 'platformConfig/logo'), dataUrl);
+                    showDashboardMsg('Teamplay-Logo wurde gespeichert.', 'success');
+                } catch (err) {
+                    showDashboardMsg('Logo konnte nicht gespeichert werden: ' + (err.code || err.message), 'error');
+                }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+    });
+
+    removePlatformLogoBtn.addEventListener('click', async () => {
+        try {
+            await remove(ref(db, 'platformConfig/logo'));
+            showDashboardMsg('Teamplay-Logo wurde entfernt.', 'success');
+        } catch (err) {
+            showDashboardMsg('Logo konnte nicht entfernt werden: ' + (err.code || err.message), 'error');
+        }
+    });
 
     function rebuildClubsView() {
         const mergedIds = new Set([
@@ -449,11 +544,10 @@
             const full = clubsRaw[id] || {};
             const name = full.name || dir.name || id;
             const status = full.status || dir.status || 'approved';
-            const logo = full.logo || dir.logo || '';
             const ownerEmail = full.ownerEmail || dir.ownerEmail || '';
             const ownerUid = full.ownerUid || dir.ownerUid || '';
             const createdAt = full.createdAt || dir.createdAt || '';
-            combined.push({ id, name, status, logo, ownerEmail, ownerUid, createdAt });
+            combined.push({ id, name, status, ownerEmail, ownerUid, createdAt });
         });
 
         combined.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -480,14 +574,29 @@
             }
         }
 
-        const defaultClub = clubsList.find(c => c.id === 'etb-tt') || clubsList[0];
-        if (defaultClub) {
-            applyBranding(defaultClub.name, defaultClub.logo);
-        }
-
         if (isPlatformAdminSession && platformDashboardModal.classList.contains('open')) {
             renderPlatformDashboard();
         }
+    }
+
+    function startAdminClubsListener() {
+        if (stopClubsListener) return;
+        stopClubsListener = onValue(ref(db, 'clubs'), (snap) => {
+            clubsRaw = snap.val() || {};
+            rebuildClubsView();
+        }, () => {
+            clubsRaw = {};
+            rebuildClubsView();
+        });
+    }
+
+    function stopAdminClubsListener() {
+        if (stopClubsListener) {
+            stopClubsListener();
+            stopClubsListener = null;
+        }
+        clubsRaw = {};
+        rebuildClubsView();
     }
 
     onValue(ref(db, 'clubDirectory'), (snap) => {
@@ -497,19 +606,6 @@
         directoryRaw = {};
         rebuildClubsView();
     });
-
-    onValue(ref(db, 'clubs'), (snap) => {
-        clubsRaw = snap.val() || {};
-        rebuildClubsView();
-    }, () => {
-        clubsRaw = {};
-        rebuildClubsView();
-    });
-
-    get(ref(db, 'platformConfig/adminEmail')).then((snap) => {
-        const email = snap.val();
-        if (email) document.getElementById('platformAdminEmail').value = email;
-    }).catch(() => {});
 
     regClubMode.addEventListener('change', () => {
         const isNew = regClubMode.value === '__new__';
@@ -560,6 +656,7 @@
             const adminSnap = await get(ref(db, `platformAdmins/${auth.currentUser.uid}`)).catch(() => null);
             if (adminSnap?.exists() && adminSnap.val() === true) {
                 isPlatformAdminSession = true;
+                startAdminClubsListener();
                 openDashboardModal();
                 return;
             }
@@ -598,18 +695,31 @@
             const password = document.getElementById('platformAdminPassword').value;
             const cred = await signInWithEmailAndPassword(auth, email, password);
 
-            const adminSnap = await get(ref(db, `platformAdmins/${cred.user.uid}`));
+            let adminSnap;
+            try {
+                adminSnap = await get(ref(db, `platformAdmins/${cred.user.uid}`));
+            } catch (dbErr) {
+                await signOut(auth);
+                showAdminLoginMsg(`Keine Admin-Leserechte (${dbErr.code || dbErr.message}).`, 'error');
+                return;
+            }
+
             if (!adminSnap.exists() || adminSnap.val() !== true) {
                 await signOut(auth);
                 showAdminLoginMsg('Dieses Konto ist nicht als übergeordneter System-Admin freigeschaltet.', 'error');
-                isSubmitting = false;
-                submitBtn.disabled = false;
                 return;
             }
 
             await set(ref(db, 'platformConfig/adminEmail'), email).catch(() => {});
 
             isPlatformAdminSession = true;
+            startAdminClubsListener();
+            const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
+            if (clubsSnap?.exists()) {
+                clubsRaw = clubsSnap.val() || {};
+                rebuildClubsView();
+            }
+
             platformAdminLoginModal.classList.remove('open');
             openDashboardModal();
         } catch (err) {
@@ -634,6 +744,7 @@
 
     document.getElementById('platformAdminLogoutBtn').addEventListener('click', async () => {
         isPlatformAdminSession = false;
+        stopAdminClubsListener();
         platformDashboardModal.classList.remove('open');
         await signOut(auth);
         showMsg('System-Admin abgemeldet.', 'success');
@@ -765,6 +876,12 @@
         const adminSnap = await get(ref(db, `platformAdmins/${user.uid}`)).catch(() => null);
         if (adminSnap?.exists() && adminSnap.val() === true) {
             isPlatformAdminSession = true;
+            startAdminClubsListener();
+            const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
+            if (clubsSnap?.exists()) {
+                clubsRaw = clubsSnap.val() || {};
+                rebuildClubsView();
+            }
             openDashboardModal();
             return;
         }
@@ -844,7 +961,12 @@
     }
 
     onAuthStateChanged(auth, async (user) => {
-        if (user && !isSubmitting) {
+        if (!user) {
+            isPlatformAdminSession = false;
+            stopAdminClubsListener();
+            return;
+        }
+        if (!isSubmitting) {
             await ensureUserMembershipAndRedirect(user);
         }
     });
