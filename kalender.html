@@ -183,6 +183,7 @@
         .schedule-form-grid {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem; align-items: end;
         }
+        .schedule-custom-wrap { margin-top: 0.65rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
         .schedule-list { list-style: none; margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
         .schedule-item {
             display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
@@ -617,8 +618,18 @@
                     <label for="scheduleHall">Halle</label>
                     <select id="scheduleHall"></select>
                 </div>
+                <div class="field-group">
+                    <label for="scheduleTargetMode">Für wen ist das Training?</label>
+                    <select id="scheduleTargetMode">
+                        <option value="__ALL__">Alle</option>
+                        <option value="__CUSTOM__">Freitext…</option>
+                    </select>
+                </div>
                 <button type="submit" class="btn btn-primary">Hinzufügen</button>
             </form>
+            <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
+                <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
             <div class="profile-feedback" id="scheduleFeedback"></div>
             <ul class="schedule-list" id="trainingScheduleList"></ul>
         </div>
@@ -818,6 +829,42 @@
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
     const navAdmin = document.getElementById('navAdmin');
+
+    const scheduleTargetMode = document.getElementById('scheduleTargetMode');
+    const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
+    const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
+
+    scheduleTargetMode.addEventListener('change', () => {
+        const isCustom = scheduleTargetMode.value === '__CUSTOM__';
+        scheduleCustomWrap.classList.toggle('hidden', !isCustom);
+        if (isCustom) scheduleTargetCustom.focus();
+    });
+
+    function syncScheduleTargetOptions() {
+        const prev = scheduleTargetMode.value;
+        scheduleTargetMode.innerHTML = '';
+
+        const optAll = document.createElement('option');
+        optAll.value = '__ALL__';
+        optAll.textContent = 'Alle';
+        scheduleTargetMode.appendChild(optAll);
+
+        teams.forEach((team) => {
+            const opt = document.createElement('option');
+            opt.value = team;
+            opt.textContent = team;
+            scheduleTargetMode.appendChild(opt);
+        });
+
+        const optCustom = document.createElement('option');
+        optCustom.value = '__CUSTOM__';
+        optCustom.textContent = 'Freitext…';
+        scheduleTargetMode.appendChild(optCustom);
+
+        const validValues = ['__ALL__', '__CUSTOM__', ...teams];
+        scheduleTargetMode.value = validValues.includes(prev) ? prev : '__ALL__';
+        scheduleCustomWrap.classList.toggle('hidden', scheduleTargetMode.value !== '__CUSTOM__');
+    }
 
     function setFeedback(elId, message, isError = false) {
         const el = document.getElementById(elId);
@@ -1234,9 +1281,7 @@
         const next = [...halls, name];
         try {
             await set(hallsRef, next);
-            halls = next;
             input.value = '';
-            renderHalls();
             setFeedback('hallFeedback', 'Halle gespeichert.');
         } catch (err) {
             console.error('Hall save error:', err);
@@ -1248,11 +1293,15 @@
     function renderTrainingSchedules() {
         const list = document.getElementById('trainingScheduleList');
         list.innerHTML = '';
+        const seen = new Set();
         trainingSchedules.forEach((sch) => {
+            if (!sch || seen.has(sch.id)) return;
+            seen.add(sch.id);
             const li = document.createElement('li');
             li.className = 'schedule-item';
             const info = document.createElement('span');
-            info.textContent = `${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall}`;
+            const targetLabel = sch.targetGroup || 'Alle';
+            info.textContent = `${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${targetLabel}`;
             const delBtn = document.createElement('button');
             delBtn.type = 'button'; delBtn.className = 'btn team-move-btn'; delBtn.textContent = '✕';
             delBtn.disabled = currentRole !== 'admin';
@@ -1281,12 +1330,24 @@
         const startTime = document.getElementById('scheduleStart').value;
         const endTime = document.getElementById('scheduleEnd').value;
         const hall = document.getElementById('scheduleHall').value || (halls[0] || 'Haupthalle');
-        const id = `${weekday}_${startTime.replace(':', '')}_${Date.now()}`;
-        const entry = { id, weekday, startTime, endTime, hall };
+
+        let targetGroup = 'Alle';
+        if (scheduleTargetMode.value === '__CUSTOM__') {
+            targetGroup = scheduleTargetCustom.value.trim();
+            if (!targetGroup) {
+                setFeedback('scheduleFeedback', 'Bitte eine Bezeichnung im Freitextfeld eingeben.', true);
+                scheduleTargetCustom.focus();
+                return;
+            }
+        } else if (scheduleTargetMode.value !== '__ALL__') {
+            targetGroup = scheduleTargetMode.value;
+        }
+
+        const id = `${weekday}_${startTime.replace(':', '')}_${endTime.replace(':', '')}_${Date.now()}`;
+        const entry = { id, weekday, startTime, endTime, hall, targetGroup };
         try {
             await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), entry);
-            trainingSchedules = [...trainingSchedules, entry];
-            renderTrainingSchedules();
+            scheduleTargetCustom.value = '';
             setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
         } catch (err) {
             console.error('Schedule save error:', err);
@@ -1310,6 +1371,7 @@
                     startTime: override?.startTime || sch.startTime,
                     endTime: override?.endTime || sch.endTime,
                     hall,
+                    targetGroup: override?.targetGroup || sch.targetGroup || 'Alle',
                     title: override?.title || 'Standardtraining',
                     createdByName: override?.createdByName || 'Administration',
                     attendees: override?.attendees || {}
@@ -1326,6 +1388,7 @@
                     startTime: s.startTime,
                     endTime: s.endTime,
                     hall,
+                    targetGroup: s.targetGroup || '',
                     title: s.title || 'Sondertraining',
                     createdByName: s.createdByName || 'Mitglied',
                     attendees: s.attendees || {}
@@ -1358,6 +1421,7 @@
             startTime: session.startTime,
             endTime: session.endTime,
             hall: session.hall,
+            targetGroup: session.targetGroup || 'Alle',
             title: session.title,
             createdByName: existing?.createdByName || session.createdByName || getCurrentUserDisplayName(),
             attendees: currentAttendees
@@ -1418,7 +1482,8 @@
 
                     const timeEl = document.createElement('div');
                     timeEl.className = 'training-session-time';
-                    timeEl.textContent = `${sess.startTime}–${sess.endTime} Uhr · ${sess.title}`;
+                    const targetSuffix = sess.targetGroup ? ` · ${sess.targetGroup}` : '';
+                    timeEl.textContent = `${sess.startTime}–${sess.endTime} Uhr · ${sess.title}${targetSuffix}`;
 
                     const badge = document.createElement('span');
                     badge.className = 'training-badge' + (sess.isSpecial ? ' special' : '');
@@ -1542,6 +1607,7 @@
     async function saveTeamsOrder(nextTeams) {
         teams = nextTeams;
         renderTeams();
+        syncScheduleTargetOptions();
         if (currentRole === 'admin' && teamsRef) {
             await set(teamsRef, nextTeams);
         }
@@ -2139,6 +2205,7 @@
             const data = snapshot.val();
             teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
             renderTeams();
+            syncScheduleTargetOptions();
         });
         onValue(hallsRef, (snapshot) => {
             const data = snapshot.val();
