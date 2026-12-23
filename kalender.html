@@ -779,7 +779,7 @@
                         <input type="date" id="profileBirthDate">
                     </div>
                     <div class="field-group">
-                        <label for="profileTeam">Mannschaft</label>
+                        <label for="profileTeam">Mannschaft (nur für diesen Verein)</label>
                         <select id="profileTeam">
                             <option value="">Keine Zuordnung</option>
                         </select>
@@ -1236,10 +1236,20 @@
         if (!targetId || targetId === clubId) return;
         const targetInfo = userMemberships[targetId] || {};
         try {
+            const mSnap = await get(ref(db, `clubs/${targetId}/members/${currentUser.uid}`));
+            const mData = mSnap.val() || {};
+            const targetRole = mData.role || targetInfo.role || 'reader';
+            const targetClubName = targetInfo.clubName || targetId;
             await update(ref(db, `users/${currentUser.uid}`), {
                 clubId: targetId,
-                clubName: targetInfo.clubName || targetId,
-                role: targetInfo.role || 'reader',
+                clubName: targetClubName,
+                role: targetRole,
+                [`memberships/${targetId}`]: {
+                    clubId: targetId,
+                    clubName: targetClubName,
+                    role: targetRole,
+                    team: mData.team || targetInfo.team || ''
+                },
                 bannedFromClub: null
             });
             window.location.reload();
@@ -1467,12 +1477,23 @@
         const team = document.getElementById('profileTeam').value;
 
         try {
-            const payload = { firstName, lastName, birthDate, team };
-            await update(ref(db, `users/${currentUser.uid}`), payload);
+            await update(ref(db, `users/${currentUser.uid}`), { firstName, lastName, birthDate });
             if (clubId) {
-                await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
+                await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), {
+                    firstName,
+                    lastName,
+                    birthDate,
+                    team
+                });
+                await update(ref(db, `users/${currentUser.uid}/memberships/${clubId}`), {
+                    team
+                });
             }
-            profileData = { ...profileData, ...payload };
+            profileData = { ...profileData, firstName, lastName, birthDate, team };
+            userMemberships[clubId] = {
+                ...(userMemberships[clubId] || { clubId, clubName, role: currentRole }),
+                team
+            };
             feedback.classList.remove('error');
             feedback.textContent = 'Gespeichert.';
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
@@ -2894,6 +2915,10 @@
                 targetUserData.memberships?.[clubId]?.role ||
                 banEntry?.role ||
                 'reader';
+            const restoredTeam =
+                targetUserData.memberships?.[clubId]?.team ||
+                banEntry?.team ||
+                '';
 
             // 1. Nur im eigenen Verein entsperren & als Mitglied wiederherstellen
             await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
@@ -2904,14 +2929,14 @@
                 firstName: targetUserData.firstName || banEntry?.firstName || '',
                 lastName: targetUserData.lastName || banEntry?.lastName || '',
                 birthDate: targetUserData.birthDate || banEntry?.birthDate || '',
-                team: targetUserData.team || banEntry?.team || '',
+                team: restoredTeam,
                 joinedAt: nowIso
             });
 
             // 2. Andere Mitgliedschaften behalten; aktiven Verein auf diesen Verein setzen
             const nextMemberships = {
                 ...(targetUserData.memberships || {}),
-                [clubId]: { clubId, clubName, role: restoredRole }
+                [clubId]: { clubId, clubName, role: restoredRole, team: restoredTeam }
             };
 
             await update(ref(db, `users/${uid}`), {
@@ -3441,11 +3466,13 @@
         const mData = mSnap.val() || {};
         currentRole = mData.role || uData.role || 'reader';
 
+        const clubTeam = mData.team || uData.memberships?.[clubId]?.team || '';
         userMemberships = { ...(uData.memberships || {}) };
         userMemberships[clubId] = {
             clubId,
             clubName,
-            role: currentRole
+            role: currentRole,
+            team: clubTeam
         };
         renderClubSwitcher();
 
@@ -3454,7 +3481,7 @@
             firstName: uData.firstName || mData.firstName || '',
             lastName: uData.lastName || mData.lastName || '',
             birthDate: uData.birthDate || mData.birthDate || '',
-            team: uData.team || mData.team || ''
+            team: clubTeam
         };
         document.getElementById('profileEmail').value = profileData.email;
         document.getElementById('profileFirstName').value = profileData.firstName;
