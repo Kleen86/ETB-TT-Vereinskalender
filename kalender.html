@@ -358,13 +358,13 @@
         }
         .poll-choice-btn:hover:not(:disabled) { border-color: var(--crest-blue); background: var(--crest-soft); }
         .poll-choice-btn.voted {
-            border-color: var(--heim-border);
-            background: var(--heim-bg);
-            color: var(--heim-text);
+            border-color: var(--crest-dark);
+            background: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            color: #ffffff;
         }
         .poll-choice-btn.voted:hover:not(:disabled) {
-            border-color: #15803d;
-            background: #bbf7d0;
+            border-color: var(--crest-dark);
+            filter: brightness(1.05);
         }
         .poll-choice-btn:disabled { cursor: default; }
         .poll-choice-label {
