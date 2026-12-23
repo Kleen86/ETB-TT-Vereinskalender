@@ -2908,8 +2908,26 @@
 
         try {
             const nowIso = new Date().toISOString();
-            const targetUserSnap = await get(ref(db, `users/${uid}`));
-            const targetUserData = targetUserSnap.val() || {};
+
+            // 1. Im eigenen Verein entsperren & als Mitglied wiederherstellen
+            await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
+            await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                uid,
+                email,
+                role: banEntry?.role || 'reader',
+                firstName: banEntry?.firstName || '',
+                lastName: banEntry?.lastName || '',
+                birthDate: banEntry?.birthDate || '',
+                team: banEntry?.team || '',
+                joinedAt: nowIso
+            });
+
+            // 2. Eigene Mitgliedschaft unter users/{uid}/memberships/{clubId} schreiben (fremde Vereine bleiben unberührt)
+            let targetUserData = {};
+            try {
+                const targetUserSnap = await get(ref(db, `users/${uid}`));
+                targetUserData = targetUserSnap.val() || {};
+            } catch (_) {}
 
             const restoredRole =
                 targetUserData.memberships?.[clubId]?.role ||
@@ -2920,34 +2938,33 @@
                 banEntry?.team ||
                 '';
 
-            // 1. Nur im eigenen Verein entsperren & als Mitglied wiederherstellen
-            await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
-            await set(ref(db, `clubs/${clubId}/members/${uid}`), {
-                uid,
-                email: targetUserData.email || email,
-                role: restoredRole,
-                firstName: targetUserData.firstName || banEntry?.firstName || '',
-                lastName: targetUserData.lastName || banEntry?.lastName || '',
-                birthDate: targetUserData.birthDate || banEntry?.birthDate || '',
-                team: restoredTeam,
-                joinedAt: nowIso
-            });
-
-            // 2. Andere Mitgliedschaften behalten; aktiven Verein auf diesen Verein setzen
-            const nextMemberships = {
-                ...(targetUserData.memberships || {}),
-                [clubId]: { clubId, clubName, role: restoredRole, team: restoredTeam }
-            };
-
-            await update(ref(db, `users/${uid}`), {
-                email: targetUserData.email || email,
+            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
                 clubId,
                 clubName,
                 role: restoredRole,
-                memberships: nextMemberships,
-                bannedFromClub: null,
-                updatedAt: nowIso
+                team: restoredTeam
             });
+
+            // 3. Root-Knoten users/{uid} nur aktualisieren, wenn der Nutzer keinem anderen Verein gehört
+            const canUpdateRootUser =
+                !targetUserData.clubId ||
+                targetUserData.clubId === clubId ||
+                targetUserData.bannedFromClub?.clubId === clubId;
+
+            if (canUpdateRootUser) {
+                try {
+                    await update(ref(db, `users/${uid}`), {
+                        email: targetUserData.email || email,
+                        clubId,
+                        clubName,
+                        role: restoredRole,
+                        bannedFromClub: null,
+                        updatedAt: nowIso
+                    });
+                } catch (rootErr) {
+                    console.warn('Root users update skipped (user belongs to another club):', rootErr?.code || rootErr);
+                }
+            }
 
             setFeedback('bannedFeedback', `${email} wurde entsperrt und in „${clubName}“ zurückgeführt.`);
         } catch (err) {
