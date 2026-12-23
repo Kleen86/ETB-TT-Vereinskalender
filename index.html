@@ -89,7 +89,8 @@
 
     const GITHUB_OWNER = "Kleen86";
     const GITHUB_REPO = "ETB-TT-Vereinskalender";
-    const MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/DEINE_DEPLOYMENT_ID/exec";
+    const NOTIFICATION_EMAIL = "bernd.kleen@web.de";
+    const MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwM_9_piDK_DpGujv7S18OLd1FtsiBA48Au9lf44aEbwYxB2kJoX7dmNTaSWku1qas8/exec";
     const MAIL_WEBHOOK_TOKEN = ""; // Optional: muss zu SHARED_TOKEN im Apps Script passen
 
     const app = initializeApp(firebaseConfig);
@@ -238,13 +239,24 @@
                 }
                 await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email, role: assignedRole, joinedAt: new Date().toISOString() });
 
+                // Benachrichtigung an feste Adresse + ggf. vorhandene Vereins-Admins
+                let adminEmails = [NOTIFICATION_EMAIL];
                 if (!isFirstUser) {
                     const mSnap = await get(ref(db, `clubs/${clubId}/members`));
-                    const adminEmails = Object.values(mSnap.val() || {})
+                    const clubAdmins = Object.values(mSnap.val() || {})
                         .filter(m => m.role === "admin" && m.email)
-                        .map(m => m.email);
-                    await notifyAdmins({ clubId, clubName, memberEmail: email, adminEmails });
+                        .map(m => m.email.trim().toLowerCase());
+                    adminEmails = Array.from(new Set([...adminEmails, ...clubAdmins]));
                 }
+                await notifyAdmins({
+                    clubId,
+                    clubName,
+                    memberEmail: email,
+                    role: assignedRole,
+                    isNewClub: isFirstUser,
+                    adminEmails
+                });
+
                 window.location.href = "kalender.html";
             }
         } catch (err) {
