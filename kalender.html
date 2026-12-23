@@ -316,6 +316,48 @@
         .training-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
         .training-actions .btn { padding: 0.3rem 0.55rem; font-size: 0.76rem; border-radius: 7px; }
 
+        /* Umfragen Tab */
+        .polls-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 860px; }
+        .poll-options-list { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.35rem; }
+        .poll-option-input-row { display: flex; gap: 0.45rem; align-items: center; }
+        .poll-option-input-row input {
+            flex: 1; padding: 0.5rem 0.65rem; border: 1px solid var(--crest-border);
+            border-radius: 8px; background: var(--crest-soft); color: var(--text); font-size: 0.9rem;
+        }
+        .poll-options-toolbar {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 0.5rem; flex-wrap: wrap; margin-top: 0.55rem;
+        }
+        .poll-card {
+            background: #ffffff; border-radius: 14px; border: 1.5px solid var(--crest-border);
+            padding: 1.1rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 0.75rem;
+        }
+        .poll-card.closed { background: #f8fbff; opacity: 0.92; }
+        .poll-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; flex-wrap: wrap; }
+        .poll-question { font-size: 1.02rem; font-weight: 800; color: var(--crest-dark); }
+        .poll-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem; }
+        .poll-status-pill {
+            font-size: 0.73rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px;
+            background: #dcfce7; color: #14532d; border: 1px solid #86efac; white-space: nowrap;
+        }
+        .poll-status-pill.closed { background: #e2e8f0; color: #334155; border-color: #cbd5e1; }
+        .poll-choices { display: flex; flex-direction: column; gap: 0.45rem; }
+        .poll-choice-btn {
+            width: 100%; text-align: left; padding: 0.6rem 0.75rem; border-radius: 10px;
+            border: 1.5px solid var(--crest-border); background: #f8fbff; color: var(--text);
+            cursor: pointer; transition: all 0.14s ease; display: flex; flex-direction: column; gap: 0.32rem;
+        }
+        .poll-choice-btn:hover:not(:disabled) { border-color: var(--crest-blue); background: var(--crest-soft); }
+        .poll-choice-btn.voted { border-color: var(--crest-blue); background: #e3f0fc; }
+        .poll-choice-btn:disabled { cursor: default; }
+        .poll-choice-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.89rem; font-weight: 700; }
+        .poll-choice-bar-wrap { width: 100%; height: 7px; border-radius: 999px; background: #dce8f5; overflow: hidden; }
+        .poll-choice-bar { height: 100%; background: var(--crest-blue); border-radius: 999px; transition: width 0.2s ease; }
+        .poll-card-footer {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted);
+        }
+
         /* Geburtstage Tab */
         .birthday-card {
             background: #ffffff;
@@ -657,8 +699,9 @@
     <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
         <div class="subtabs-inner">
             <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
-            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
             <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
+            <button type="button" class="subtab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
+            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
         </div>
     </nav>
 
@@ -672,15 +715,6 @@
                 <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
             </div>
             <div class="hall-sections" id="hallSectionsContainer"></div>
-        </section>
-
-        <section id="clubBirthdaysPanel" class="hidden">
-            <div class="club-page-header">
-                <div>
-                    <h2>Nächste Geburtstage</h2>
-                </div>
-            </div>
-            <div class="birthday-card" id="birthdayCardContainer"></div>
         </section>
 
         <section id="clubDownloadsPanel" class="hidden">
@@ -718,6 +752,62 @@
                     <div class="download-list" id="downloadsListContainer"></div>
                 </div>
             </div>
+        </section>
+
+        <section id="clubPollsPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Umfragen</h2>
+                    <p class="club-page-sub">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p>
+                </div>
+            </div>
+            <div class="polls-stack">
+                <div class="panel-card">
+                    <h2>Neue Umfrage erstellen</h2>
+                    <form id="pollCreateForm">
+                        <div class="form-group">
+                            <label for="pollQuestion">Frage</label>
+                            <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="pollEndDate">Ende (Datum)</label>
+                                <input type="date" id="pollEndDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pollEndTime">Ende (Uhrzeit)</label>
+                                <input type="time" id="pollEndTime" value="20:00" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Antwortmöglichkeiten</label>
+                            <div class="poll-options-list" id="pollOptionsInputs"></div>
+                            <div class="poll-options-toolbar">
+                                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                                    <button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button>
+                                    <button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button>
+                                </div>
+                                <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
+                            </div>
+                        </div>
+                        <div style="margin-top:0.65rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                            <button type="submit" class="btn btn-primary" id="createPollBtn">Umfrage veröffentlichen</button>
+                            <span class="profile-feedback" id="pollFeedback"></span>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="pollsListContainer" style="display:flex; flex-direction:column; gap:0.85rem;"></div>
+            </div>
+        </section>
+
+        <section id="clubBirthdaysPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Nächste Geburtstage</h2>
+                </div>
+            </div>
+            <div class="birthday-card" id="birthdayCardContainer"></div>
         </section>
     </main>
 </div>
@@ -1053,7 +1143,7 @@
             </div>
             <div class="form-group">
                 <label for="trainingTitle">Bezeichnung / Hinweis (optional)</label>
-                <input type="text" id="trainingTitle" placeholder="z.B. Kadertraining, Technik, Spielersatz">
+                <input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik, Spielersatz">
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn" id="closeTrainingModal">Abbrechen</button>
@@ -1126,6 +1216,10 @@
     };
 
     const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+    const POLL_MIN_OPTIONS = 1;
+    const POLL_MAX_OPTIONS = 20;
+    const POLL_DEFAULT_OPTIONS = 3;
+    const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -1140,6 +1234,8 @@
     let membersMap = {};
     let bannedUsersMap = {};
     let downloadsList = [];
+    let pollsList = [];
+    let pollOptionCount = POLL_DEFAULT_OPTIONS;
     let teams = [];
     let halls = [];
     let trainingSchedules = [];
@@ -1162,6 +1258,7 @@
     let eventsRef = null;
     let logoRef = null;
     let downloadsRef = null;
+    let pollsRef = null;
     let bannedRef = null;
 
     const weekdayNames = {
@@ -1185,8 +1282,9 @@
     const clubSwitchSelect = document.getElementById('clubSwitchSelect');
 
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
-    const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
+    const clubPollsPanel = document.getElementById('clubPollsPanel');
+    const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
 
     const adminClubPanel = document.getElementById('adminClubPanel');
     const adminHallPanel = document.getElementById('adminHallPanel');
@@ -1373,8 +1471,9 @@
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         let suffix = 'Vereinskalender';
         if (activeTab === 'club') {
-            if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
-            else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
+            if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
+            else if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
+            else if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
             else suffix = 'Mein Verein · Training';
         } else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') {
@@ -1394,13 +1493,15 @@
             btn.classList.toggle('active', btn.dataset.clubTab === subTab);
         });
         clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
-        clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
         clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
+        clubPollsPanel.classList.toggle('hidden', subTab !== 'polls');
+        clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
         updateHeaderTitle();
 
         if (subTab === 'training') renderClubView();
-        else if (subTab === 'birthdays') renderBirthdaysTab();
         else if (subTab === 'downloads') renderDownloadsTab();
+        else if (subTab === 'polls') renderPollsTab();
+        else if (subTab === 'birthdays') renderBirthdaysTab();
     }
 
     document.querySelectorAll('[data-club-tab]').forEach((btn) => {
@@ -1563,6 +1664,255 @@
             submitBtn.disabled = false;
         }
     });
+
+    /* --- UMFRAGEN --- */
+    function renderPollOptionInputs() {
+        const container = document.getElementById('pollOptionsInputs');
+        const currentValues = Array.from(container.querySelectorAll('input')).map(i => i.value);
+        container.innerHTML = '';
+
+        for (let i = 0; i < pollOptionCount; i++) {
+            const row = document.createElement('div');
+            row.className = 'poll-option-input-row';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = `Antwort ${i + 1}`;
+            input.value = currentValues[i] || '';
+            input.required = true;
+            row.appendChild(input);
+            container.appendChild(row);
+        }
+
+        document.getElementById('pollOptionCountLabel').textContent = `${pollOptionCount} / ${POLL_MAX_OPTIONS} Felder`;
+        document.getElementById('addPollOptionBtn').disabled = pollOptionCount >= POLL_MAX_OPTIONS;
+        document.getElementById('removePollOptionBtn').disabled = pollOptionCount <= POLL_MIN_OPTIONS;
+    }
+
+    document.getElementById('addPollOptionBtn').addEventListener('click', () => {
+        if (pollOptionCount < POLL_MAX_OPTIONS) {
+            pollOptionCount += 1;
+            renderPollOptionInputs();
+        }
+    });
+
+    document.getElementById('removePollOptionBtn').addEventListener('click', () => {
+        if (pollOptionCount > POLL_MIN_OPTIONS) {
+            pollOptionCount -= 1;
+            renderPollOptionInputs();
+        }
+    });
+
+    function initPollDefaults() {
+        const now = new Date();
+        const defaultEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        document.getElementById('pollEndDate').value = formatDateISO(defaultEnd);
+        document.getElementById('pollEndTime').value = '20:00';
+        renderPollOptionInputs();
+    }
+
+    async function cleanupExpiredPolls() {
+        if (!clubId || !pollsList.length) return;
+        const nowMs = Date.now();
+        const expired = pollsList.filter(p => typeof p.endsAt === 'number' && (nowMs - p.endsAt) >= POLL_DELETE_AFTER_MS);
+        for (const poll of expired) {
+            const canDelete = currentRole === 'admin' || poll.createdByUid === currentUser?.uid;
+            if (!canDelete) continue;
+            try {
+                await remove(ref(db, `clubs/${clubId}/polls/${poll.id}`));
+            } catch (err) {
+                console.warn('Expired poll cleanup skipped:', err?.code || err);
+            }
+        }
+    }
+
+    document.getElementById('pollCreateForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser || !clubId) return;
+
+        const question = document.getElementById('pollQuestion').value.trim();
+        const endDate = document.getElementById('pollEndDate').value;
+        const endTime = document.getElementById('pollEndTime').value;
+        const inputs = Array.from(document.querySelectorAll('#pollOptionsInputs input'));
+        const texts = inputs.map(i => i.value.trim()).filter(Boolean);
+
+        if (!question) {
+            setFeedback('pollFeedback', 'Bitte eine Frage eingeben.', true);
+            return;
+        }
+        if (texts.length < POLL_MIN_OPTIONS || texts.length > POLL_MAX_OPTIONS) {
+            setFeedback('pollFeedback', `Bitte zwischen ${POLL_MIN_OPTIONS} und ${POLL_MAX_OPTIONS} Antwortmöglichkeiten angeben.`, true);
+            return;
+        }
+
+        const endsAt = new Date(`${endDate}T${endTime || '23:59'}`).getTime();
+        if (!Number.isFinite(endsAt)) {
+            setFeedback('pollFeedback', 'Ungültiges Enddatum.', true);
+            return;
+        }
+
+        const btn = document.getElementById('createPollBtn');
+        btn.disabled = true;
+        setFeedback('pollFeedback', 'Wird gespeichert …');
+
+        const options = {};
+        texts.forEach((label, idx) => {
+            const optId = `opt_${idx + 1}`;
+            options[optId] = { id: optId, label };
+        });
+
+        const pollId = `poll_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        try {
+            await set(ref(db, `clubs/${clubId}/polls/${pollId}`), {
+                id: pollId,
+                question,
+                options,
+                votes: {},
+                endsAt,
+                createdByUid: currentUser.uid,
+                createdByName: getCurrentUserDisplayName(),
+                createdAt: Date.now()
+            });
+
+            document.getElementById('pollQuestion').value = '';
+            pollOptionCount = POLL_DEFAULT_OPTIONS;
+            renderPollOptionInputs();
+            setFeedback('pollFeedback', 'Umfrage erstellt.');
+        } catch (err) {
+            console.error('Poll create error:', err);
+            setFeedback('pollFeedback', `Fehler: ${err?.code || err?.message || 'Speichern fehlgeschlagen'}`, true);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    async function voteInPoll(poll, optionId) {
+        if (!currentUser || !clubId) return;
+        if (Date.now() >= (poll.endsAt || 0)) return;
+        try {
+            await set(ref(db, `clubs/${clubId}/polls/${poll.id}/votes/${currentUser.uid}`), optionId);
+        } catch (err) {
+            alert(`Abstimmen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
+        }
+    }
+
+    function renderPollsTab() {
+        const container = document.getElementById('pollsListContainer');
+        container.innerHTML = '';
+
+        const nowMs = Date.now();
+        const visiblePolls = pollsList
+            .filter(p => !(typeof p.endsAt === 'number' && (nowMs - p.endsAt) >= POLL_DELETE_AFTER_MS))
+            .slice()
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        if (!visiblePolls.length) {
+            const card = document.createElement('div');
+            card.className = 'panel-card';
+            const empty = document.createElement('p');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Aktuell sind keine Umfragen vorhanden.';
+            card.appendChild(empty);
+            container.appendChild(card);
+            return;
+        }
+
+        visiblePolls.forEach((poll) => {
+            const isClosed = nowMs >= (poll.endsAt || 0);
+            const votes = poll.votes || {};
+            const myVote = currentUser ? votes[currentUser.uid] : null;
+            const totalVotes = Object.keys(votes).length;
+
+            const card = document.createElement('div');
+            card.className = 'poll-card' + (isClosed ? ' closed' : '');
+
+            const header = document.createElement('div');
+            header.className = 'poll-card-header';
+
+            const left = document.createElement('div');
+            const qEl = document.createElement('div');
+            qEl.className = 'poll-question';
+            qEl.textContent = poll.question || 'Umfrage';
+
+            const endStr = poll.endsAt
+                ? new Date(poll.endsAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+                : '';
+            const meta = document.createElement('div');
+            meta.className = 'poll-meta';
+            meta.textContent = `Von ${poll.createdByName || 'Mitglied'}${endStr ? ` · Ende: ${endStr} Uhr` : ''}`;
+            left.append(qEl, meta);
+
+            const pill = document.createElement('span');
+            pill.className = 'poll-status-pill' + (isClosed ? ' closed' : '');
+            pill.textContent = isClosed ? 'Beendet' : 'Aktiv';
+
+            header.append(left, pill);
+            card.appendChild(header);
+
+            const choices = document.createElement('div');
+            choices.className = 'poll-choices';
+
+            const opts = Object.values(poll.options || {});
+            opts.forEach((opt) => {
+                const count = Object.values(votes).filter(v => v === opt.id).length;
+                const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+                const isMyChoice = myVote === opt.id;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'poll-choice-btn' + (isMyChoice ? ' voted' : '');
+                btn.disabled = isClosed;
+                btn.onclick = () => voteInPoll(poll, opt.id);
+
+                const top = document.createElement('div');
+                top.className = 'poll-choice-top';
+                const labelSpan = document.createElement('span');
+                labelSpan.textContent = (isMyChoice ? '✓ ' : '') + (opt.label || '');
+                const countSpan = document.createElement('span');
+                countSpan.textContent = `${count} (${pct}%)`;
+                top.append(labelSpan, countSpan);
+
+                const barWrap = document.createElement('div');
+                barWrap.className = 'poll-choice-bar-wrap';
+                const bar = document.createElement('div');
+                bar.className = 'poll-choice-bar';
+                bar.style.width = `${pct}%`;
+                barWrap.appendChild(bar);
+
+                btn.append(top, barWrap);
+                choices.appendChild(btn);
+            });
+            card.appendChild(choices);
+
+            const footer = document.createElement('div');
+            footer.className = 'poll-card-footer';
+            const totalSpan = document.createElement('span');
+            totalSpan.textContent = `${totalVotes} ${totalVotes === 1 ? 'Stimme' : 'Stimmen'}`;
+            footer.appendChild(totalSpan);
+
+            if (currentRole === 'admin' || poll.createdByUid === currentUser?.uid) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger';
+                delBtn.style.padding = '0.28rem 0.6rem';
+                delBtn.style.fontSize = '0.78rem';
+                delBtn.textContent = 'Löschen';
+                delBtn.onclick = async () => {
+                    if (!clubId) return;
+                    if (!confirm('Umfrage wirklich löschen?')) return;
+                    try {
+                        await remove(ref(db, `clubs/${clubId}/polls/${poll.id}`));
+                    } catch (err) {
+                        alert(`Löschen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
+                    }
+                };
+                footer.appendChild(delBtn);
+            }
+
+            card.appendChild(footer);
+            container.appendChild(card);
+        });
+    }
 
     function renderBirthdaysTab() {
         const container = document.getElementById('birthdayCardContainer');
@@ -2808,7 +3158,6 @@
         }
     };
 
-    // Nutzer aus eigenem Verein entfernen & auf Sperrliste setzen (andere Vereine bleiben unberührt)
     async function banMemberFromClub(uid, member, btn) {
         if (currentRole !== 'admin' || !clubId) return;
         const email = member?.email || uid;
@@ -2895,7 +3244,6 @@
         }
     }
 
-    // Nutzer von der Sperrliste entfernen & direkt in den eigenen Verein zurückführen
     async function restoreBannedMemberToClub(uid, banEntry, btn) {
         if (currentRole !== 'admin' || !clubId) return;
         const email = banEntry?.email || uid;
@@ -2909,7 +3257,6 @@
         try {
             const nowIso = new Date().toISOString();
 
-            // 1. Im eigenen Verein entsperren & als Mitglied wiederherstellen
             await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
             await set(ref(db, `clubs/${clubId}/members/${uid}`), {
                 uid,
@@ -2922,7 +3269,6 @@
                 joinedAt: nowIso
             });
 
-            // 2. Eigene Mitgliedschaft unter users/{uid}/memberships/{clubId} schreiben (fremde Vereine bleiben unberührt)
             let targetUserData = {};
             try {
                 const targetUserSnap = await get(ref(db, `users/${uid}`));
@@ -2945,7 +3291,6 @@
                 team: restoredTeam
             });
 
-            // 3. Root-Knoten users/{uid} nur aktualisieren, wenn der Nutzer keinem anderen Verein gehört
             const canUpdateRootUser =
                 !targetUserData.clubId ||
                 targetUserData.clubId === clubId ||
@@ -3514,6 +3859,8 @@
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
         navAdmin.classList.toggle('hidden', currentRole !== 'admin');
 
+        initPollDefaults();
+
         teamsRef = ref(db, `clubs/${clubId}/teams`);
         hallsRef = ref(db, `clubs/${clubId}/halls`);
         schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
@@ -3521,6 +3868,7 @@
         eventsRef = ref(db, `clubs/${clubId}/events`);
         logoRef = ref(db, `clubs/${clubId}/logo`);
         downloadsRef = ref(db, `clubs/${clubId}/downloads`);
+        pollsRef = ref(db, `clubs/${clubId}/polls`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
 
         onValue(teamsRef, (snapshot) => {
@@ -3568,6 +3916,13 @@
             downloadsList = Object.values(data);
             await cleanupExpiredDownloads();
             if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        });
+
+        onValue(pollsRef, async (snap) => {
+            const data = snap.val() || {};
+            pollsList = Object.values(data);
+            await cleanupExpiredPolls();
+            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
         });
 
         switchTab('club');
