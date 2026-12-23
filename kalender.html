@@ -953,7 +953,7 @@
     </div>
 </div>
 
-<!-- Dokument-Vorschau Modal (Hi-DPI PDF.js Canvas / Bild / Fallback) -->
+<!-- Dokument- & Export-Vorschau Modal (Hi-DPI PDF.js Canvas / Bild / Fallback) -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -974,10 +974,10 @@
             <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
 
             <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
-            <div class="export-hint">Öffnet den Monatskalender direkt im PDF-Reader.</div>
+            <div class="export-hint">Öffnet die Monatsübersicht in der Vorschau mit Download-Button.</div>
 
             <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
-            <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft direkt im PDF-Reader.</div>
+            <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft in der Vorschau mit Download-Button.</div>
 
             <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
         </div>
@@ -1315,7 +1315,7 @@
         container.appendChild(ul);
     }
 
-    // Downloads: Upload (Admin), Hi-DPI Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download unten links im Modal
+    // Downloads & PDF-Exporte: einheitliche Hi-DPI PDF.js-Vorschau mit Download unten links
     function getTodayISO() {
         return formatDateISO(new Date());
     }
@@ -1359,17 +1359,17 @@
         previewDownloadBtn.removeAttribute('download');
     }
 
-    function configurePreviewDownloadButton(doc, blob) {
-        if (!doc?.dataUrl && !blob) {
+    function configurePreviewDownloadButton(blob, fallbackDataUrl, fileName) {
+        if (!blob && !fallbackDataUrl) {
             resetPreviewDownloadButton();
             return;
         }
-        const downloadHref = blob ? URL.createObjectURL(blob) : doc.dataUrl;
+        const downloadHref = blob ? URL.createObjectURL(blob) : fallbackDataUrl;
         if (blob) {
             activePreviewBlobUrl = downloadHref;
         }
         previewDownloadBtn.href = downloadHref;
-        previewDownloadBtn.download = doc.fileName || 'dokument';
+        previewDownloadBtn.download = fileName || 'dokument';
         previewDownloadBtn.classList.remove('hidden');
     }
 
@@ -1387,6 +1387,97 @@
 
     document.getElementById('closeDocPreviewModal').addEventListener('click', closeDocPreviewModal);
 
+    async function renderPdfBlobIntoPreview(blob, token) {
+        docPreviewBody.classList.add('pdf-mode');
+        const status = document.createElement('p');
+        status.style.color = 'var(--text-muted)';
+        status.style.fontSize = '0.9rem';
+        status.textContent = 'PDF wird in hoher Auflösung gerendert …';
+        docPreviewBody.appendChild(status);
+
+        try {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+            const buffer = await blob.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+            if (token !== previewToken) return true;
+            docPreviewBody.innerHTML = '';
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 3.5);
+            const containerWidth = Math.max(280, docPreviewBody.clientWidth - 24);
+            const maxScale = pdf.numPages > 8 ? 3 : 4;
+
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                if (token !== previewToken) return true;
+
+                const page = await pdf.getPage(pageNum);
+                const unscaled = page.getViewport({ scale: 1 });
+                const cssScale = containerWidth / unscaled.width;
+                const renderScale = Math.min(maxScale, Math.max(2, cssScale * dpr));
+                const viewport = page.getViewport({ scale: renderScale });
+
+                const wrap = document.createElement('div');
+                wrap.className = 'preview-pdf-page-wrap';
+
+                if (pdf.numPages > 1) {
+                    const label = document.createElement('div');
+                    label.className = 'preview-pdf-page-label';
+                    label.textContent = `Seite ${pageNum} / ${pdf.numPages}`;
+                    wrap.appendChild(label);
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.className = 'preview-pdf-page';
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+
+                const ctx = canvas.getContext('2d', { alpha: false });
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                if (token !== previewToken) return true;
+
+                wrap.appendChild(canvas);
+                docPreviewBody.appendChild(wrap);
+            }
+            return true;
+        } catch (err) {
+            console.error('PDF.js render error:', err);
+            if (token !== previewToken) return true;
+            return false;
+        }
+    }
+
+    async function openPdfBlobInPreview(blob, title, fileName) {
+        if (!blob) return;
+
+        if (activePreviewBlobUrl) {
+            URL.revokeObjectURL(activePreviewBlobUrl);
+            activePreviewBlobUrl = null;
+        }
+
+        const token = ++previewToken;
+        docPreviewTitle.textContent = title || fileName || 'PDF-Vorschau';
+        docPreviewBody.innerHTML = '';
+        docPreviewBody.classList.remove('pdf-mode');
+        configurePreviewDownloadButton(blob, null, fileName || 'export.pdf');
+        docPreviewModal.classList.add('open');
+
+        if (window.pdfjsLib) {
+            const ok = await renderPdfBlobIntoPreview(blob, token);
+            if (ok || token !== previewToken) return;
+        }
+
+        const info = document.createElement('div');
+        info.style.padding = '1rem';
+        info.style.textAlign = 'center';
+        info.style.color = 'var(--text-muted)';
+        info.innerHTML = '<p style="margin-bottom:0.75rem;">PDF-Vorschau konnte nicht geladen werden. Nutze unten links „Herunterladen“.</p>';
+        docPreviewBody.appendChild(info);
+    }
+
     async function openDocumentPreview(doc) {
         if (!doc?.dataUrl) return;
         const blob = dataUrlToBlob(doc.dataUrl, doc.mimeType);
@@ -1399,23 +1490,12 @@
 
         const mime = (blob.type || doc.mimeType || '').toLowerCase();
         const isPdf = mime.includes('pdf') || /\.pdf$/i.test(doc.fileName || '');
-        const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '');
-
-        if (!isMobile && isPdf) {
-            const blobUrl = URL.createObjectURL(blob);
-            const win = window.open(blobUrl, '_blank', 'noopener');
-            if (win) {
-                setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
-                return;
-            }
-            URL.revokeObjectURL(blobUrl);
-        }
 
         const token = ++previewToken;
         docPreviewTitle.textContent = doc.title || doc.fileName || 'Vorschau';
         docPreviewBody.innerHTML = '';
         docPreviewBody.classList.remove('pdf-mode');
-        configurePreviewDownloadButton(doc, blob);
+        configurePreviewDownloadButton(blob, doc.dataUrl, doc.fileName || 'dokument');
         docPreviewModal.classList.add('open');
 
         if (mime.startsWith('image/')) {
@@ -1427,74 +1507,15 @@
         }
 
         if (isPdf && window.pdfjsLib) {
-            docPreviewBody.classList.add('pdf-mode');
-            const status = document.createElement('p');
-            status.style.color = 'var(--text-muted)';
-            status.style.fontSize = '0.9rem';
-            status.textContent = 'PDF wird in hoher Auflösung gerendert …';
-            docPreviewBody.appendChild(status);
-
-            try {
-                window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-                    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-                const buffer = await blob.arrayBuffer();
-                const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-                if (token !== previewToken) return;
-                docPreviewBody.innerHTML = '';
-
-                const dpr = Math.min(window.devicePixelRatio || 1, 3.5);
-                const containerWidth = Math.max(280, docPreviewBody.clientWidth - 24);
-                const maxScale = pdf.numPages > 8 ? 3 : 4;
-
-                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-                    if (token !== previewToken) return;
-
-                    const page = await pdf.getPage(pageNum);
-                    const unscaled = page.getViewport({ scale: 1 });
-                    const cssScale = containerWidth / unscaled.width;
-                    const renderScale = Math.min(maxScale, Math.max(2, cssScale * dpr));
-                    const viewport = page.getViewport({ scale: renderScale });
-
-                    const wrap = document.createElement('div');
-                    wrap.className = 'preview-pdf-page-wrap';
-
-                    if (pdf.numPages > 1) {
-                        const label = document.createElement('div');
-                        label.className = 'preview-pdf-page-label';
-                        label.textContent = `Seite ${pageNum} / ${pdf.numPages}`;
-                        wrap.appendChild(label);
-                    }
-
-                    const canvas = document.createElement('canvas');
-                    canvas.className = 'preview-pdf-page';
-                    canvas.width = Math.round(viewport.width);
-                    canvas.height = Math.round(viewport.height);
-
-                    const ctx = canvas.getContext('2d', { alpha: false });
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-
-                    await page.render({ canvasContext: ctx, viewport }).promise;
-                    if (token !== previewToken) return;
-
-                    wrap.appendChild(canvas);
-                    docPreviewBody.appendChild(wrap);
-                }
-                return;
-            } catch (err) {
-                console.error('PDF.js render error:', err);
-                if (token !== previewToken) return;
-            }
+            const ok = await renderPdfBlobIntoPreview(blob, token);
+            if (ok || token !== previewToken) return;
         }
 
         const info = document.createElement('div');
         info.style.padding = '1rem';
         info.style.textAlign = 'center';
         info.style.color = 'var(--text-muted)';
-        info.innerHTML = `
-            <p style="margin-bottom:0.75rem;">Für diesen Dateityp ist keine Direktvorschau verfügbar. Nutze unten links „Herunterladen“.</p>
-        `;
+        info.innerHTML = '<p style="margin-bottom:0.75rem;">Für diesen Dateityp ist keine Direktvorschau verfügbar. Nutze unten links „Herunterladen“.</p>';
         docPreviewBody.appendChild(info);
     }
 
@@ -2597,26 +2618,6 @@
         return (name || 'Verein').replace(/[^a-zA-Z0-9_-]+/g, '_');
     }
 
-    function reserveReaderWindow() {
-        const win = window.open('', '_blank');
-        if (win) {
-            win.document.title = 'PDF wird geöffnet...';
-            win.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#08437d;">PDF-Report wird erzeugt …</p>';
-        }
-        return win;
-    }
-
-    async function openPdfInReader(worker, readerWindow) {
-        const blob = await worker.outputPdf('blob');
-        const url = URL.createObjectURL(blob);
-        if (readerWindow && !readerWindow.closed) {
-            readerWindow.location.replace(url);
-        } else {
-            window.location.href = url;
-        }
-        setTimeout(() => URL.revokeObjectURL(url), 120000);
-    }
-
     function mapMatchRows(list) {
         return list
             .slice()
@@ -2812,7 +2813,7 @@
         if (assignedTeam) {
             exportTeamPdfBtn.disabled = false;
             exportTeamPdfBtn.textContent = `📄 Report 3: ${assignedTeam} (PDF)`;
-            exportTeamHint.textContent = `Öffnet den Spielplan für „${assignedTeam}“ direkt im PDF-Reader.`;
+            exportTeamHint.textContent = `Öffnet den Spielplan für „${assignedTeam}“ in der Vorschau mit Download-Button.`;
         } else {
             exportTeamPdfBtn.disabled = true;
             exportTeamPdfBtn.textContent = '📄 Report 3: Meine Mannschaft (PDF)';
@@ -2832,7 +2833,6 @@
     });
 
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
-        const readerWindow = reserveReaderWindow();
         exportModal.classList.remove('open');
         const wrapper = document.getElementById('pdfExportWrapper');
         const sheet = document.getElementById('pdfExportSheet');
@@ -2845,6 +2845,8 @@
         const rangeLabel = first.year === last.year && first.month === last.month
             ? `${monthNames[first.month]}_${first.year}`
             : `${monthNames[first.month]}_${first.year}_bis_${monthNames[last.month]}_${last.year}`;
+        const fileName = `${safeFileSlug(clubName)}_Monatskalender_${rangeLabel}.pdf`;
+        const previewTitle = `Monatsübersicht (${rangeLabel.replace(/_/g, ' ')})`;
 
         wrapper.classList.add('rendering');
         wrapper.scrollTop = 0;
@@ -2852,18 +2854,15 @@
 
         const opt = {
             margin: 5,
-            filename: `${safeFileSlug(clubName)}_Monatskalender_${rangeLabel}.pdf`,
+            filename: fileName,
             image: { type: 'jpeg', quality: 0.96 },
             pagebreak: { mode: ['css', 'legacy'] },
             html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: sheet.scrollWidth },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
         try {
-            const worker = html2pdf().set(opt).from(sheet).toPdf();
-            await openPdfInReader(worker, readerWindow);
-        } catch (err) {
-            if (readerWindow && !readerWindow.closed) readerWindow.close();
-            throw err;
+            const blob = await html2pdf().set(opt).from(sheet).toPdf().outputPdf('blob');
+            await openPdfBlobInPreview(blob, previewTitle, fileName);
         } finally {
             wrapper.classList.remove('rendering');
         }
@@ -2872,7 +2871,6 @@
     exportTeamPdfBtn.addEventListener('click', async () => {
         const assignedTeam = (profileData.team || '').trim();
         if (!assignedTeam) return;
-        const readerWindow = reserveReaderWindow();
         exportModal.classList.remove('open');
 
         const teamEvents = events
@@ -2887,24 +2885,24 @@
         const sheet = buildTeamPdfSheet(assignedTeam, teamEvents);
         host.appendChild(sheet);
 
+        const fileName = `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`;
+        const previewTitle = `Spielplan – ${assignedTeam}`;
+
         wrapper.classList.add('rendering');
         wrapper.scrollTop = 0;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         const opt = {
             margin: [20, 20, 20, 20],
-            filename: `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`,
+            filename: fileName,
             image: { type: 'jpeg', quality: 0.96 },
             pagebreak: { mode: ['css', 'legacy'] },
             html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: sheet.scrollWidth },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
         try {
-            const worker = html2pdf().set(opt).from(sheet).toPdf();
-            await openPdfInReader(worker, readerWindow);
-        } catch (err) {
-            if (readerWindow && !readerWindow.closed) readerWindow.close();
-            throw err;
+            const blob = await html2pdf().set(opt).from(sheet).toPdf().outputPdf('blob');
+            await openPdfBlobInPreview(blob, previewTitle, fileName);
         } finally {
             wrapper.classList.remove('rendering');
             host.className = 'pdf-export-sheet';
