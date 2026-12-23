@@ -62,11 +62,15 @@
             border-radius: 9px; transition: background 0.15s; flex-shrink: 0;
         }
         .burger-btn:hover { background: rgba(255,255,255,0.28); }
+        .header-titles { display: flex; flex-direction: column; min-width: 0; gap: 0.05rem; }
         header h1 {
-            font-size: clamp(0.95rem, 2.2vw, 1.18rem);
-            font-weight: 800; line-height: 1.2;
+            font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+            font-weight: 800; line-height: 1.15;
             overflow-wrap: anywhere;
-            min-width: 0;
+        }
+        .header-subtitle {
+            font-size: 0.78rem; font-weight: 600; line-height: 1.15;
+            opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
         .role-pill {
@@ -445,7 +449,10 @@
 <header>
     <div class="header-left">
         <button class="burger-btn" id="openSidebar" title="Menü">☰</button>
-        <h1 id="headerTitle">Vereinskalender</h1>
+        <div class="header-titles">
+            <h1 id="headerTitle">Vereinskalender</h1>
+            <div class="header-subtitle" id="headerSubtitle">Mein Verein</div>
+        </div>
     </div>
     <div class="header-right">
         <span class="role-pill" id="roleBadge">–</span>
@@ -842,9 +849,9 @@
         if (activeTab === 'club') suffix = 'Mein Verein';
         else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') suffix = 'Administration';
-        const title = `${cleanClub} ${suffix}`;
-        document.title = title;
-        document.getElementById('headerTitle').textContent = title;
+        document.title = `${cleanClub} – ${suffix}`;
+        document.getElementById('headerTitle').textContent = cleanClub;
+        document.getElementById('headerSubtitle').textContent = suffix;
     }
 
     function toggleSidebar(open) {
