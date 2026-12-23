@@ -89,7 +89,6 @@
 
     const GITHUB_OWNER = "Kleen86";
     const GITHUB_REPO = "ETB-TT-Vereinskalender";
-    const NOTIFICATION_EMAIL = "bernd.kleen@web.de";
     const MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwM_9_piDK_DpGujv7S18OLd1FtsiBA48Au9lf44aEbwYxB2kJoX7dmNTaSWku1qas8/exec";
     const MAIL_WEBHOOK_TOKEN = "";
 
@@ -203,8 +202,29 @@
         await loadKnownClubs();
     };
 
+    async function getClubAdminEmails(clubId, fallbackEmail = "") {
+        const setEmails = new Set();
+        try {
+            const mSnap = await get(ref(db, `clubs/${clubId}/members`));
+            const members = mSnap.val() || {};
+            Object.values(members).forEach((m) => {
+                if (m && m.role === "admin" && typeof m.email === "string" && m.email.trim()) {
+                    setEmails.add(m.email.trim().toLowerCase());
+                }
+            });
+        } catch (err) {
+            console.warn("Admin-E-Mails konnten nicht gelesen werden:", err?.code || err);
+        }
+
+        if (setEmails.size === 0 && fallbackEmail) {
+            setEmails.add(fallbackEmail.trim().toLowerCase());
+        }
+        return Array.from(setEmails);
+    }
+
     async function notifyAdmins(payload) {
         if (!MAIL_WEBHOOK_URL || MAIL_WEBHOOK_URL.includes("DEINE_DEPLOYMENT_ID")) return;
+        if (!Array.isArray(payload.adminEmails) || payload.adminEmails.length === 0) return;
         const body = MAIL_WEBHOOK_TOKEN ? { ...payload, token: MAIL_WEBHOOK_TOKEN } : payload;
         try {
             await fetch(MAIL_WEBHOOK_URL, {
@@ -312,14 +332,7 @@
                     joinedAt: new Date().toISOString()
                 });
 
-                let adminEmails = [NOTIFICATION_EMAIL];
-                if (!isFirstUser) {
-                    const mSnap = await get(ref(db, `clubs/${clubId}/members`));
-                    const clubAdmins = Object.values(mSnap.val() || {})
-                        .filter(m => m.role === "admin" && m.email)
-                        .map(m => m.email.trim().toLowerCase());
-                    adminEmails = Array.from(new Set([...adminEmails, ...clubAdmins]));
-                }
+                const adminEmails = await getClubAdminEmails(clubId, isFirstUser ? email : "");
                 await notifyAdmins({
                     clubId,
                     clubName,
