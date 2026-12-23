@@ -376,15 +376,20 @@
             width: 100%; overflow-x: auto; background: #ffffff;
             border: 1px solid var(--crest-border); border-radius: 10px;
         }
-        .members-table { width: 100%; border-collapse: collapse; min-width: 440px; background: #ffffff; }
+        .members-table { width: 100%; border-collapse: collapse; min-width: 560px; background: #ffffff; }
         .members-table th, .members-table td {
             text-align: left; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--crest-border);
-            font-size: 0.85rem; background: #ffffff; color: var(--text);
+            font-size: 0.85rem; background: #ffffff; color: var(--text); vertical-align: middle;
         }
         .members-table th { background: var(--crest-soft); color: var(--crest-dark); font-weight: 700; }
         .members-table select {
             padding: 0.38rem 0.5rem; border: 1px solid var(--crest-border); border-radius: 7px;
             background: var(--crest-soft); font-size: 0.84rem; font-weight: 600; color: var(--text);
+        }
+        .member-actions-cell { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+        .member-delete-btn { padding: 0.34rem 0.6rem; font-size: 0.78rem; border-radius: 7px; }
+        .admin-note {
+            font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem; line-height: 1.4;
         }
 
         .logo-preview-box {
@@ -906,12 +911,18 @@
             <section id="adminPermissionsPanel" class="hidden">
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen</h2>
+                    <p class="admin-note">
+                        Beim Löschen werden Mitglieds- und Nutzerdaten aus der Firebase Realtime Database (und optional passende GitHub-Einträge) entfernt.
+                        Das eigentliche Firebase-Authentication-Konto lässt sich aus Sicherheitsgründen nur über ein Backend/Admin-SDK löschen; ohne Backend-Löschung verhindert Firebase Auth eine Neu-Registrierung mit exakt derselben E-Mail-Adresse (ggf. über eine Cloud Function / einen Worker anbinden).
+                    </p>
+                    <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
                         <table class="members-table">
                             <thead>
                                 <tr>
                                     <th>Mitglied (E-Mail)</th>
                                     <th>Rolle</th>
+                                    <th>Aktion</th>
                                 </tr>
                             </thead>
                             <tbody id="membersTableBody"></tbody>
@@ -1088,6 +1099,16 @@
     };
 
     const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+
+    // Optional: Backend-Endpunkt (z. B. Cloud Function / Worker), der Firebase Auth + DB löscht
+    const ADMIN_DELETE_USER_URL = "";
+    const ADMIN_DELETE_USER_TOKEN = "";
+
+    // Optional: GitHub-Repo & Token zum Löschen von Nutzer-Dateien (falls vorhanden)
+    const GITHUB_OWNER = "Kleen86";
+    const GITHUB_REPO = "ETB-TT-Vereinskalender";
+    const GITHUB_BRANCH = "main";
+    const GITHUB_DELETE_TOKEN = ""; // Aus Sicherheitsgründen im Client leer lassen oder über Backend lösen
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -1458,7 +1479,7 @@
         }
     });
 
-    // Geburtstage: immer nur der nächste Tag, bei Gleichstand alle untereinander
+    // Geburtstage
     function renderBirthdaysTab() {
         const container = document.getElementById('birthdayCardContainer');
         container.innerHTML = '';
@@ -1542,7 +1563,7 @@
         container.appendChild(ul);
     }
 
-    // Downloads & PDF-Exporte: einheitliche Hi-DPI PDF.js-Vorschau mit Download unten links
+    // Downloads & PDF-Exporte
     function getTodayISO() {
         return formatDateISO(new Date());
     }
@@ -2709,6 +2730,124 @@
         }
     };
 
+    // Optionales Entfernen passender Nutzer-Dateien im GitHub-Repo
+    async function deleteGithubUserFiles(uid, email) {
+        if (!GITHUB_DELETE_TOKEN || !GITHUB_OWNER || !GITHUB_REPO) return { attempted: false, deleted: 0 };
+        const folders = ['mitglieder', 'users', 'nutzer'];
+        const normalizedEmail = (email || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+        let deleted = 0;
+
+        for (const folder of folders) {
+            try {
+                const listUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${folder}?ref=${encodeURIComponent(GITHUB_BRANCH)}`;
+                const res = await fetch(listUrl, {
+                    headers: {
+                        Authorization: `Bearer ${GITHUB_DELETE_TOKEN}`,
+                        Accept: 'application/vnd.github+json'
+                    }
+                });
+                if (!res.ok) continue;
+                const files = await res.json();
+                if (!Array.isArray(files)) continue;
+
+                for (const file of files) {
+                    const name = (file?.name || '').toLowerCase();
+                    const matchesUid = uid && name.includes(uid.toLowerCase());
+                    const matchesEmail = normalizedEmail && name.includes(normalizedEmail);
+                    if (!matchesUid && !matchesEmail) continue;
+
+                    const delRes = await fetch(file.url, {
+                        method: 'DELETE',
+                        headers: {
+                            Authorization: `Bearer ${GITHUB_DELETE_TOKEN}`,
+                            Accept: 'application/vnd.github+json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            message: `Remove user ${email || uid}`,
+                            sha: file.sha,
+                            branch: GITHUB_BRANCH
+                        })
+                    });
+                    if (delRes.ok) deleted += 1;
+                }
+            } catch (err) {
+                console.warn('GitHub cleanup warning:', err);
+            }
+        }
+        return { attempted: true, deleted };
+    }
+
+    // Optionales Backend-Löschen (inkl. Firebase Auth-Konto für Neuregistrierung mit gleicher E-Mail)
+    async function deleteUserViaBackend(uid, email) {
+        if (!ADMIN_DELETE_USER_URL || !currentUser) return { attempted: false, ok: false };
+        const idToken = await currentUser.getIdToken();
+        const headers = {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`
+        };
+        if (ADMIN_DELETE_USER_TOKEN) headers['X-Admin-Token'] = ADMIN_DELETE_USER_TOKEN;
+
+        const res = await fetch(ADMIN_DELETE_USER_URL, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ uid, email, clubId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.ok === false) {
+            throw new Error(data?.error || `HTTP ${res.status}`);
+        }
+        return { attempted: true, ok: true };
+    }
+
+    async function deleteMemberCompletely(uid, member, btn) {
+        if (currentRole !== 'admin' || !clubId) return;
+        const email = member?.email || uid;
+        const isSelf = uid === currentUser?.uid;
+
+        const confirmText = isSelf
+            ? `Eigenen Zugang (${email}) wirklich aus Verein und Datenbank löschen? Du wirst danach abgemeldet.`
+            : `Nutzer ${email} wirklich komplett aus Verein und Datenbank löschen?`;
+        if (!confirm(confirmText)) return;
+
+        btn.disabled = true;
+        setFeedback('membersFeedback', `Lösche ${email} …`);
+
+        try {
+            let authDeleted = false;
+            if (ADMIN_DELETE_USER_URL) {
+                await deleteUserViaBackend(uid, email);
+                authDeleted = true;
+            }
+
+            await remove(ref(db, `clubs/${clubId}/members/${uid}`));
+            try {
+                await remove(ref(db, `users/${uid}`));
+            } catch (userErr) {
+                console.warn('users/{uid} remove warning:', userErr?.code || userErr);
+            }
+
+            const ghResult = await deleteGithubUserFiles(uid, email);
+
+            if (isSelf) {
+                await signOut(auth);
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const parts = ['Aus Vereinsliste & Datenbank entfernt'];
+            if (authDeleted) parts.push('Auth-Konto gelöscht (Neuregistrierung möglich)');
+            else parts.push('Hinweis: Auth-Konto nicht gelöscht (kein Backend konfiguriert)');
+            if (ghResult.deleted > 0) parts.push(`${ghResult.deleted} GitHub-Datei(en) entfernt`);
+
+            setFeedback('membersFeedback', `${email}: ${parts.join(' · ')}.`);
+        } catch (err) {
+            console.error('Delete member error:', err);
+            setFeedback('membersFeedback', `Löschen fehlgeschlagen: ${err?.message || err?.code || 'Fehler'}`, true);
+            btn.disabled = false;
+        }
+    }
+
     function renderMembers(membersObj) {
         const tbody = document.getElementById('membersTableBody');
         tbody.innerHTML = '';
@@ -2732,7 +2871,19 @@
                 await set(ref(db, `users/${uid}/role`), sel.value);
             };
             tdRole.appendChild(sel);
-            tr.append(tdEmail, tdRole);
+
+            const tdActions = document.createElement('td');
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = 'member-actions-cell';
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger member-delete-btn';
+            delBtn.textContent = 'Löschen';
+            delBtn.onclick = () => deleteMemberCompletely(uid, m, delBtn);
+            actionsWrap.appendChild(delBtn);
+            tdActions.appendChild(actionsWrap);
+
+            tr.append(tdEmail, tdRole, tdActions);
             tbody.appendChild(tr);
         });
     }
