@@ -592,7 +592,7 @@
         </div>
 
         <div class="panel-card">
-            <h2>Trainingstage (Standard-Wochenplan)</h2>
+            <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
             <form id="trainingScheduleForm" class="schedule-form-grid">
                 <div class="field-group">
                     <label for="scheduleWeekday">Wochentag</label>
@@ -716,7 +716,7 @@
 <!-- Sondertraining Modal -->
 <div class="modal-overlay" id="trainingModal">
     <div class="modal">
-        <h2>Trainingstag / Sondertraining anlegen</h2>
+        <h2>Sondertraining anlegen</h2>
         <form id="trainingForm">
             <div class="form-group">
                 <label for="trainingDate">Datum</label>
@@ -833,6 +833,10 @@
     const scheduleTargetMode = document.getElementById('scheduleTargetMode');
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
     const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
+
+    function getTrainingKindLabel(isSpecial) {
+        return isSpecial ? 'Sondertraining' : 'Regeltraining';
+    }
 
     scheduleTargetMode.addEventListener('change', () => {
         const isCustom = scheduleTargetMode.value === '__CUSTOM__';
@@ -1289,7 +1293,7 @@
         }
     };
 
-    // Standard-Trainingstage (Admin)
+    // Regeltraining-Wochenplan (Admin)
     function renderTrainingSchedules() {
         const list = document.getElementById('trainingScheduleList');
         list.innerHTML = '';
@@ -1364,6 +1368,7 @@
             .forEach((sch) => {
                 const key = `std_${dayInfo.iso}_${sch.id}`;
                 const override = trainingSessions.find(s => s.key === key);
+                if (override?.deleted) return;
                 list.push({
                     key,
                     isSpecial: false,
@@ -1372,14 +1377,14 @@
                     endTime: override?.endTime || sch.endTime,
                     hall,
                     targetGroup: override?.targetGroup || sch.targetGroup || 'Alle',
-                    title: override?.title || 'Standardtraining',
+                    title: getTrainingKindLabel(false),
                     createdByName: override?.createdByName || 'Administration',
                     attendees: override?.attendees || {}
                 });
             });
 
         trainingSessions
-            .filter(s => s.isSpecial && s.date === dayInfo.iso && (s.hall || 'Haupthalle') === hall)
+            .filter(s => s.isSpecial && !s.deleted && s.date === dayInfo.iso && (s.hall || 'Haupthalle') === hall)
             .forEach((s) => {
                 list.push({
                     key: s.key,
@@ -1389,7 +1394,8 @@
                     endTime: s.endTime,
                     hall,
                     targetGroup: s.targetGroup || '',
-                    title: s.title || 'Sondertraining',
+                    title: getTrainingKindLabel(true),
+                    createdByUid: s.createdByUid,
                     createdByName: s.createdByName || 'Mitglied',
                     attendees: s.attendees || {}
                 });
@@ -1402,6 +1408,7 @@
         if (!currentUser || !clubId) return;
         const uid = currentUser.uid;
         const existing = trainingSessions.find(s => s.key === session.key);
+        if (existing?.deleted) return;
         const currentAttendees = { ...(existing?.attendees || session.attendees || {}) };
         const isAttending = Boolean(currentAttendees[uid]);
 
@@ -1417,12 +1424,13 @@
         const payload = {
             key: session.key,
             isSpecial: Boolean(session.isSpecial),
+            deleted: false,
             date: session.date,
             startTime: session.startTime,
             endTime: session.endTime,
             hall: session.hall,
             targetGroup: session.targetGroup || 'Alle',
-            title: session.title,
+            title: getTrainingKindLabel(Boolean(session.isSpecial)),
             createdByName: existing?.createdByName || session.createdByName || getCurrentUserDisplayName(),
             attendees: currentAttendees
         };
@@ -1430,6 +1438,38 @@
             await set(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`), payload);
         } catch (err) {
             alert(`An-/Abmeldung fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
+        }
+    }
+
+    async function deleteTrainingSession(session) {
+        if (!currentUser || !clubId) return;
+        const kindLabel = getTrainingKindLabel(Boolean(session.isSpecial));
+        if (!confirm(`${kindLabel} am ${formatDateDE(session.date)} (${session.startTime}–${session.endTime} Uhr) wirklich löschen?`)) {
+            return;
+        }
+        try {
+            if (session.isSpecial) {
+                await remove(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`));
+            } else {
+                if (currentRole !== 'admin') return;
+                const existing = trainingSessions.find(s => s.key === session.key) || {};
+                await set(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`), {
+                    ...existing,
+                    key: session.key,
+                    isSpecial: false,
+                    deleted: true,
+                    deletedByUid: currentUser.uid,
+                    deletedAt: Date.now(),
+                    date: session.date,
+                    startTime: session.startTime,
+                    endTime: session.endTime,
+                    hall: session.hall,
+                    targetGroup: session.targetGroup || 'Alle',
+                    title: getTrainingKindLabel(false)
+                });
+            }
+        } catch (err) {
+            alert(`Löschen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
         }
     }
 
@@ -1474,6 +1514,7 @@
                 sessionsBox.className = 'hall-day-sessions';
 
                 daySessions.forEach((sess) => {
+                    const kindLabel = getTrainingKindLabel(Boolean(sess.isSpecial));
                     const cardSess = document.createElement('div');
                     cardSess.className = 'training-session-card' + (sess.isSpecial ? ' special' : '');
 
@@ -1483,11 +1524,11 @@
                     const timeEl = document.createElement('div');
                     timeEl.className = 'training-session-time';
                     const targetSuffix = sess.targetGroup ? ` · ${sess.targetGroup}` : '';
-                    timeEl.textContent = `${sess.startTime}–${sess.endTime} Uhr · ${sess.title}${targetSuffix}`;
+                    timeEl.textContent = `${sess.startTime}–${sess.endTime} Uhr · ${kindLabel}${targetSuffix}`;
 
                     const badge = document.createElement('span');
                     badge.className = 'training-badge' + (sess.isSpecial ? ' special' : '');
-                    badge.textContent = sess.isSpecial ? 'Sondertraining' : 'Regeltraining';
+                    badge.textContent = kindLabel;
 
                     top.append(timeEl, badge);
 
@@ -1526,16 +1567,13 @@
                     regBtn.onclick = () => toggleAttendance(sess);
                     actions.appendChild(regBtn);
 
-                    if (sess.isSpecial && (currentRole === 'admin' || sess.createdByUid === currentUser?.uid)) {
+                    const canDelete = currentRole === 'admin' || (sess.isSpecial && sess.createdByUid === currentUser?.uid);
+                    if (canDelete) {
                         const delBtn = document.createElement('button');
                         delBtn.type = 'button';
                         delBtn.className = 'btn';
                         delBtn.textContent = 'Löschen';
-                        delBtn.onclick = async () => {
-                            if (confirm('Sondertraining wirklich löschen?')) {
-                                await remove(ref(db, `clubs/${clubId}/trainingSessions/${sess.key}`));
-                            }
-                        };
+                        delBtn.onclick = () => deleteTrainingSession(sess);
                         actions.appendChild(delBtn);
                     }
 
@@ -1580,17 +1618,19 @@
         const startTime = document.getElementById('trainingStart').value;
         const endTime = document.getElementById('trainingEnd').value;
         const hall = document.getElementById('trainingHall').value || (halls[0] || 'Haupthalle');
-        const title = document.getElementById('trainingTitle').value.trim() || 'Sondertraining';
+        const customTarget = document.getElementById('trainingTitle').value.trim();
         const key = `special_${date}_${Date.now()}`;
 
         const payload = {
             key,
             isSpecial: true,
+            deleted: false,
             date,
             startTime,
             endTime,
             hall,
-            title,
+            targetGroup: customTarget,
+            title: getTrainingKindLabel(true),
             createdByUid: currentUser.uid,
             createdByName: getCurrentUserDisplayName(),
             attendees: {}
@@ -1660,7 +1700,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
