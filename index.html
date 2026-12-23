@@ -33,9 +33,10 @@
             position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
             background: #fff; border: 1px solid var(--crest-border); border-radius: 9px;
             margin-top: 4px; max-height: 180px; overflow-y: auto; display: none;
+            box-shadow: 0 10px 24px rgba(8, 67, 125, 0.14);
         }
         .search-results.open { display: block; }
-        .search-item { padding: 0.55rem 0.75rem; cursor: pointer; font-size: 0.88rem; display: flex; justify-content: space-between; }
+        .search-item { padding: 0.55rem 0.75rem; cursor: pointer; font-size: 0.88rem; display: flex; justify-content: space-between; gap: 0.5rem; }
         .search-item:hover { background: var(--crest-soft); }
         .submit-btn { width: 100%; padding: 0.72rem; border: none; border-radius: 10px; background: var(--crest-blue); color: #fff; font-weight: 700; cursor: pointer; }
         .msg { margin-top: 0.85rem; font-size: 0.85rem; min-height: 1.2em; color: #b91c1c; font-weight: 600; line-height: 1.4; }
@@ -59,6 +60,18 @@
             <label for="password">Passwort</label>
             <input type="password" id="password" required minlength="6" autocomplete="current-password">
         </div>
+
+        <!-- Vereinsfeld beim Login -->
+        <div id="loginFields">
+            <div class="field">
+                <label for="loginClubSearch">Verein</label>
+                <input type="text" id="loginClubSearch" placeholder="Verein suchen oder auswählen (optional bei nur 1 Verein)" autocomplete="off">
+                <div class="search-results" id="loginClubResults"></div>
+                <div class="hint" id="loginClubHint">Leer lassen, um den zuletzt genutzten Verein zu öffnen.</div>
+            </div>
+        </div>
+
+        <!-- Vereinsfeld bei Registrierung -->
         <div id="registerFields" style="display:none;">
             <div class="field">
                 <label for="clubSearch">Verein (suchen oder neu anlegen)</label>
@@ -67,6 +80,7 @@
                 <div class="hint" id="clubRoleHint">Neuer Verein → Erstnutzer erhält Admin-Rechte.</div>
             </div>
         </div>
+
         <button type="submit" class="submit-btn" id="submitBtn">Anmelden</button>
         <div class="msg" id="authMsg"></div>
     </form>
@@ -75,7 +89,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -93,7 +107,7 @@
     const MAIL_WEBHOOK_TOKEN = "";
 
     const BANNED_LOGIN_MESSAGE =
-        "Dein Zugang für deinen bisherigen Verein wurde entfernt und gesperrt. Bitte wechsle auf „Registrieren“ und registriere dich für einen anderen Verein.";
+        "Dein Zugang für diesen Verein wurde entfernt und gesperrt. Bitte wechsle auf „Registrieren“ und wähle einen anderen Verein.";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -102,13 +116,20 @@
     let mode = "login";
     let isSubmittingAuth = false;
     let knownClubs = [];
-    let selectedClub = null;
+    let selectedRegisterClub = null;
+    let selectedLoginClub = null;
 
     const tabLogin = document.getElementById("tabLogin");
     const tabRegister = document.getElementById("tabRegister");
+    const loginFields = document.getElementById("loginFields");
     const registerFields = document.getElementById("registerFields");
     const submitBtn = document.getElementById("submitBtn");
     const authMsg = document.getElementById("authMsg");
+
+    const loginClubSearch = document.getElementById("loginClubSearch");
+    const loginClubResults = document.getElementById("loginClubResults");
+    const loginClubHint = document.getElementById("loginClubHint");
+
     const clubSearch = document.getElementById("clubSearch");
     const clubResults = document.getElementById("clubResults");
     const clubRoleHint = document.getElementById("clubRoleHint");
@@ -159,46 +180,93 @@
             });
         } catch (_) {}
 
-        knownClubs = Array.from(map.values());
+        knownClubs = Array.from(map.values()).sort((a, b) => a.clubName.localeCompare(b.clubName, "de"));
     }
 
-    function renderClubSearch(query) {
-        const q = query.trim().toLowerCase();
-        const matches = knownClubs.filter(c => c.clubName.toLowerCase().includes(q) || c.clubId.includes(q));
-        clubResults.innerHTML = "";
-        if (!q || !matches.length) {
-            clubResults.classList.remove("open");
-            selectedClub = null;
-            clubRoleHint.textContent = "Neuer Verein → Erstnutzer erhält Admin-Rechte.";
-            return;
-        }
-        matches.forEach(c => {
-            const div = document.createElement("div");
-            div.className = "search-item";
-            div.innerHTML = `<span>${c.clubName}</span><span>vorhanden</span>`;
-            div.onclick = () => {
-                selectedClub = c;
-                clubSearch.value = c.clubName;
-                clubResults.classList.remove("open");
-                clubRoleHint.textContent = "Bestehender Verein gewählt → Startrolle: Leserecht.";
-            };
-            clubResults.appendChild(div);
+    function setupClubSearch(inputEl, resultsEl, onSelect, onClear, emptyHint) {
+        inputEl.addEventListener("input", async () => {
+            if (!knownClubs.length) await loadKnownClubs();
+            const q = inputEl.value.trim().toLowerCase();
+            onClear();
+
+            const matches = q
+                ? knownClubs.filter(c => c.clubName.toLowerCase().includes(q) || c.clubId.includes(q))
+                : knownClubs.slice(0, 12);
+
+            resultsEl.innerHTML = "";
+            if (!matches.length) {
+                resultsEl.classList.remove("open");
+                if (emptyHint) emptyHint();
+                return;
+            }
+
+            matches.forEach(c => {
+                const div = document.createElement("div");
+                div.className = "search-item";
+                div.innerHTML = `<span>${c.clubName}</span><span>vorhanden</span>`;
+                div.onclick = () => {
+                    inputEl.value = c.clubName;
+                    resultsEl.classList.remove("open");
+                    onSelect(c);
+                };
+                resultsEl.appendChild(div);
+            });
+            resultsEl.classList.add("open");
         });
-        clubResults.classList.add("open");
+
+        inputEl.addEventListener("focus", async () => {
+            if (!knownClubs.length) await loadKnownClubs();
+            if (knownClubs.length && !inputEl.value.trim()) {
+                inputEl.dispatchEvent(new Event("input"));
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!inputEl.contains(e.target) && !resultsEl.contains(e.target)) {
+                resultsEl.classList.remove("open");
+            }
+        });
     }
 
-    clubSearch.addEventListener("input", () => renderClubSearch(clubSearch.value));
+    setupClubSearch(
+        loginClubSearch,
+        loginClubResults,
+        (c) => {
+            selectedLoginClub = c;
+            loginClubHint.textContent = `Ausgewählt: ${c.clubName}`;
+        },
+        () => { selectedLoginClub = null; },
+        () => { loginClubHint.textContent = "Kein passender Verein gefunden – bitte Namen prüfen."; }
+    );
 
-    tabLogin.onclick = () => {
+    setupClubSearch(
+        clubSearch,
+        clubResults,
+        (c) => {
+            selectedRegisterClub = c;
+            clubRoleHint.textContent = "Bestehender Verein gewählt → Startrolle: Leserecht.";
+        },
+        () => { selectedRegisterClub = null; },
+        () => { clubRoleHint.textContent = "Neuer Verein → Erstnutzer erhält Admin-Rechte."; }
+    );
+
+    tabLogin.onclick = async () => {
         mode = "login";
         tabLogin.classList.add("active"); tabRegister.classList.remove("active");
-        registerFields.style.display = "none"; submitBtn.textContent = "Anmelden"; authMsg.textContent = "";
+        loginFields.style.display = "block";
+        registerFields.style.display = "none";
+        submitBtn.textContent = "Anmelden";
+        authMsg.textContent = "";
+        await loadKnownClubs();
     };
 
     tabRegister.onclick = async () => {
         mode = "register";
         tabRegister.classList.add("active"); tabLogin.classList.remove("active");
-        registerFields.style.display = "block"; submitBtn.textContent = "Registrieren & starten"; authMsg.textContent = "";
+        loginFields.style.display = "none";
+        registerFields.style.display = "block";
+        submitBtn.textContent = "Registrieren & starten";
+        authMsg.textContent = "";
         await loadKnownClubs();
     };
 
@@ -215,7 +283,6 @@
         } catch (err) {
             console.warn("Admin-E-Mails konnten nicht gelesen werden:", err?.code || err);
         }
-
         if (setEmails.size === 0 && fallbackEmail) {
             setEmails.add(fallbackEmail.trim().toLowerCase());
         }
@@ -236,6 +303,21 @@
         } catch (_) {}
     }
 
+    async function resolveLoginClubId(uid, uData) {
+        const rawLoginClub = loginClubSearch.value.trim();
+        let targetClubId = selectedLoginClub?.clubId || (rawLoginClub ? slugifyClub(rawLoginClub) : "");
+
+        if (!targetClubId) {
+            if (uData?.clubId) {
+                targetClubId = uData.clubId;
+            } else if (uData?.memberships && typeof uData.memberships === "object") {
+                const keys = Object.keys(uData.memberships);
+                if (keys.length === 1) targetClubId = keys[0];
+            }
+        }
+        return targetClubId;
+    }
+
     document.getElementById("authForm").onsubmit = async (e) => {
         e.preventDefault();
         authMsg.textContent = "";
@@ -247,35 +329,54 @@
         try {
             if (mode === "login") {
                 const cred = await signInWithEmailAndPassword(auth, email, password);
-                const uSnap = await get(ref(db, `users/${cred.user.uid}`));
+                const uid = cred.user.uid;
+                const uSnap = await get(ref(db, `users/${uid}`));
                 const uData = uSnap.val() || {};
 
-                if (isBannedForClub(uData)) {
+                const targetClubId = await resolveLoginClubId(uid, uData);
+                if (!targetClubId) {
+                    await signOut(auth);
+                    authMsg.textContent = "Bitte wähle beim Anmelden deinen Verein aus.";
+                    return;
+                }
+
+                const bannedSnap = await get(ref(db, `clubs/${targetClubId}/bannedUsers/${uid}`));
+                if (bannedSnap.exists() || isBannedForClub(uData, targetClubId)) {
                     await signOut(auth);
                     authMsg.textContent = BANNED_LOGIN_MESSAGE;
                     return;
                 }
 
-                const clubId = uData?.clubId;
-                if (!clubId) {
-                    await signOut(auth);
-                    authMsg.textContent = "Kein Vereinszugang gefunden. Bitte wechsle auf „Registrieren“ und wähle einen Verein.";
-                    return;
-                }
-
-                const mSnap = await get(ref(db, `clubs/${clubId}/members/${cred.user.uid}`));
+                const mSnap = await get(ref(db, `clubs/${targetClubId}/members/${uid}`));
                 if (!mSnap.exists()) {
                     await signOut(auth);
-                    authMsg.textContent = BANNED_LOGIN_MESSAGE;
+                    authMsg.textContent = `Du bist in diesem Verein nicht als Mitglied eingetragen.`;
                     return;
                 }
+
+                const mData = mSnap.val() || {};
+                const metaSnap = await get(ref(db, `clubs/${targetClubId}/meta/clubName`));
+                const targetClubName = metaSnap.val() || selectedLoginClub?.clubName || loginClubSearch.value.trim() || targetClubId;
+                const role = mData.role || uData?.memberships?.[targetClubId]?.role || "reader";
+
+                await update(ref(db, `users/${uid}`), {
+                    clubId: targetClubId,
+                    clubName: targetClubName,
+                    role,
+                    team: mData.team || "",
+                    [`memberships/${targetClubId}`]: {
+                        clubId: targetClubId,
+                        clubName: targetClubName,
+                        role
+                    }
+                });
 
                 window.location.href = "kalender.html";
             } else {
                 const rawClub = clubSearch.value.trim();
                 if (!rawClub) { authMsg.textContent = "Bitte einen Vereinsnamen eingeben."; return; }
-                const clubId = selectedClub?.clubId || slugifyClub(rawClub);
-                const clubName = selectedClub?.clubName || rawClub;
+                const clubId = selectedRegisterClub?.clubId || slugifyClub(rawClub);
+                const clubName = selectedRegisterClub?.clubName || rawClub;
 
                 const metaSnap = await get(ref(db, `clubs/${clubId}/meta`));
                 const isFirstUser = !metaSnap.exists();
@@ -304,11 +405,17 @@
                     return;
                 }
 
+                const memberships = {
+                    ...(prevUser.memberships || {}),
+                    [clubId]: { clubId, clubName, role: assignedRole }
+                };
+
                 await set(ref(db, `users/${uid}`), {
                     email,
                     clubId,
                     clubName,
                     role: assignedRole,
+                    memberships,
                     bannedFromClub: null,
                     firstName: prevUser.firstName || "",
                     lastName: prevUser.lastName || "",
@@ -356,12 +463,7 @@
         if (!user || isSubmittingAuth || mode !== "login") return;
         const snap = await get(ref(db, `users/${user.uid}`));
         const uData = snap.val() || {};
-        if (isBannedForClub(uData)) {
-            await signOut(auth);
-            authMsg.textContent = BANNED_LOGIN_MESSAGE;
-            return;
-        }
-        if (uData?.clubId) {
+        if (uData?.clubId && !isBannedForClub(uData, uData.clubId)) {
             const mSnap = await get(ref(db, `clubs/${uData.clubId}/members/${user.uid}`));
             if (mSnap.exists()) window.location.href = "kalender.html";
         }
