@@ -95,6 +95,23 @@
         .msg.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
         .hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 
+        /* Informationsseite bei Vereins-Neuanlage */
+        .info-view { display: none; }
+        .info-view.active { display: block; }
+        .info-badge {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
+            padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800;
+            margin-bottom: 0.85rem;
+        }
+        .info-box {
+            background: var(--crest-soft); border: 1px solid var(--crest-border);
+            border-radius: 12px; padding: 1rem; margin-bottom: 1.15rem;
+            font-size: 0.92rem; line-height: 1.55; color: var(--text);
+        }
+        .info-box p + p { margin-top: 0.65rem; }
+        .info-club-name { font-weight: 800; color: var(--crest-dark); }
+
         /* Modals */
         .modal-overlay {
             position: fixed; inset: 0; background: rgba(8, 67, 125, 0.56); backdrop-filter: blur(2px);
@@ -186,59 +203,80 @@
             <div class="brand-tagline">Vereinsarbeit leicht gemacht</div>
         </div>
     </div>
-    <p class="subtitle">Anmelden oder einem Verein beitreten</p>
 
-    <div class="tabs">
-        <button type="button" class="tab-btn active" id="tabLogin">Anmelden</button>
-        <button type="button" class="tab-btn" id="tabRegister">Registrieren</button>
+    <!-- Normale Auth-Ansicht -->
+    <div id="authMainView">
+        <p class="subtitle">Anmelden oder einem Verein beitreten</p>
+
+        <div class="tabs">
+            <button type="button" class="tab-btn active" id="tabLogin">Anmelden</button>
+            <button type="button" class="tab-btn" id="tabRegister">Registrieren</button>
+        </div>
+
+        <!-- Login -->
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="loginEmail">E-Mail-Adresse</label>
+                <input type="email" id="loginEmail" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="loginPassword">Passwort</label>
+                <input type="password" id="loginPassword" required autocomplete="current-password">
+            </div>
+            <div class="form-extra-actions">
+                <button type="button" class="link-btn" id="openResetModalBtn">Passwort vergessen</button>
+            </div>
+            <button type="submit" class="btn-submit" id="loginBtn">Einloggen</button>
+        </form>
+
+        <!-- Registrierung -->
+        <form id="registerForm" style="display:none;">
+            <div class="form-group">
+                <label for="regClubMode">Verein</label>
+                <select id="regClubMode" required>
+                    <option value="__existing__">Bestehenden Verein wählen …</option>
+                    <option value="__new__">+ Neuen Verein anlegen</option>
+                </select>
+            </div>
+            <div class="form-group" id="existingClubGroup">
+                <label for="regExistingClub">Vorhandener Verein</label>
+                <select id="regExistingClub"></select>
+            </div>
+            <div class="form-group" id="newClubGroup" style="display:none;">
+                <label for="regNewClubName">Name des neuen Vereins</label>
+                <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
+                <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert.</span>
+            </div>
+            <div class="form-group">
+                <label for="regEmail">E-Mail-Adresse</label>
+                <input type="email" id="regEmail" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="regPassword">Passwort (min. 6 Zeichen)</label>
+                <input type="password" id="regPassword" minlength="6" required autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn-submit" id="registerBtn">Konto erstellen</button>
+        </form>
+
+        <div id="msgBox" class="msg"></div>
     </div>
 
-    <!-- Login -->
-    <form id="loginForm">
-        <div class="form-group">
-            <label for="loginEmail">E-Mail-Adresse</label>
-            <input type="email" id="loginEmail" required autocomplete="email">
+    <!-- Informationsseite: Nur bei Neuanlage eines Vereins -->
+    <section id="clubPendingInfoView" class="info-view" aria-live="polite">
+        <div class="info-badge">Freigabe ausstehend</div>
+        <h2 style="font-size:1.18rem; color:var(--crest-dark); margin-bottom:0.65rem;">
+            Neuer Verein wurde beantragt
+        </h2>
+        <div class="info-box">
+            <p>
+                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> wurde erfolgreich angelegt und wartet nun auf die Prüfung.
+            </p>
+            <p>
+                Der Admin muss den Zugang zu einem neuen Verein erst freigeben, bevor er genutzt werden kann. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
+            </p>
         </div>
-        <div class="form-group">
-            <label for="loginPassword">Passwort</label>
-            <input type="password" id="loginPassword" required autocomplete="current-password">
-        </div>
-        <div class="form-extra-actions">
-            <button type="button" class="link-btn" id="openResetModalBtn">Passwort vergessen</button>
-        </div>
-        <button type="submit" class="btn-submit" id="loginBtn">Einloggen</button>
-    </form>
-
-    <!-- Registrierung -->
-    <form id="registerForm" style="display:none;">
-        <div class="form-group">
-            <label for="regClubMode">Verein</label>
-            <select id="regClubMode" required>
-                <option value="__existing__">Bestehenden Verein wählen …</option>
-                <option value="__new__">+ Neuen Verein anlegen</option>
-            </select>
-        </div>
-        <div class="form-group" id="existingClubGroup">
-            <label for="regExistingClub">Vorhandener Verein</label>
-            <select id="regExistingClub"></select>
-        </div>
-        <div class="form-group" id="newClubGroup" style="display:none;">
-            <label for="regNewClubName">Name des neuen Vereins</label>
-            <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
-            <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert.</span>
-        </div>
-        <div class="form-group">
-            <label for="regEmail">E-Mail-Adresse</label>
-            <input type="email" id="regEmail" required autocomplete="email">
-        </div>
-        <div class="form-group">
-            <label for="regPassword">Passwort (min. 6 Zeichen)</label>
-            <input type="password" id="regPassword" minlength="6" required autocomplete="new-password">
-        </div>
-        <button type="submit" class="btn-submit" id="registerBtn">Konto erstellen</button>
-    </form>
-
-    <div id="msgBox" class="msg"></div>
+        <button type="button" class="btn-submit" id="backToLoginFromInfoBtn">Zurück zu Anmelden</button>
+    </section>
 </div>
 
 <!-- Zusatzfenster: Passwort vergessen -->
@@ -386,14 +424,23 @@
         appId: "1:661167104896:web:2811bc38be441467115765"
     };
 
+    const ADMIN_DASH_FLAG = 'openAdminDash';
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
 
+    const authMainView = document.getElementById('authMainView');
+    const clubPendingInfoView = document.getElementById('clubPendingInfoView');
+    const pendingClubNameDisplay = document.getElementById('pendingClubNameDisplay');
+    const backToLoginFromInfoBtn = document.getElementById('backToLoginFromInfoBtn');
+
     const tabLogin = document.getElementById('tabLogin');
     const tabRegister = document.getElementById('tabRegister');
     const loginForm = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('loginBtn');
     const registerForm = document.getElementById('registerForm');
+    const registerBtn = document.getElementById('registerBtn');
     const msgBox = document.getElementById('msgBox');
     const regClubMode = document.getElementById('regClubMode');
     const existingClubGroup = document.getElementById('existingClubGroup');
@@ -442,6 +489,27 @@
         platformDashboardMsg.textContent = text;
         platformDashboardMsg.className = `msg ${type}`;
     }
+
+    function switchToLoginTab() {
+        clubPendingInfoView.classList.remove('active');
+        authMainView.style.display = 'block';
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        loginForm.style.display = 'block';
+        registerForm.style.display = 'none';
+        msgBox.className = 'msg';
+    }
+
+    function showPendingClubInfoPage(clubName) {
+        pendingClubNameDisplay.textContent = clubName || 'Neuer Verein';
+        authMainView.style.display = 'none';
+        clubPendingInfoView.classList.add('active');
+    }
+
+    backToLoginFromInfoBtn.addEventListener('click', () => {
+        switchToLoginTab();
+        document.getElementById('loginEmail').focus();
+    });
 
     function slugifyClubId(name) {
         const base = (name || '')
@@ -553,7 +621,6 @@
         combined.sort((a, b) => a.name.localeCompare(b.name, 'de'));
         allClubsForAdmin = combined;
 
-        // Im Registrieren-Dropdown nur freigegebene Vereine anzeigen
         clubsList = combined.filter(c => c.status === 'approved');
 
         regExistingClub.innerHTML = '';
@@ -614,14 +681,14 @@
         document.getElementById('regNewClubName').required = isNew;
     });
 
-    tabLogin.addEventListener('click', () => {
-        tabLogin.classList.add('active'); tabRegister.classList.remove('active');
-        loginForm.style.display = 'block'; registerForm.style.display = 'none';
-        msgBox.className = 'msg';
-    });
+    tabLogin.addEventListener('click', switchToLoginTab);
     tabRegister.addEventListener('click', () => {
-        tabRegister.classList.add('active'); tabLogin.classList.remove('active');
-        registerForm.style.display = 'block'; loginForm.style.display = 'none';
+        clubPendingInfoView.classList.remove('active');
+        authMainView.style.display = 'block';
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        registerForm.style.display = 'block';
+        loginForm.style.display = 'none';
         msgBox.className = 'msg';
     });
 
@@ -655,6 +722,7 @@
         if (auth.currentUser) {
             const adminSnap = await get(ref(db, `platformAdmins/${auth.currentUser.uid}`)).catch(() => null);
             if (adminSnap?.exists() && adminSnap.val() === true) {
+                sessionStorage.setItem(ADMIN_DASH_FLAG, '1');
                 isPlatformAdminSession = true;
                 startAdminClubsListener();
                 openDashboardModal();
@@ -712,6 +780,7 @@
 
             await set(ref(db, 'platformConfig/adminEmail'), email).catch(() => {});
 
+            sessionStorage.setItem(ADMIN_DASH_FLAG, '1');
             isPlatformAdminSession = true;
             startAdminClubsListener();
             const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
@@ -727,6 +796,7 @@
         } finally {
             isSubmitting = false;
             submitBtn.disabled = false;
+            loginBtn.disabled = false;
         }
     });
 
@@ -743,10 +813,15 @@
     });
 
     document.getElementById('platformAdminLogoutBtn').addEventListener('click', async () => {
+        sessionStorage.removeItem(ADMIN_DASH_FLAG);
         isPlatformAdminSession = false;
+        isSubmitting = false;
         stopAdminClubsListener();
         platformDashboardModal.classList.remove('open');
+        loginBtn.disabled = false;
+        registerBtn.disabled = false;
         await signOut(auth);
+        switchToLoginTab();
         showMsg('System-Admin abgemeldet.', 'success');
     });
 
@@ -870,20 +945,21 @@
         }
     }
 
-    async function ensureUserMembershipAndRedirect(user) {
-        if (isPlatformAdminSession) return;
-
-        const adminSnap = await get(ref(db, `platformAdmins/${user.uid}`)).catch(() => null);
-        if (adminSnap?.exists() && adminSnap.val() === true) {
-            isPlatformAdminSession = true;
-            startAdminClubsListener();
-            const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
-            if (clubsSnap?.exists()) {
-                clubsRaw = clubsSnap.val() || {};
-                rebuildClubsView();
+    async function ensureUserMembershipAndRedirect(user, allowAdminDashboard = false) {
+        if (allowAdminDashboard) {
+            const adminSnap = await get(ref(db, `platformAdmins/${user.uid}`)).catch(() => null);
+            if (adminSnap?.exists() && adminSnap.val() === true) {
+                isPlatformAdminSession = true;
+                startAdminClubsListener();
+                const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
+                if (clubsSnap?.exists()) {
+                    clubsRaw = clubsSnap.val() || {};
+                    rebuildClubsView();
+                }
+                openDashboardModal();
+                return;
             }
-            openDashboardModal();
-            return;
+            sessionStorage.removeItem(ADMIN_DASH_FLAG);
         }
 
         const uSnap = await get(ref(db, `users/${user.uid}`));
@@ -902,6 +978,7 @@
         if (!activeClubId) {
             await signOut(auth);
             showMsg('Kein freigegebener Verein zugeordnet.', 'error');
+            loginBtn.disabled = false;
             return;
         }
 
@@ -910,16 +987,19 @@
         if (clubStatus === 'missing') {
             await signOut(auth);
             showMsg(`Der Verein „${activeClubName || activeClubId}“ existiert nicht mehr oder wurde gelöscht.`, 'error');
+            loginBtn.disabled = false;
             return;
         }
         if (clubStatus === 'pending') {
             await signOut(auth);
             showMsg(`Der Verein „${activeClubName || activeClubId}“ wartet noch auf die Freigabe durch den System-Admin.`, 'error');
+            loginBtn.disabled = false;
             return;
         }
         if (clubStatus === 'rejected') {
             await signOut(auth);
             showMsg(`Die Anfrage für den Verein „${activeClubName || activeClubId}“ wurde abgelehnt.`, 'error');
+            loginBtn.disabled = false;
             return;
         }
 
@@ -927,6 +1007,7 @@
         if (banCheck?.exists()) {
             await signOut(auth);
             showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ wurde gesperrt.`, 'error');
+            loginBtn.disabled = false;
             return;
         }
 
@@ -963,37 +1044,42 @@
     onAuthStateChanged(auth, async (user) => {
         if (!user) {
             isPlatformAdminSession = false;
+            isSubmitting = false;
+            loginBtn.disabled = false;
+            registerBtn.disabled = false;
             stopAdminClubsListener();
             return;
         }
         if (!isSubmitting) {
-            await ensureUserMembershipAndRedirect(user);
+            const wantAdmin = sessionStorage.getItem(ADMIN_DASH_FLAG) === '1';
+            await ensureUserMembershipAndRedirect(user, wantAdmin);
         }
     });
 
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
-        const btn = document.getElementById('loginBtn');
-        btn.disabled = true;
+        sessionStorage.removeItem(ADMIN_DASH_FLAG);
+        isPlatformAdminSession = false;
+        loginBtn.disabled = true;
         msgBox.className = 'msg';
         try {
             const email = document.getElementById('loginEmail').value.trim();
             const password = document.getElementById('loginPassword').value;
             const cred = await signInWithEmailAndPassword(auth, email, password);
-            await ensureUserMembershipAndRedirect(cred.user);
+            await ensureUserMembershipAndRedirect(cred.user, false);
         } catch (err) {
             showMsg('Login fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message));
             isSubmitting = false;
-            btn.disabled = false;
+            loginBtn.disabled = false;
         }
     });
 
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
-        const btn = document.getElementById('registerBtn');
-        btn.disabled = true;
+        sessionStorage.removeItem(ADMIN_DASH_FLAG);
+        registerBtn.disabled = true;
         msgBox.className = 'msg';
         try {
             const email = document.getElementById('regEmail').value.trim();
@@ -1060,12 +1146,10 @@
                 });
 
                 await signOut(auth);
-                showMsg(
-                    `Verein „${targetClubName}“ wurde beantragt. Nach Freigabe durch den System-Admin kannst du dich einloggen.`,
-                    'success'
-                );
                 isSubmitting = false;
-                btn.disabled = false;
+                registerBtn.disabled = false;
+                loginBtn.disabled = false;
+                showPendingClubInfoPage(targetClubName);
                 return;
             }
 
@@ -1102,7 +1186,8 @@
         } catch (err) {
             showMsg('Registrierung fehlgeschlagen: ' + err.message);
             isSubmitting = false;
-            btn.disabled = false;
+            registerBtn.disabled = false;
+            loginBtn.disabled = false;
         }
     });
 </script>
