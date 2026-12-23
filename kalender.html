@@ -240,12 +240,19 @@
         }
         .training-badge.special { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
         .training-meta { font-size: 0.78rem; color: var(--text-muted); }
-        .training-attendees {
-            display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.8rem;
-        }
         .attendee-chip {
             background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
-            padding: 0.16rem 0.55rem; border-radius: 999px; font-weight: 600; font-size: 0.76rem;
+            padding: 0.22rem 0.62rem; border-radius: 999px; font-weight: 600; font-size: 0.8rem;
+            display: inline-flex; align-items: center;
+        }
+        .attendees-modal-list {
+            display: flex; flex-wrap: wrap; gap: 0.4rem;
+            padding: 0.7rem; background: var(--crest-soft); border: 1px solid var(--crest-border);
+            border-radius: 10px; min-height: 52px; align-items: center;
+        }
+        .attendees-modal-meta {
+            font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;
+            display: flex; flex-direction: column; gap: 0.2rem;
         }
         .training-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
 
@@ -748,6 +755,19 @@
     </div>
 </div>
 
+<!-- Teilnehmer-Zusatzfenster -->
+<div class="modal-overlay" id="attendeesModal">
+    <div class="modal">
+        <h2 id="attendeesModalTitle">Teilnehmer</h2>
+        <div class="attendees-modal-meta" id="attendeesModalMeta"></div>
+        <div class="attendees-modal-list" id="attendeesModalList"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-success" id="attendeesToggleBtn">Anmelden</button>
+            <button type="button" class="btn" id="closeAttendeesModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
 <!-- Export Modal (3 Reports) -->
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width:400px;">
@@ -804,6 +824,7 @@
     let activeTab = 'club';
     let currentDate = new Date();
     let draggedTeamIndex = null;
+    let activeAttendeesModalKey = null;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -833,6 +854,12 @@
     const scheduleTargetMode = document.getElementById('scheduleTargetMode');
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
     const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
+
+    const attendeesModal = document.getElementById('attendeesModal');
+    const attendeesModalTitle = document.getElementById('attendeesModalTitle');
+    const attendeesModalMeta = document.getElementById('attendeesModalMeta');
+    const attendeesModalList = document.getElementById('attendeesModalList');
+    const attendeesToggleBtn = document.getElementById('attendeesToggleBtn');
 
     function getTrainingKindLabel(isSpecial) {
         return isSpecial ? 'Sondertraining' : 'Regeltraining';
@@ -1404,6 +1431,76 @@
         return list.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || (a.key || '').localeCompare(b.key || ''));
     }
 
+    function findSessionByKey(key) {
+        if (!key) return null;
+        const override = trainingSessions.find(s => s.key === key && !s.deleted);
+        if (override) {
+            return {
+                ...override,
+                title: getTrainingKindLabel(Boolean(override.isSpecial)),
+                attendees: override.attendees || {}
+            };
+        }
+        const days = getNext7Days();
+        const effectiveHalls = halls.length ? halls : ['Haupthalle'];
+        for (const hall of effectiveHalls) {
+            for (const dayInfo of days) {
+                const match = getSessionsForHallAndDate(hall, dayInfo).find(s => s.key === key);
+                if (match) return match;
+            }
+        }
+        return null;
+    }
+
+    function renderAttendeesModal() {
+        if (!activeAttendeesModalKey || !attendeesModal.classList.contains('open')) return;
+        const sess = findSessionByKey(activeAttendeesModalKey);
+        if (!sess) {
+            attendeesModal.classList.remove('open');
+            activeAttendeesModalKey = null;
+            return;
+        }
+        const kindLabel = getTrainingKindLabel(Boolean(sess.isSpecial));
+        const targetSuffix = sess.targetGroup ? ` · ${sess.targetGroup}` : '';
+        attendeesModalTitle.textContent = `Teilnehmer – ${kindLabel}`;
+        attendeesModalMeta.innerHTML = `
+            <div><strong>${formatDateDE(sess.date)} · ${sess.startTime}–${sess.endTime} Uhr</strong> · ${sess.hall || 'Haupthalle'}${targetSuffix}</div>
+            <div>Angelegt von: ${sess.createdByName || 'Unbekannt'}</div>
+        `;
+
+        const entries = Object.values(sess.attendees || {});
+        attendeesModalList.innerHTML = '';
+        if (!entries.length) {
+            const empty = document.createElement('span');
+            empty.className = 'training-meta';
+            empty.textContent = 'Noch keine Anmeldungen.';
+            attendeesModalList.appendChild(empty);
+        } else {
+            entries.forEach((att) => {
+                const chip = document.createElement('span');
+                chip.className = 'attendee-chip';
+                chip.textContent = att.name || 'Mitglied';
+                attendeesModalList.appendChild(chip);
+            });
+        }
+
+        const isAttending = Boolean(currentUser && sess.attendees && sess.attendees[currentUser.uid]);
+        attendeesToggleBtn.className = `btn ${isAttending ? 'btn-danger' : 'btn-success'}`;
+        attendeesToggleBtn.textContent = isAttending ? 'Abmelden' : 'Anmelden';
+        attendeesToggleBtn.onclick = () => toggleAttendance(sess);
+    }
+
+    function openAttendeesModal(session) {
+        activeAttendeesModalKey = session.key;
+        attendeesModal.classList.add('open');
+        renderAttendeesModal();
+    }
+
+    document.getElementById('closeAttendeesModal').addEventListener('click', () => {
+        attendeesModal.classList.remove('open');
+        activeAttendeesModalKey = null;
+    });
+
     async function toggleAttendance(session) {
         if (!currentUser || !clubId) return;
         const uid = currentUser.uid;
@@ -1467,6 +1564,10 @@
                     targetGroup: session.targetGroup || 'Alle',
                     title: getTrainingKindLabel(false)
                 });
+            }
+            if (activeAttendeesModalKey === session.key) {
+                attendeesModal.classList.remove('open');
+                activeAttendeesModalKey = null;
             }
         } catch (err) {
             alert(`Löschen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
@@ -1536,36 +1637,16 @@
                     meta.className = 'training-meta';
                     meta.textContent = `Angelegt von: ${sess.createdByName || 'Unbekannt'}`;
 
-                    const attendeesWrap = document.createElement('div');
-                    attendeesWrap.className = 'training-attendees';
                     const entries = Object.values(sess.attendees || {});
-                    const countLabel = document.createElement('strong');
-                    countLabel.textContent = `Meldungen (${entries.length}):`;
-                    attendeesWrap.appendChild(countLabel);
-
-                    if (!entries.length) {
-                        const none = document.createElement('span');
-                        none.className = 'training-meta';
-                        none.textContent = 'Noch keine Anmeldungen';
-                        attendeesWrap.appendChild(none);
-                    } else {
-                        entries.forEach((att) => {
-                            const chip = document.createElement('span');
-                            chip.className = 'attendee-chip';
-                            chip.textContent = att.name || 'Mitglied';
-                            attendeesWrap.appendChild(chip);
-                        });
-                    }
-
                     const actions = document.createElement('div');
                     actions.className = 'training-actions';
-                    const isAttending = Boolean(currentUser && sess.attendees && sess.attendees[currentUser.uid]);
-                    const regBtn = document.createElement('button');
-                    regBtn.type = 'button';
-                    regBtn.className = `btn ${isAttending ? 'btn-danger' : 'btn-success'}`;
-                    regBtn.textContent = isAttending ? 'Abmelden' : 'Anmelden';
-                    regBtn.onclick = () => toggleAttendance(sess);
-                    actions.appendChild(regBtn);
+
+                    const attendeesBtn = document.createElement('button');
+                    attendeesBtn.type = 'button';
+                    attendeesBtn.className = 'btn';
+                    attendeesBtn.textContent = `Teilnehmer (${entries.length})`;
+                    attendeesBtn.onclick = () => openAttendeesModal(sess);
+                    actions.appendChild(attendeesBtn);
 
                     const canDelete = currentRole === 'admin' || (sess.isSpecial && sess.createdByUid === currentUser?.uid);
                     if (canDelete) {
@@ -1577,7 +1658,7 @@
                         actions.appendChild(delBtn);
                     }
 
-                    cardSess.append(top, meta, attendeesWrap, actions);
+                    cardSess.append(top, meta, actions);
                     sessionsBox.appendChild(cardSess);
                 });
 
@@ -1700,7 +1781,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
@@ -2261,6 +2342,7 @@
             const data = snapshot.val();
             trainingSessions = data ? Object.values(data) : [];
             if (activeTab === 'club') renderClubView();
+            renderAttendeesModal();
         });
         onValue(eventsRef, (snapshot) => {
             const data = snapshot.val();
