@@ -314,31 +314,35 @@
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
 
-        /* PDF-Auflistung Mannschaft (Hochformat) */
+        /* PDF-Auflistung Mannschaft (Hochformat, 2 cm Rand) */
         .team-pdf-sheet {
-            width: 760px; margin: 0 auto; padding: 22px 26px; background: #ffffff; color: #0c2d4e;
+            width: 650px; margin: 0 auto; padding: 4px 0; background: #ffffff; color: #0c2d4e;
         }
         .team-pdf-header {
-            border-bottom: 2.5px solid #0b5ba8; padding-bottom: 10px; margin-bottom: 14px;
-            display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem;
+            border-bottom: 2.5px solid #0b5ba8; padding-bottom: 9px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem;
         }
-        .team-pdf-title { font-size: 20px; font-weight: 800; color: #08437d; }
-        .team-pdf-meta { font-size: 12px; font-weight: 700; color: #547291; text-align: right; }
+        .team-pdf-title { font-size: 18px; font-weight: 800; color: #08437d; }
+        .team-pdf-meta { font-size: 11px; font-weight: 700; color: #547291; text-align: right; }
         .team-pdf-badge {
-            display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 6px;
+            display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 6px;
             background: #eef5fc; border: 1px solid #c5dcf2; color: #08437d;
-            font-size: 13px; font-weight: 800;
+            font-size: 12px; font-weight: 800;
         }
-        .team-pdf-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+        .team-pdf-table {
+            width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed;
+        }
         .team-pdf-table th {
-            background: #eef5fc; color: #08437d; text-align: left; padding: 8px 9px;
-            border-bottom: 2px solid #0b5ba8; font-weight: 800;
+            background: #eef5fc; color: #08437d; text-align: left; padding: 6px 6px;
+            border-bottom: 2px solid #0b5ba8; font-weight: 800; overflow-wrap: anywhere;
         }
         .team-pdf-table td {
-            padding: 7px 9px; border-bottom: 1px solid #dbe8f5; vertical-align: top;
+            padding: 6px 6px; border-bottom: 1px solid #dbe8f5; vertical-align: top;
+            overflow-wrap: anywhere;
         }
         .team-pdf-tag {
-            display: inline-block; padding: 2px 7px; border-radius: 5px; font-weight: 700; font-size: 10.5px;
+            display: inline-block; padding: 2px 5px; border-radius: 5px; font-weight: 700; font-size: 9.5px;
+            white-space: nowrap;
         }
         .team-pdf-tag.heim { background: var(--heim-bg); color: var(--heim-text); }
         .team-pdf-tag.auswaerts { background: var(--auswaerts-bg); color: var(--auswaerts-text); }
@@ -1317,7 +1321,7 @@
         if (!teamEvents.length) {
             const empty = document.createElement('p');
             empty.style.color = '#547291';
-            empty.style.fontSize = '13px';
+            empty.style.fontSize = '12px';
             empty.textContent = 'Für diese Mannschaft sind aktuell keine Spieltermine eingetragen.';
             sheet.appendChild(empty);
             return sheet;
@@ -1326,12 +1330,20 @@
         const table = document.createElement('table');
         table.className = 'team-pdf-table';
         table.innerHTML = `
+            <colgroup>
+                <col style="width: 14%;">
+                <col style="width: 11%;">
+                <col style="width: 14%;">
+                <col style="width: 15%;">
+                <col style="width: 28%;">
+                <col style="width: 18%;">
+            </colgroup>
             <thead>
                 <tr>
                     <th>Datum</th>
-                    <th>Uhrzeit</th>
+                    <th>Zeit</th>
                     <th>Art</th>
-                    <th>Mannschaft</th>
+                    <th>Team</th>
                     <th>Begegnung</th>
                     <th>Bemerkung</th>
                 </tr>
@@ -1351,12 +1363,12 @@
             tdDate.textContent = formatDateDE(ev.date);
 
             const tdTime = document.createElement('td');
-            tdTime.textContent = ev.time ? `${ev.time} Uhr` : '';
+            tdTime.textContent = ev.time || '';
 
             const tdType = document.createElement('td');
             const tag = document.createElement('span');
             tag.className = `team-pdf-tag ${isHome ? 'heim' : 'auswaerts'}`;
-            tag.textContent = isHome ? 'Heimspiel' : 'Auswärtsspiel';
+            tag.textContent = isHome ? 'Heim' : 'Ausw.';
             tdType.appendChild(tag);
 
             const tdTeam = document.createElement('td');
@@ -1440,7 +1452,7 @@
         }
     });
 
-    // Report 3: Spieltermine der eigenen Mannschaft als Auflistung (PDF Hochformat)
+    // Report 3: Spieltermine der eigenen Mannschaft als Auflistung (PDF Hochformat, 2 cm Rand)
     exportTeamPdfBtn.addEventListener('click', async () => {
         const assignedTeam = (profileData.team || '').trim();
         if (!assignedTeam) return;
@@ -1463,7 +1475,7 @@
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         const opt = {
-            margin: 8,
+            margin: [20, 20, 20, 20],
             filename: `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`,
             image: { type: 'jpeg', quality: 0.96 },
             pagebreak: { mode: ['css', 'legacy'] },
