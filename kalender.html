@@ -118,6 +118,42 @@
         .sidebar-spacer { flex: 1; }
         .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
 
+        /* Reiterleiste unter dem Header auf Mein Verein */
+        .subtabs-bar {
+            background: rgba(255,255,255,0.95);
+            border-bottom: 1px solid var(--crest-border);
+            padding: 0.5rem 1.1rem;
+            display: flex;
+            justify-content: center;
+            position: sticky;
+            top: 59px;
+            z-index: 90;
+        }
+        .subtabs-inner {
+            max-width: 1400px;
+            width: 100%;
+            display: flex;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+        .subtab-btn {
+            padding: 0.42rem 0.9rem;
+            border-radius: 999px;
+            border: 1px solid var(--crest-border);
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            font-weight: 700;
+            font-size: 0.84rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .subtab-btn:hover { border-color: var(--crest-blue); background: #dcebfa; }
+        .subtab-btn.active {
+            background: var(--crest-blue);
+            color: #ffffff;
+            border-color: var(--crest-blue);
+        }
+
         /* Toolbar */
         .toolbar {
             background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
@@ -132,6 +168,7 @@
             padding: 0.44rem 0.8rem; border-radius: 9px; border: 1px solid var(--crest-border);
             background: var(--surface); color: var(--crest-dark); font-weight: 600; cursor: pointer;
             font-size: 0.83rem; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.15s ease;
+            text-decoration: none;
         }
         .btn:hover:not(:disabled) { background: var(--crest-soft); border-color: var(--crest-blue); }
         .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -256,6 +293,71 @@
         }
         .training-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
         .training-actions .btn { padding: 0.3rem 0.55rem; font-size: 0.76rem; border-radius: 7px; }
+
+        /* Geburtstage Tab */
+        .birthday-card {
+            background: #ffffff;
+            border-radius: 14px;
+            border: 1.5px solid var(--crest-border);
+            box-shadow: var(--shadow-sm);
+            padding: 1.15rem;
+            max-width: 720px;
+        }
+        .birthday-date-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background: var(--crest-soft);
+            border: 1px solid var(--crest-border);
+            color: var(--crest-dark);
+            font-weight: 800;
+            font-size: 0.95rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            margin-bottom: 0.85rem;
+        }
+        .birthday-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .birthday-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 0.9rem;
+            border-radius: 10px;
+            background: #f8fbff;
+            border: 1px solid var(--crest-border);
+        }
+        .birthday-name { font-weight: 700; color: var(--crest-dark); font-size: 0.96rem; }
+        .birthday-date { font-weight: 800; color: var(--crest-blue); font-size: 0.94rem; white-space: nowrap; }
+
+        /* Downloads Tab */
+        .downloads-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 900px; }
+        .download-upload-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 0.75rem;
+            align-items: end;
+        }
+        .download-list { display: flex; flex-direction: column; gap: 0.6rem; }
+        .download-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding: 0.8rem 0.95rem;
+            border-radius: 10px;
+            border: 1px solid var(--crest-border);
+            background: #f8fbff;
+        }
+        .download-title { font-weight: 800; color: var(--crest-dark); font-size: 0.95rem; }
+        .download-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
+        .download-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 
         /* Zugriffsberechtigungen */
         .table-wrap {
@@ -445,7 +547,7 @@
         .hidden { display: none !important; }
 
         @media (max-width: 768px) {
-            header, .toolbar, main, .legend { padding-left: 0.65rem; padding-right: 0.65rem; }
+            header, .toolbar, main, .legend, .subtabs-bar { padding-left: 0.65rem; padding-right: 0.65rem; }
             .week-row, .hall-day-row { grid-template-columns: 92px minmax(0, 1fr); }
             .month-grid { grid-template-rows: 32px repeat(6, 92px); }
             .day-cell { padding: 0.24rem; }
@@ -490,16 +592,78 @@
 </aside>
 
 <!-- ANSICHT 0: MEIN VEREIN (Startseite nach Login) -->
-<main id="clubViewWrapper">
-    <div class="club-page-header">
-        <div>
-            <h2>Trainingstage der nächsten 7 Tage</h2>
-            <p class="club-page-sub" id="clubRangeLabel"></p>
+<div id="clubViewWrapper">
+    <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
+            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
         </div>
-        <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
-    </div>
-    <div class="hall-sections" id="hallSectionsContainer"></div>
-</main>
+    </nav>
+
+    <main>
+        <!-- Reiter 1: Training -->
+        <section id="clubTrainingPanel">
+            <div class="club-page-header">
+                <div>
+                    <h2>Trainingstage der nächsten 7 Tage</h2>
+                    <p class="club-page-sub" id="clubRangeLabel"></p>
+                </div>
+                <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
+            </div>
+            <div class="hall-sections" id="hallSectionsContainer"></div>
+        </section>
+
+        <!-- Reiter 2: Geburtstage -->
+        <section id="clubBirthdaysPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Nächste Geburtstage</h2>
+                    <p class="club-page-sub">Angezeigt wird immer nur der nächste Geburtstagstag im Verein.</p>
+                </div>
+            </div>
+            <div class="birthday-card" id="birthdayCardContainer"></div>
+        </section>
+
+        <!-- Reiter 3: Downloads -->
+        <section id="clubDownloadsPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Downloads</h2>
+                    <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
+                </div>
+            </div>
+            <div class="downloads-stack">
+                <div class="panel-card hidden" id="downloadUploadCard">
+                    <h2>Dokument hochladen (Admin)</h2>
+                    <form id="downloadUploadForm">
+                        <div class="download-upload-grid">
+                            <div class="field-group">
+                                <label for="downloadTitle">Bezeichnung</label>
+                                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
+                            </div>
+                            <div class="field-group">
+                                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
+                                <input type="date" id="downloadExpires" required>
+                            </div>
+                            <div class="field-group">
+                                <label for="downloadFile">Datei (max. 2 MB)</label>
+                                <input type="file" id="downloadFile" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="uploadDownloadBtn">Hochladen</button>
+                        </div>
+                        <div class="profile-feedback" id="downloadFeedback"></div>
+                    </form>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Verfügbare Dokumente</h2>
+                    <div class="download-list" id="downloadsListContainer"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
 
 <!-- ANSICHT 1: KALENDER -->
 <div id="calendarViewWrapper" class="hidden">
@@ -808,6 +972,8 @@
         appId: "1:661167104896:web:2811bc38be441467115765"
     };
 
+    const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
@@ -817,6 +983,8 @@
     let clubName = 'Verein';
     let currentRole = 'reader';
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
+    let membersMap = {};
+    let downloadsList = [];
     let teams = [];
     let halls = [];
     let trainingSchedules = [];
@@ -824,6 +992,7 @@
     let events = [];
     let currentView = 'week';
     let activeTab = 'club';
+    let activeClubSubTab = 'training';
     let currentDate = new Date();
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
@@ -834,6 +1003,7 @@
     let sessionsRef = null;
     let eventsRef = null;
     let logoRef = null;
+    let downloadsRef = null;
 
     const weekdayNames = {
         0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
@@ -852,6 +1022,10 @@
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
     const navAdmin = document.getElementById('navAdmin');
+
+    const clubTrainingPanel = document.getElementById('clubTrainingPanel');
+    const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
+    const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
 
     const scheduleTargetMode = document.getElementById('scheduleTargetMode');
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
@@ -925,13 +1099,35 @@
     function updateHeaderTitle() {
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         let suffix = 'Vereinskalender';
-        if (activeTab === 'club') suffix = 'Mein Verein';
-        else if (activeTab === 'settings') suffix = 'Einstellungen';
+        if (activeTab === 'club') {
+            if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
+            else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
+            else suffix = 'Mein Verein · Training';
+        } else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') suffix = 'Administration';
         document.title = `${cleanClub} – ${suffix}`;
         document.getElementById('headerTitle').textContent = cleanClub;
         document.getElementById('headerSubtitle').textContent = suffix;
     }
+
+    function switchClubSubTab(subTab) {
+        activeClubSubTab = subTab;
+        document.querySelectorAll('.subtab-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.clubTab === subTab);
+        });
+        clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
+        clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
+        clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
+        updateHeaderTitle();
+
+        if (subTab === 'training') renderClubView();
+        else if (subTab === 'birthdays') renderBirthdaysTab();
+        else if (subTab === 'downloads') renderDownloadsTab();
+    }
+
+    document.querySelectorAll('.subtab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab));
+    });
 
     function toggleSidebar(open) {
         sidebar.classList.toggle('open', open);
@@ -958,7 +1154,7 @@
 
         updateHeaderTitle();
         toggleSidebar(false);
-        if (tab === 'club') renderClubView();
+        if (tab === 'club') switchClubSubTab(activeClubSubTab);
     }
 
     navClub.addEventListener('click', () => switchTab('club'));
@@ -989,10 +1185,255 @@
             profileData = { ...profileData, ...payload };
             feedback.classList.remove('error');
             feedback.textContent = 'Gespeichert.';
+            if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
         } catch (err) {
             console.error('Profile save error:', err);
             feedback.classList.add('error');
             feedback.textContent = `Fehler beim Speichern: ${err?.code || 'unbekannt'}`;
+        }
+    });
+
+    // Geburtstage: immer nur der nächste Tag, bei Gleichstand alle untereinander
+    function renderBirthdaysTab() {
+        const container = document.getElementById('birthdayCardContainer');
+        container.innerHTML = '';
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayStartMs = today.getTime();
+        const msPerDay = 24 * 60 * 60 * 1000;
+
+        const sources = { ...(membersMap || {}) };
+        if (currentUser?.uid) {
+            sources[currentUser.uid] = {
+                ...(sources[currentUser.uid] || {}),
+                firstName: profileData.firstName || sources[currentUser.uid]?.firstName || '',
+                lastName: profileData.lastName || sources[currentUser.uid]?.lastName || '',
+                email: profileData.email || sources[currentUser.uid]?.email || currentUser.email || '',
+                birthDate: profileData.birthDate || sources[currentUser.uid]?.birthDate || ''
+            };
+        }
+
+        const candidates = [];
+        Object.entries(sources).forEach(([uid, m]) => {
+            const bd = (m?.birthDate || '').trim();
+            const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bd);
+            if (!match) return;
+            const month = Number(match[2]) - 1;
+            const day = Number(match[3]);
+            if (month < 0 || month > 11 || day < 1 || day > 31) return;
+
+            let nextDate = new Date(today.getFullYear(), month, day);
+            nextDate.setHours(0, 0, 0, 0);
+            if (nextDate.getTime() < todayStartMs) {
+                nextDate = new Date(today.getFullYear() + 1, month, day);
+                nextDate.setHours(0, 0, 0, 0);
+            }
+
+            const daysUntil = Math.round((nextDate.getTime() - todayStartMs) / msPerDay);
+            const fullName = `${m.firstName || ''} ${m.lastName || ''}`.trim() || m.email || 'Mitglied';
+            const dayKey = `${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const dateShort = `${String(day).padStart(2, '0')}.${String(month + 1).padStart(2, '0')}.`;
+
+            candidates.push({ uid, name: fullName, daysUntil, dayKey, dateShort, isToday: daysUntil === 0 });
+        });
+
+        if (!candidates.length) {
+            const empty = document.createElement('p');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Es sind noch keine Geburtsdaten in den Einstellungen hinterlegt.';
+            container.appendChild(empty);
+            return;
+        }
+
+        candidates.sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name, 'de'));
+        const nearestDays = candidates[0].daysUntil;
+        const nextGroup = candidates.filter(c => c.daysUntil === nearestDays);
+
+        const banner = document.createElement('div');
+        banner.className = 'birthday-date-banner';
+        banner.textContent = nextGroup[0].isToday
+            ? `Heute · ${nextGroup[0].dateShort}`
+            : `Nächster Geburtstagstag: ${nextGroup[0].dateShort}`;
+        container.appendChild(banner);
+
+        const ul = document.createElement('ul');
+        ul.className = 'birthday-list';
+        nextGroup.forEach((item) => {
+            const li = document.createElement('li');
+            li.className = 'birthday-row';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'birthday-name';
+            nameSpan.textContent = item.name;
+
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'birthday-date';
+            dateSpan.textContent = item.dateShort;
+
+            li.append(nameSpan, dateSpan);
+            ul.appendChild(li);
+        });
+        container.appendChild(ul);
+    }
+
+    // Downloads: Upload (Admin), Download (alle), automatische Löschung nach Ablaufdatum
+    function getTodayISO() {
+        return formatDateISO(new Date());
+    }
+
+    async function cleanupExpiredDownloads() {
+        if (!clubId || !downloadsList.length) return;
+        const todayISO = getTodayISO();
+        const expired = downloadsList.filter(d => d.expiresAt && d.expiresAt < todayISO);
+        for (const item of expired) {
+            try {
+                await remove(ref(db, `clubs/${clubId}/downloads/${item.id}`));
+            } catch (err) {
+                console.warn('Expired download cleanup skipped:', err?.code || err);
+            }
+        }
+    }
+
+    function formatFileSize(bytes) {
+        if (!bytes) return '';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderDownloadsTab() {
+        const uploadCard = document.getElementById('downloadUploadCard');
+        uploadCard.classList.toggle('hidden', currentRole !== 'admin');
+
+        const container = document.getElementById('downloadsListContainer');
+        container.innerHTML = '';
+
+        const todayISO = getTodayISO();
+        const activeDocs = downloadsList
+            .filter(d => !d.expiresAt || d.expiresAt >= todayISO)
+            .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+
+        if (!activeDocs.length) {
+            const empty = document.createElement('p');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Aktuell sind keine Dokumente verfügbar.';
+            container.appendChild(empty);
+            return;
+        }
+
+        activeDocs.forEach((doc) => {
+            const row = document.createElement('div');
+            row.className = 'download-item';
+
+            const info = document.createElement('div');
+            const title = document.createElement('div');
+            title.className = 'download-title';
+            title.textContent = doc.title || doc.fileName || 'Dokument';
+
+            const meta = document.createElement('div');
+            meta.className = 'download-meta';
+            const sizePart = doc.size ? ` · ${formatFileSize(doc.size)}` : '';
+            const expPart = doc.expiresAt ? ` · Gültig bis ${formatDateDE(doc.expiresAt)}` : '';
+            meta.textContent = `${doc.fileName || ''}${sizePart}${expPart}`;
+
+            info.append(title, meta);
+
+            const actions = document.createElement('div');
+            actions.className = 'download-actions';
+
+            if (doc.dataUrl) {
+                const viewLink = document.createElement('a');
+                viewLink.className = 'btn';
+                viewLink.textContent = 'Ansehen';
+                viewLink.href = doc.dataUrl;
+                viewLink.target = '_blank';
+                viewLink.rel = 'noopener';
+                actions.appendChild(viewLink);
+
+                const dlLink = document.createElement('a');
+                dlLink.className = 'btn btn-primary';
+                dlLink.textContent = 'Herunterladen';
+                dlLink.href = doc.dataUrl;
+                dlLink.download = doc.fileName || 'download';
+                actions.appendChild(dlLink);
+            }
+
+            if (currentRole === 'admin') {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger';
+                delBtn.textContent = 'Löschen';
+                delBtn.onclick = async () => {
+                    if (!clubId) return;
+                    if (!confirm(`Dokument „${doc.title || doc.fileName}“ wirklich löschen?`)) return;
+                    try {
+                        await remove(ref(db, `clubs/${clubId}/downloads/${doc.id}`));
+                    } catch (err) {
+                        alert(`Löschen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
+                    }
+                };
+                actions.appendChild(delBtn);
+            }
+
+            row.append(info, actions);
+            container.appendChild(row);
+        });
+    }
+
+    document.getElementById('downloadUploadForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (currentRole !== 'admin' || !clubId) return;
+
+        const titleInput = document.getElementById('downloadTitle');
+        const expiresInput = document.getElementById('downloadExpires');
+        const fileInput = document.getElementById('downloadFile');
+
+        const title = titleInput.value.trim();
+        const expiresAt = expiresInput.value;
+        const file = fileInput.files?.[0];
+
+        if (!title || !expiresAt || !file) return;
+        if (file.size > MAX_DOWNLOAD_BYTES) {
+            setFeedback('downloadFeedback', 'Datei ist größer als 2 MB.', true);
+            return;
+        }
+
+        const btn = document.getElementById('uploadDownloadBtn');
+        btn.disabled = true;
+        setFeedback('downloadFeedback', 'Wird hochgeladen …');
+
+        try {
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden'));
+                reader.readAsDataURL(file);
+            });
+
+            const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            await set(ref(db, `clubs/${clubId}/downloads/${id}`), {
+                id,
+                title,
+                fileName: file.name,
+                mimeType: file.type || 'application/octet-stream',
+                size: file.size,
+                expiresAt,
+                dataUrl,
+                uploadedBy: getCurrentUserDisplayName(),
+                uploadedAt: Date.now()
+            });
+
+            titleInput.value = '';
+            fileInput.value = '';
+            setFeedback('downloadFeedback', 'Dokument hochgeladen.');
+        } catch (err) {
+            console.error('Download upload error:', err);
+            setFeedback('downloadFeedback', `Upload fehlgeschlagen (${err?.code || err?.message || 'Fehler'})`, true);
+        } finally {
+            btn.disabled = false;
         }
     });
 
@@ -1295,7 +1736,7 @@
         if (prevModal && effectiveHalls.includes(prevModal)) modalSelect.value = prevModal;
         else modalSelect.value = effectiveHalls[0];
 
-        if (activeTab === 'club') renderClubView();
+        if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
     document.getElementById('addHallBtn').onclick = async () => {
@@ -1349,7 +1790,7 @@
             li.append(info, delBtn);
             list.appendChild(li);
         });
-        if (activeTab === 'club') renderClubView();
+        if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
     document.getElementById('trainingScheduleForm').onsubmit = async (e) => {
@@ -1785,7 +2226,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
@@ -2325,6 +2766,7 @@
         sessionsRef = ref(db, `clubs/${clubId}/trainingSessions`);
         eventsRef = ref(db, `clubs/${clubId}/events`);
         logoRef = ref(db, `clubs/${clubId}/logo`);
+        downloadsRef = ref(db, `clubs/${clubId}/downloads`);
 
         onValue(teamsRef, (snapshot) => {
             const data = snapshot.val();
@@ -2345,7 +2787,7 @@
         onValue(sessionsRef, (snapshot) => {
             const data = snapshot.val();
             trainingSessions = data ? Object.values(data) : [];
-            if (activeTab === 'club') renderClubView();
+            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
             renderAttendeesModal();
         });
         onValue(eventsRef, (snapshot) => {
@@ -2355,9 +2797,18 @@
         });
         onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
 
-        if (currentRole === 'admin') {
-            onValue(ref(db, `clubs/${clubId}/members`), (snap) => renderMembers(snap.val() || {}));
-        }
+        onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
+            membersMap = snap.val() || {};
+            if (currentRole === 'admin') renderMembers(membersMap);
+            if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
+        });
+
+        onValue(downloadsRef, async (snap) => {
+            const data = snap.val() || {};
+            downloadsList = Object.values(data);
+            await cleanupExpiredDownloads();
+            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        });
 
         switchTab('club');
         render();
