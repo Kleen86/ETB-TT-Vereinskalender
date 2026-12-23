@@ -530,6 +530,10 @@
             padding: 1.35rem; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md);
             border: 1.5px solid var(--crest-border);
         }
+        .modal.modal-preview { max-width: 920px; height: 85vh; display: flex; flex-direction: column; }
+        .preview-frame-wrap { flex: 1; min-height: 0; border: 1px solid var(--crest-border); border-radius: 10px; overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center; }
+        .preview-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
+        .preview-frame-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
         .modal h2 { margin-bottom: 0.9rem; font-size: 1.12rem; color: var(--crest-dark); }
         .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
         .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
@@ -933,6 +937,17 @@
     </div>
 </div>
 
+<!-- Dokument-Vorschau Modal (Fallback / Inline) -->
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="docPreviewTitle">Vorschau</h2>
+        <div class="preview-frame-wrap" id="docPreviewBody"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
 <!-- Export Modal (3 Reports) -->
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width:400px;">
@@ -995,6 +1010,7 @@
     let currentDate = new Date();
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
+    let activePreviewBlobUrl = null;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -1034,6 +1050,10 @@
     const attendeesModalTitle = document.getElementById('attendeesModalTitle');
     const attendeesModalMeta = document.getElementById('attendeesModalMeta');
     const attendeesModalList = document.getElementById('attendeesModalList');
+
+    const docPreviewModal = document.getElementById('docPreviewModal');
+    const docPreviewTitle = document.getElementById('docPreviewTitle');
+    const docPreviewBody = document.getElementById('docPreviewBody');
 
     function getTrainingKindLabel(isSpecial) {
         return isSpecial ? 'Sondertraining' : 'Regeltraining';
@@ -1276,13 +1296,13 @@
         container.appendChild(ul);
     }
 
-    // Downloads: Upload (Admin), Download (alle), automatische Löschung nach Ablaufdatum
+    // Downloads: Upload (Admin), Inline-Vorschau (Blob-URL + Modal-Fallback), Download (alle)
     function getTodayISO() {
         return formatDateISO(new Date());
     }
 
     async function cleanupExpiredDownloads() {
-        if (!clubId || !downloadsList.length) return;
+        if (!clubId || !downloadsList.length || currentRole !== 'admin') return;
         const todayISO = getTodayISO();
         const expired = downloadsList.filter(d => d.expiresAt && d.expiresAt < todayISO);
         for (const item of expired) {
@@ -1299,6 +1319,71 @@
         if (bytes < 1024) return `${bytes} B`;
         if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function dataUrlToBlob(dataUrl, fallbackMime = 'application/octet-stream') {
+        const parts = (dataUrl || '').split(',');
+        if (parts.length < 2) return null;
+        const mimeMatch = /data:([^;]+);base64/i.exec(parts[0]);
+        const mimeType = (mimeMatch && mimeMatch[1]) || fallbackMime;
+        const binary = atob(parts[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mimeType });
+    }
+
+    function closeDocPreviewModal() {
+        docPreviewModal.classList.remove('open');
+        docPreviewBody.innerHTML = '';
+        if (activePreviewBlobUrl) {
+            URL.revokeObjectURL(activePreviewBlobUrl);
+            activePreviewBlobUrl = null;
+        }
+    }
+
+    document.getElementById('closeDocPreviewModal').addEventListener('click', closeDocPreviewModal);
+
+    function openDocumentPreview(doc) {
+        if (!doc?.dataUrl) return;
+        const blob = dataUrlToBlob(doc.dataUrl, doc.mimeType);
+        if (!blob) return;
+
+        if (activePreviewBlobUrl) {
+            URL.revokeObjectURL(activePreviewBlobUrl);
+            activePreviewBlobUrl = null;
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+        const mime = (blob.type || doc.mimeType || '').toLowerCase();
+
+        // Auf Desktop im neuen Tab öffnen; auf Mobilgeräten direkt im Modal anzeigen, um erzwungene Downloads zu vermeiden
+        const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        if (!isMobile) {
+            const win = window.open(blobUrl, '_blank', 'noopener');
+            if (win) {
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
+                return;
+            }
+        }
+
+        activePreviewBlobUrl = blobUrl;
+        docPreviewTitle.textContent = doc.title || doc.fileName || 'Vorschau';
+        docPreviewBody.innerHTML = '';
+
+        if (mime.startsWith('image/')) {
+            const img = document.createElement('img');
+            img.src = blobUrl;
+            img.alt = doc.fileName || 'Vorschau';
+            docPreviewBody.appendChild(img);
+        } else {
+            const iframe = document.createElement('iframe');
+            iframe.src = blobUrl;
+            iframe.title = doc.fileName || 'Dokumentvorschau';
+            docPreviewBody.appendChild(iframe);
+        }
+        docPreviewModal.classList.add('open');
     }
 
     function renderDownloadsTab() {
@@ -1343,13 +1428,12 @@
             actions.className = 'download-actions';
 
             if (doc.dataUrl) {
-                const viewLink = document.createElement('a');
-                viewLink.className = 'btn';
-                viewLink.textContent = 'Ansehen';
-                viewLink.href = doc.dataUrl;
-                viewLink.target = '_blank';
-                viewLink.rel = 'noopener';
-                actions.appendChild(viewLink);
+                const viewBtn = document.createElement('button');
+                viewBtn.type = 'button';
+                viewBtn.className = 'btn';
+                viewBtn.textContent = 'Ansehen';
+                viewBtn.onclick = () => openDocumentPreview(doc);
+                actions.appendChild(viewBtn);
 
                 const dlLink = document.createElement('a');
                 dlLink.className = 'btn btn-primary';
