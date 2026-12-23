@@ -314,9 +314,9 @@
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
 
-        /* PDF-Auflistung Mannschaft (Querformat, 40 mm Rand) */
+        /* PDF-Auflistung Mannschaft (Querformat, 20 mm Rand) */
         .team-pdf-sheet {
-            width: 780px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e;
+            width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e;
         }
         .team-pdf-header {
             border-bottom: 2.5px solid #0b5ba8; padding-bottom: 8px; margin-bottom: 12px;
@@ -1203,19 +1203,24 @@
         return (name || 'Verein').replace(/[^a-zA-Z0-9_-]+/g, '_');
     }
 
-    async function openPdfInReader(worker, fallbackFilename) {
+    function reserveReaderWindow() {
+        const win = window.open('', '_blank');
+        if (win) {
+            win.document.title = 'PDF wird geöffnet...';
+            win.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#08437d;">PDF-Report wird erzeugt …</p>';
+        }
+        return win;
+    }
+
+    async function openPdfInReader(worker, readerWindow) {
         const blob = await worker.outputPdf('blob');
         const url = URL.createObjectURL(blob);
-        const opened = window.open(url, '_blank', 'noopener,noreferrer');
-        if (!opened) {
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fallbackFilename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+        if (readerWindow && !readerWindow.closed) {
+            readerWindow.location.replace(url);
+        } else {
+            window.location.href = url;
         }
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
     }
 
     function mapMatchRows(list) {
@@ -1435,6 +1440,7 @@
 
     // Report 2: Monatsübersicht (PDF Querformat, direkt im Reader)
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+        const readerWindow = reserveReaderWindow();
         exportModal.classList.remove('open');
         const wrapper = document.getElementById('pdfExportWrapper');
         const sheet = document.getElementById('pdfExportSheet');
@@ -1462,16 +1468,20 @@
         };
         try {
             const worker = html2pdf().set(opt).from(sheet).toPdf();
-            await openPdfInReader(worker, opt.filename);
+            await openPdfInReader(worker, readerWindow);
+        } catch (err) {
+            if (readerWindow && !readerWindow.closed) readerWindow.close();
+            throw err;
         } finally {
             wrapper.classList.remove('rendering');
         }
     });
 
-    // Report 3: Spieltermine der eigenen Mannschaft (PDF Querformat, 40 mm Rand, direkt im Reader)
+    // Report 3: Spieltermine der eigenen Mannschaft (PDF Querformat, 20 mm Rand, direkt im Reader)
     exportTeamPdfBtn.addEventListener('click', async () => {
         const assignedTeam = (profileData.team || '').trim();
         if (!assignedTeam) return;
+        const readerWindow = reserveReaderWindow();
         exportModal.classList.remove('open');
 
         const teamEvents = events
@@ -1491,7 +1501,7 @@
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         const opt = {
-            margin: [40, 40, 40, 40],
+            margin: [20, 20, 20, 20],
             filename: `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`,
             image: { type: 'jpeg', quality: 0.96 },
             pagebreak: { mode: ['css', 'legacy'] },
@@ -1500,7 +1510,10 @@
         };
         try {
             const worker = html2pdf().set(opt).from(sheet).toPdf();
-            await openPdfInReader(worker, opt.filename);
+            await openPdfInReader(worker, readerWindow);
+        } catch (err) {
+            if (readerWindow && !readerWindow.closed) readerWindow.close();
+            throw err;
         } finally {
             wrapper.classList.remove('rendering');
             host.className = 'pdf-export-sheet';
