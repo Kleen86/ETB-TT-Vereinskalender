@@ -791,47 +791,9 @@
                     <h2>Umfragen</h2>
                     <p class="club-page-sub">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p>
                 </div>
+                <button type="button" class="btn btn-primary" id="openCreatePollBtn">+ Umfrage erstellen</button>
             </div>
             <div class="polls-stack">
-                <div class="panel-card">
-                    <h2>Neue Umfrage erstellen</h2>
-                    <form id="pollCreateForm">
-                        <div class="form-group">
-                            <label for="pollQuestion">Frage</label>
-                            <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="pollEndDate">Ende (Datum)</label>
-                                <input type="date" id="pollEndDate" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="pollEndTime">Ende (Uhrzeit)</label>
-                                <input type="time" id="pollEndTime" value="20:00" required>
-                            </div>
-                        </div>
-                        <label class="poll-checkbox-row" for="pollAllowMultiple">
-                            <input type="checkbox" id="pollAllowMultiple">
-                            <span>Mehrfachauswahl zulassen</span>
-                        </label>
-                        <div class="form-group">
-                            <label>Antwortmöglichkeiten</label>
-                            <div class="poll-options-list" id="pollOptionsInputs"></div>
-                            <div class="poll-options-toolbar">
-                                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                                    <button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button>
-                                    <button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button>
-                                </div>
-                                <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
-                            </div>
-                        </div>
-                        <div style="margin-top:0.65rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-                            <button type="submit" class="btn btn-primary" id="createPollBtn">Umfrage veröffentlichen</button>
-                            <span class="profile-feedback" id="pollFeedback"></span>
-                        </div>
-                    </form>
-                </div>
-
                 <div id="pollsListContainer" style="display:flex; flex-direction:column; gap:0.85rem;"></div>
             </div>
         </section>
@@ -1086,6 +1048,49 @@
     </main>
 </div>
 
+<!-- Umfrage erstellen Modal -->
+<div class="modal-overlay" id="pollCreateModal">
+    <div class="modal">
+        <h2>Neue Umfrage erstellen</h2>
+        <form id="pollCreateForm">
+            <div class="form-group">
+                <label for="pollQuestion">Frage</label>
+                <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pollEndDate">Ende (Datum)</label>
+                    <input type="date" id="pollEndDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="pollEndTime">Ende (Uhrzeit)</label>
+                    <input type="time" id="pollEndTime" value="20:00" required>
+                </div>
+            </div>
+            <label class="poll-checkbox-row" for="pollAllowMultiple">
+                <input type="checkbox" id="pollAllowMultiple">
+                <span>Mehrfachauswahl zulassen</span>
+            </label>
+            <div class="form-group">
+                <label>Antwortmöglichkeiten</label>
+                <div class="poll-options-list" id="pollOptionsInputs"></div>
+                <div class="poll-options-toolbar">
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button>
+                        <button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button>
+                    </div>
+                    <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
+                </div>
+            </div>
+            <div class="profile-feedback" id="pollFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closePollCreateModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="createPollBtn">Umfrage veröffentlichen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Termin Modal -->
 <div class="modal-overlay" id="eventModal">
     <div class="modal">
@@ -1331,6 +1336,7 @@
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
     const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
 
+    const pollCreateModal = document.getElementById('pollCreateModal');
     const dayEventsModal = document.getElementById('dayEventsModal');
     const dayEventsModalTitle = document.getElementById('dayEventsModalTitle');
     const dayEventsModalMeta = document.getElementById('dayEventsModalMeta');
@@ -1824,6 +1830,35 @@
         renderPollOptionInputs();
     }
 
+    function openPollCreateModal() {
+        setFeedback('pollFeedback', '');
+        const now = new Date();
+        const defaultEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        if (!document.getElementById('pollEndDate').value) {
+            document.getElementById('pollEndDate').value = formatDateISO(defaultEnd);
+        }
+        if (!document.getElementById('pollEndTime').value) {
+            document.getElementById('pollEndTime').value = '20:00';
+        }
+        pollCreateModal.classList.add('open');
+        document.getElementById('pollQuestion').focus();
+    }
+
+    function closePollCreateModal() {
+        pollCreateModal.classList.remove('open');
+    }
+
+    document.getElementById('openCreatePollBtn').addEventListener('click', openPollCreateModal);
+    document.getElementById('closePollCreateModal').addEventListener('click', closePollCreateModal);
+    pollCreateModal.addEventListener('click', (e) => {
+        if (e.target === pollCreateModal) closePollCreateModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && pollCreateModal.classList.contains('open')) {
+            closePollCreateModal();
+        }
+    });
+
     async function cleanupExpiredPolls() {
         if (!clubId || !pollsList.length) return;
         const nowMs = Date.now();
@@ -1894,6 +1929,7 @@
             pollOptionCount = POLL_DEFAULT_OPTIONS;
             renderPollOptionInputs();
             setFeedback('pollFeedback', 'Umfrage erstellt.');
+            closePollCreateModal();
         } catch (err) {
             console.error('Poll create error:', err);
             setFeedback('pollFeedback', `Fehler: ${err?.code || err?.message || 'Speichern fehlgeschlagen'}`, true);
