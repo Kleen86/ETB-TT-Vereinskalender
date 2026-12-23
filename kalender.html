@@ -462,8 +462,8 @@
         <span>Menü</span>
         <button class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
-    <button type="button" class="nav-item" id="navClub">Mein Verein</button>
-    <button type="button" class="nav-item active" id="navCalendar">Kalender</button>
+    <button type="button" class="nav-item active" id="navClub">Mein Verein</button>
+    <button type="button" class="nav-item" id="navCalendar">Kalender</button>
     <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
     <div class="sidebar-spacer"></div>
@@ -471,8 +471,8 @@
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
-<!-- ANSICHT 0: MEIN VEREIN -->
-<main id="clubViewWrapper" class="hidden">
+<!-- ANSICHT 0: MEIN VEREIN (Startseite nach Login) -->
+<main id="clubViewWrapper">
     <div class="club-page-header">
         <div>
             <h2>Trainingstage der nächsten 7 Tage</h2>
@@ -484,7 +484,7 @@
 </main>
 
 <!-- ANSICHT 1: KALENDER -->
-<div id="calendarViewWrapper">
+<div id="calendarViewWrapper" class="hidden">
     <div class="toolbar">
         <div class="toolbar-group">
             <button class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
@@ -579,6 +579,7 @@
                 <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
                 <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
             </div>
+            <div class="profile-feedback" id="hallFeedback"></div>
             <ul class="team-list" id="hallList"></ul>
         </div>
 
@@ -611,6 +612,7 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Hinzufügen</button>
             </form>
+            <div class="profile-feedback" id="scheduleFeedback"></div>
             <ul class="schedule-list" id="trainingScheduleList"></ul>
         </div>
 
@@ -781,7 +783,7 @@
     let trainingSessions = [];
     let events = [];
     let currentView = 'week';
-    let activeTab = 'calendar';
+    let activeTab = 'club';
     let currentDate = new Date();
     let draggedTeamIndex = null;
 
@@ -809,6 +811,13 @@
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
     const navAdmin = document.getElementById('navAdmin');
+
+    function setFeedback(elId, message, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle('error', isError);
+        el.textContent = message;
+    }
 
     function canEditEvents() {
         return currentRole === 'admin' || currentRole === 'captain';
@@ -848,7 +857,7 @@
     sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
 
     function switchTab(tab) {
-        if (tab === 'admin' && currentRole !== 'admin') tab = 'calendar';
+        if (tab === 'admin' && currentRole !== 'admin') tab = 'club';
         activeTab = tab;
 
         clubViewWrapper.classList.toggle('hidden', tab !== 'club');
@@ -1175,7 +1184,12 @@
             delBtn.disabled = currentRole !== 'admin';
             delBtn.onclick = async () => {
                 const next = halls.filter((_, i) => i !== idx);
-                if (hallsRef) await set(hallsRef, next);
+                try {
+                    if (hallsRef) await set(hallsRef, next);
+                    setFeedback('hallFeedback', 'Halle gelöscht.');
+                } catch (err) {
+                    setFeedback('hallFeedback', `Fehler: ${err?.code || err?.message || 'Speichern fehlgeschlagen'}`, true);
+                }
             };
             li.append(span, delBtn);
             list.appendChild(li);
@@ -1199,12 +1213,28 @@
     }
 
     document.getElementById('addHallBtn').onclick = async () => {
-        if (currentRole !== 'admin' || !hallsRef) return;
+        if (currentRole !== 'admin' || !hallsRef) {
+            setFeedback('hallFeedback', 'Nur Admins können Hallen anlegen.', true);
+            return;
+        }
         const input = document.getElementById('newHallInput');
         const name = input.value.trim();
-        if (!name || halls.includes(name)) return;
-        await set(hallsRef, [...halls, name]);
-        input.value = '';
+        if (!name) return;
+        if (halls.includes(name)) {
+            setFeedback('hallFeedback', 'Diese Halle existiert bereits.', true);
+            return;
+        }
+        const next = [...halls, name];
+        try {
+            await set(hallsRef, next);
+            halls = next;
+            input.value = '';
+            renderHalls();
+            setFeedback('hallFeedback', 'Halle gespeichert.');
+        } catch (err) {
+            console.error('Hall save error:', err);
+            setFeedback('hallFeedback', `Speichern fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`, true);
+        }
     };
 
     // Standard-Trainingstage (Admin)
@@ -1220,7 +1250,13 @@
             delBtn.type = 'button'; delBtn.className = 'btn team-move-btn'; delBtn.textContent = '✕';
             delBtn.disabled = currentRole !== 'admin';
             delBtn.onclick = async () => {
-                if (schedulesRef) await remove(ref(db, `clubs/${clubId}/trainingSchedules/${sch.id}`));
+                if (!schedulesRef) return;
+                try {
+                    await remove(ref(db, `clubs/${clubId}/trainingSchedules/${sch.id}`));
+                    setFeedback('scheduleFeedback', 'Trainingstag gelöscht.');
+                } catch (err) {
+                    setFeedback('scheduleFeedback', `Fehler: ${err?.code || 'Löschen fehlgeschlagen'}`, true);
+                }
             };
             li.append(info, delBtn);
             list.appendChild(li);
@@ -1230,22 +1266,31 @@
 
     document.getElementById('trainingScheduleForm').onsubmit = async (e) => {
         e.preventDefault();
-        if (currentRole !== 'admin' || !schedulesRef) return;
+        if (currentRole !== 'admin' || !clubId) {
+            setFeedback('scheduleFeedback', 'Nur Admins können Trainingstage anlegen.', true);
+            return;
+        }
         const weekday = Number(document.getElementById('scheduleWeekday').value);
         const startTime = document.getElementById('scheduleStart').value;
         const endTime = document.getElementById('scheduleEnd').value;
         const hall = document.getElementById('scheduleHall').value || (halls[0] || 'Haupthalle');
         const id = `${weekday}_${startTime.replace(':', '')}_${Date.now()}`;
-        await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), {
-            id, weekday, startTime, endTime, hall
-        });
+        const entry = { id, weekday, startTime, endTime, hall };
+        try {
+            await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), entry);
+            trainingSchedules = [...trainingSchedules, entry];
+            renderTrainingSchedules();
+            setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
+        } catch (err) {
+            console.error('Schedule save error:', err);
+            setFeedback('scheduleFeedback', `Speichern fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`, true);
+        }
     };
 
     // Mein Verein: Trainings der nächsten 7 Tage, getrennt nach Halle
     function getSessionsForHallAndDate(hall, dayInfo) {
         const list = [];
 
-        // Standard-Trainingstage aus der Administration
         trainingSchedules
             .filter(sch => Number(sch.weekday) === dayInfo.weekday && (sch.hall || 'Haupthalle') === hall)
             .forEach((sch) => {
@@ -1264,7 +1309,6 @@
                 });
             });
 
-        // Manuell angelegte Sondertrainingstage (auch an Tagen ohne Standard-Training)
         trainingSessions
             .filter(s => s.isSpecial && s.date === dayInfo.iso && (s.hall || 'Haupthalle') === hall)
             .forEach((s) => {
@@ -1311,7 +1355,11 @@
             createdByName: existing?.createdByName || session.createdByName || getCurrentUserDisplayName(),
             attendees: currentAttendees
         };
-        await set(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`), payload);
+        try {
+            await set(ref(db, `clubs/${clubId}/trainingSessions/${session.key}`), payload);
+        } catch (err) {
+            alert(`An-/Abmeldung fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
+        }
     }
 
     function renderClubView() {
@@ -1463,7 +1511,7 @@
         const title = document.getElementById('trainingTitle').value.trim() || 'Sondertraining';
         const key = `special_${date}_${Date.now()}`;
 
-        await set(ref(db, `clubs/${clubId}/trainingSessions/${key}`), {
+        const payload = {
             key,
             isSpecial: true,
             date,
@@ -1474,8 +1522,13 @@
             createdByUid: currentUser.uid,
             createdByName: getCurrentUserDisplayName(),
             attendees: {}
-        });
-        trainingModal.classList.remove('open');
+        };
+        try {
+            await set(ref(db, `clubs/${clubId}/trainingSessions/${key}`), payload);
+            trainingModal.classList.remove('open');
+        } catch (err) {
+            alert(`Sondertraining konnte nicht gespeichert werden (${err?.code || 'Firebase-Regeln prüfen'})`);
+        }
     };
 
     // Mannschaften
@@ -2060,7 +2113,6 @@
         document.getElementById('profileBirthDate').value = profileData.birthDate;
         document.getElementById('profileTeam').value = profileData.team;
 
-        updateHeaderTitle();
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
@@ -2107,6 +2159,7 @@
             onValue(ref(db, `clubs/${clubId}/members`), (snap) => renderMembers(snap.val() || {}));
         }
 
+        switchTab('club');
         render();
     });
 </script>
