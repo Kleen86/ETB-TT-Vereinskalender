@@ -557,7 +557,7 @@
             font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
         }
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; flex-wrap: wrap; }
         .alert-box {
             background: var(--sperre-bg); border: 1px solid var(--sperre-border); color: var(--sperre-text);
             padding: 0.7rem; border-radius: 8px; font-size: 0.84rem; margin-bottom: 0.9rem; display: none;
@@ -959,6 +959,7 @@
         <h2 id="docPreviewTitle">Vorschau</h2>
         <div class="preview-frame-wrap" id="docPreviewBody"></div>
         <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
             <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
         </div>
     </div>
@@ -1071,6 +1072,7 @@
     const docPreviewModal = document.getElementById('docPreviewModal');
     const docPreviewTitle = document.getElementById('docPreviewTitle');
     const docPreviewBody = document.getElementById('docPreviewBody');
+    const previewDownloadBtn = document.getElementById('previewDownloadBtn');
 
     function getTrainingKindLabel(isSpecial) {
         return isSpecial ? 'Sondertraining' : 'Regeltraining';
@@ -1313,7 +1315,7 @@
         container.appendChild(ul);
     }
 
-    // Downloads: Upload (Admin), Hi-DPI Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download (alle)
+    // Downloads: Upload (Admin), Hi-DPI Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download unten links im Modal
     function getTodayISO() {
         return formatDateISO(new Date());
     }
@@ -1351,11 +1353,32 @@
         return new Blob([bytes], { type: mimeType });
     }
 
+    function resetPreviewDownloadButton() {
+        previewDownloadBtn.classList.add('hidden');
+        previewDownloadBtn.removeAttribute('href');
+        previewDownloadBtn.removeAttribute('download');
+    }
+
+    function configurePreviewDownloadButton(doc, blob) {
+        if (!doc?.dataUrl && !blob) {
+            resetPreviewDownloadButton();
+            return;
+        }
+        const downloadHref = blob ? URL.createObjectURL(blob) : doc.dataUrl;
+        if (blob) {
+            activePreviewBlobUrl = downloadHref;
+        }
+        previewDownloadBtn.href = downloadHref;
+        previewDownloadBtn.download = doc.fileName || 'dokument';
+        previewDownloadBtn.classList.remove('hidden');
+    }
+
     function closeDocPreviewModal() {
         previewToken += 1;
         docPreviewModal.classList.remove('open');
         docPreviewBody.classList.remove('pdf-mode');
         docPreviewBody.innerHTML = '';
+        resetPreviewDownloadButton();
         if (activePreviewBlobUrl) {
             URL.revokeObjectURL(activePreviewBlobUrl);
             activePreviewBlobUrl = null;
@@ -1392,13 +1415,12 @@
         docPreviewTitle.textContent = doc.title || doc.fileName || 'Vorschau';
         docPreviewBody.innerHTML = '';
         docPreviewBody.classList.remove('pdf-mode');
+        configurePreviewDownloadButton(doc, blob);
         docPreviewModal.classList.add('open');
 
         if (mime.startsWith('image/')) {
-            const blobUrl = URL.createObjectURL(blob);
-            activePreviewBlobUrl = blobUrl;
             const img = document.createElement('img');
-            img.src = blobUrl;
+            img.src = activePreviewBlobUrl || doc.dataUrl;
             img.alt = doc.fileName || 'Vorschau';
             docPreviewBody.appendChild(img);
             return;
@@ -1471,8 +1493,7 @@
         info.style.textAlign = 'center';
         info.style.color = 'var(--text-muted)';
         info.innerHTML = `
-            <p style="margin-bottom:0.75rem;">Für diesen Dateityp ist keine Direktvorschau verfügbar.</p>
-            <a class="btn btn-primary" href="${doc.dataUrl}" download="${doc.fileName || 'dokument'}">Datei herunterladen</a>
+            <p style="margin-bottom:0.75rem;">Für diesen Dateityp ist keine Direktvorschau verfügbar. Nutze unten links „Herunterladen“.</p>
         `;
         docPreviewBody.appendChild(info);
     }
@@ -1521,17 +1542,10 @@
             if (doc.dataUrl) {
                 const viewBtn = document.createElement('button');
                 viewBtn.type = 'button';
-                viewBtn.className = 'btn';
+                viewBtn.className = 'btn btn-primary';
                 viewBtn.textContent = 'Ansehen';
                 viewBtn.onclick = () => openDocumentPreview(doc);
                 actions.appendChild(viewBtn);
-
-                const dlLink = document.createElement('a');
-                dlLink.className = 'btn btn-primary';
-                dlLink.textContent = 'Herunterladen';
-                dlLink.href = doc.dataUrl;
-                dlLink.download = doc.fileName || 'download';
-                actions.appendChild(dlLink);
             }
 
             if (currentRole === 'admin') {
