@@ -883,7 +883,7 @@
     <nav class="subtabs-bar" aria-label="Bereiche Administration">
         <div class="subtabs-inner">
             <button type="button" class="subtab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
-            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthalle</button>
+            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
             <button type="button" class="subtab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
             <button type="button" class="subtab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
@@ -1519,7 +1519,7 @@
             else suffix = 'Mein Verein · Training';
         } else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') {
-            if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthalle';
+            if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthallen';
             else if (activeAdminSubTab === 'schedules') suffix = 'Administration · Trainingstage';
             else if (activeAdminSubTab === 'permissions') suffix = 'Administration · Berechtigungen';
             else suffix = 'Administration · Verein';
@@ -3304,7 +3304,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
