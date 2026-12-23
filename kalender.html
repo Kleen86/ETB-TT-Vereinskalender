@@ -119,7 +119,7 @@
         .sidebar-spacer { flex: 1; }
         .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
 
-        /* Reiterleiste unter dem Header auf Mein Verein */
+        /* Reiterleiste unter dem Header */
         .subtabs-bar {
             background: rgba(255,255,255,0.95);
             border-bottom: 1px solid var(--crest-border);
@@ -793,99 +793,124 @@
 </main>
 
 <!-- ANSICHT 3: ADMINISTRATION -->
-<main id="adminViewWrapper" class="hidden">
-    <div class="page-stack">
-        <div class="panel-card">
-            <h2>Zugriffsberechtigungen</h2>
-            <div class="table-wrap">
-                <table class="members-table">
-                    <thead>
-                        <tr>
-                            <th>Mitglied (E-Mail)</th>
-                            <th>Rolle</th>
-                        </tr>
-                    </thead>
-                    <tbody id="membersTableBody"></tbody>
-                </table>
-            </div>
+<div id="adminViewWrapper" class="hidden">
+    <nav class="subtabs-bar" aria-label="Bereiche Administration">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
+            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthalle</button>
+            <button type="button" class="subtab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
+            <button type="button" class="subtab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
+    </nav>
 
-        <div class="panel-card">
-            <h2>Hallen verwalten</h2>
-            <div style="display:flex; gap:0.45rem;">
-                <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
-            </div>
-            <div class="profile-feedback" id="hallFeedback"></div>
-            <ul class="team-list" id="hallList"></ul>
-        </div>
+    <main>
+        <div class="page-stack">
+            <!-- Reiter 1: Verein -->
+            <section id="adminClubPanel">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Vereinslogo</h2>
+                        <p style="font-size:0.82rem; color:var(--text-muted);">Wird im Header für alle Geräte des Vereins gespeichert.</p>
+                        <div class="logo-preview-box">
+                            <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                            <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                                <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Logo hochladen</label>
+                                <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                                <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Entfernen</button>
+                            </div>
+                        </div>
+                    </div>
 
-        <div class="panel-card">
-            <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
-            <form id="trainingScheduleForm" class="schedule-form-grid">
-                <div class="field-group">
-                    <label for="scheduleWeekday">Wochentag</label>
-                    <select id="scheduleWeekday">
-                        <option value="1">Montag</option>
-                        <option value="2">Dienstag</option>
-                        <option value="3">Mittwoch</option>
-                        <option value="4">Donnerstag</option>
-                        <option value="5">Freitag</option>
-                        <option value="6">Samstag</option>
-                        <option value="0">Sonntag</option>
-                    </select>
+                    <div class="panel-card">
+                        <h2 id="teamsHeading">Mannschaften</h2>
+                        <div style="display:flex; gap:0.45rem; margin-top:0.4rem;">
+                            <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                            <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
+                        </div>
+                        <ul class="team-list" id="teamList"></ul>
+                    </div>
                 </div>
-                <div class="field-group">
-                    <label for="scheduleStart">Startzeit</label>
-                    <input type="time" id="scheduleStart" value="20:00" required>
-                </div>
-                <div class="field-group">
-                    <label for="scheduleEnd">Endzeit</label>
-                    <input type="time" id="scheduleEnd" value="22:00" required>
-                </div>
-                <div class="field-group">
-                    <label for="scheduleHall">Halle</label>
-                    <select id="scheduleHall"></select>
-                </div>
-                <div class="field-group">
-                    <label for="scheduleTargetMode">Für wen ist das Training?</label>
-                    <select id="scheduleTargetMode">
-                        <option value="__ALL__">Alle</option>
-                        <option value="__CUSTOM__">Freitext…</option>
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-primary">Hinzufügen</button>
-            </form>
-            <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
-                <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-            </div>
-            <div class="profile-feedback" id="scheduleFeedback"></div>
-            <ul class="schedule-list" id="trainingScheduleList"></ul>
-        </div>
+            </section>
 
-        <div class="panel-card">
-            <h2>Vereinslogo</h2>
-            <p style="font-size:0.82rem; color:var(--text-muted);">Wird im Header für alle Geräte des Vereins gespeichert.</p>
-            <div class="logo-preview-box">
-                <img id="previewLogoImg" alt="Vorschau Vereinslogo">
-                <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
-                    <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Logo hochladen</label>
-                    <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
-                    <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Entfernen</button>
+            <!-- Reiter 2: Sporthalle -->
+            <section id="adminHallPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Hallen verwalten</h2>
+                    <div style="display:flex; gap:0.45rem;">
+                        <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                    </div>
+                    <div class="profile-feedback" id="hallFeedback"></div>
+                    <ul class="team-list" id="hallList"></ul>
                 </div>
-            </div>
-        </div>
+            </section>
 
-        <div class="panel-card">
-            <h2 id="teamsHeading">Mannschaften</h2>
-            <div style="display:flex; gap:0.45rem; margin-top:0.4rem;">
-                <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
-            </div>
-            <ul class="team-list" id="teamList"></ul>
+            <!-- Reiter 3: Trainingstage -->
+            <section id="adminSchedulesPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
+                    <form id="trainingScheduleForm" class="schedule-form-grid">
+                        <div class="field-group">
+                            <label for="scheduleWeekday">Wochentag</label>
+                            <select id="scheduleWeekday">
+                                <option value="1">Montag</option>
+                                <option value="2">Dienstag</option>
+                                <option value="3">Mittwoch</option>
+                                <option value="4">Donnerstag</option>
+                                <option value="5">Freitag</option>
+                                <option value="6">Samstag</option>
+                                <option value="0">Sonntag</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleStart">Startzeit</label>
+                            <input type="time" id="scheduleStart" value="20:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleEnd">Endzeit</label>
+                            <input type="time" id="scheduleEnd" value="22:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleHall">Halle</label>
+                            <select id="scheduleHall"></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleTargetMode">Für wen ist das Training?</label>
+                            <select id="scheduleTargetMode">
+                                <option value="__ALL__">Alle</option>
+                                <option value="__CUSTOM__">Freitext…</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
+                    </form>
+                    <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
+                        <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    </div>
+                    <div class="profile-feedback" id="scheduleFeedback"></div>
+                    <ul class="schedule-list" id="trainingScheduleList"></ul>
+                </div>
+            </section>
+
+            <!-- Reiter 4: Berechtigungen -->
+            <section id="adminPermissionsPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Zugriffsberechtigungen</h2>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Mitglied (E-Mail)</th>
+                                    <th>Rolle</th>
+                                </tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
         </div>
-    </div>
-</main>
+    </main>
+</div>
 
 <!-- Termin Modal -->
 <div class="modal-overlay" id="eventModal">
@@ -1072,6 +1097,7 @@
     let currentView = 'week';
     let activeTab = 'club';
     let activeClubSubTab = 'training';
+    let activeAdminSubTab = 'club';
     let currentDate = new Date();
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
@@ -1107,6 +1133,11 @@
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
     const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
+
+    const adminClubPanel = document.getElementById('adminClubPanel');
+    const adminHallPanel = document.getElementById('adminHallPanel');
+    const adminSchedulesPanel = document.getElementById('adminSchedulesPanel');
+    const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
 
     const scheduleTargetMode = document.getElementById('scheduleTargetMode');
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
@@ -1245,7 +1276,12 @@
             else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
             else suffix = 'Mein Verein · Training';
         } else if (activeTab === 'settings') suffix = 'Einstellungen';
-        else if (activeTab === 'admin') suffix = 'Administration';
+        else if (activeTab === 'admin') {
+            if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthalle';
+            else if (activeAdminSubTab === 'schedules') suffix = 'Administration · Trainingstage';
+            else if (activeAdminSubTab === 'permissions') suffix = 'Administration · Berechtigungen';
+            else suffix = 'Administration · Verein';
+        }
         document.title = `${cleanClub} – ${suffix}`;
         document.getElementById('headerTitle').textContent = cleanClub;
         document.getElementById('headerSubtitle').textContent = suffix;
@@ -1253,7 +1289,7 @@
 
     function switchClubSubTab(subTab) {
         activeClubSubTab = subTab;
-        document.querySelectorAll('.subtab-btn').forEach((btn) => {
+        document.querySelectorAll('[data-club-tab]').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.clubTab === subTab);
         });
         clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
@@ -1266,8 +1302,24 @@
         else if (subTab === 'downloads') renderDownloadsTab();
     }
 
-    document.querySelectorAll('.subtab-btn').forEach((btn) => {
+    document.querySelectorAll('[data-club-tab]').forEach((btn) => {
         btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab));
+    });
+
+    function switchAdminSubTab(subTab) {
+        activeAdminSubTab = subTab;
+        document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.adminTab === subTab);
+        });
+        adminClubPanel.classList.toggle('hidden', subTab !== 'club');
+        adminHallPanel.classList.toggle('hidden', subTab !== 'hall');
+        adminSchedulesPanel.classList.toggle('hidden', subTab !== 'schedules');
+        adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
+        updateHeaderTitle();
+    }
+
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.adminTab));
     });
 
     function toggleSidebar(open) {
@@ -1296,6 +1348,7 @@
         updateHeaderTitle();
         toggleSidebar(false);
         if (tab === 'club') switchClubSubTab(activeClubSubTab);
+        else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
     }
 
     navClub.addEventListener('click', () => switchTab('club'));
