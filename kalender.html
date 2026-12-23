@@ -314,34 +314,34 @@
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
 
-        /* PDF-Auflistung Mannschaft (Hochformat, 30 mm Rand) */
+        /* PDF-Auflistung Mannschaft (Querformat, 40 mm Rand) */
         .team-pdf-sheet {
-            width: 560px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e;
+            width: 780px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e;
         }
         .team-pdf-header {
             border-bottom: 2.5px solid #0b5ba8; padding-bottom: 8px; margin-bottom: 12px;
-            display: flex; justify-content: space-between; align-items: flex-end; gap: 0.6rem;
+            display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem;
         }
-        .team-pdf-title { font-size: 17px; font-weight: 800; color: #08437d; }
-        .team-pdf-meta { font-size: 10.5px; font-weight: 700; color: #547291; text-align: right; }
+        .team-pdf-title { font-size: 18px; font-weight: 800; color: #08437d; }
+        .team-pdf-meta { font-size: 11px; font-weight: 700; color: #547291; text-align: right; }
         .team-pdf-badge {
-            display: inline-block; margin-top: 5px; padding: 3px 8px; border-radius: 6px;
+            display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 6px;
             background: #eef5fc; border: 1px solid #c5dcf2; color: #08437d;
-            font-size: 11.5px; font-weight: 800;
+            font-size: 12px; font-weight: 800;
         }
         .team-pdf-table {
-            width: 100%; border-collapse: collapse; font-size: 9.8px; table-layout: fixed;
+            width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed;
         }
         .team-pdf-table th {
-            background: #eef5fc; color: #08437d; text-align: left; padding: 5px 5px;
+            background: #eef5fc; color: #08437d; text-align: left; padding: 6px 7px;
             border-bottom: 2px solid #0b5ba8; font-weight: 800; overflow-wrap: anywhere;
         }
         .team-pdf-table td {
-            padding: 5px 5px; border-bottom: 1px solid #dbe8f5; vertical-align: top;
+            padding: 6px 7px; border-bottom: 1px solid #dbe8f5; vertical-align: top;
             overflow-wrap: anywhere;
         }
         .team-pdf-tag {
-            display: inline-block; padding: 1.5px 5px; border-radius: 5px; font-weight: 700; font-size: 9px;
+            display: inline-block; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 9.5px;
             white-space: nowrap;
         }
         .team-pdf-tag.heim { background: var(--heim-bg); color: var(--heim-text); }
@@ -591,10 +591,10 @@
             <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
 
             <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
-            <div class="export-hint">Monatskalender ab heute bis zum letzten Termin.</div>
+            <div class="export-hint">Öffnet den Monatskalender direkt im PDF-Reader.</div>
 
             <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
-            <div class="export-hint" id="exportTeamHint">Auflistung der Spieltermine deiner zugeordneten Mannschaft.</div>
+            <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft direkt im PDF-Reader.</div>
 
             <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
         </div>
@@ -1203,6 +1203,21 @@
         return (name || 'Verein').replace(/[^a-zA-Z0-9_-]+/g, '_');
     }
 
+    async function openPdfInReader(worker, fallbackFilename) {
+        const blob = await worker.outputPdf('blob');
+        const url = URL.createObjectURL(blob);
+        const opened = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fallbackFilename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
     function mapMatchRows(list) {
         return list
             .slice()
@@ -1321,7 +1336,7 @@
         if (!teamEvents.length) {
             const empty = document.createElement('p');
             empty.style.color = '#547291';
-            empty.style.fontSize = '11.5px';
+            empty.style.fontSize = '12px';
             empty.textContent = 'Für diese Mannschaft sind aktuell keine Spieltermine eingetragen.';
             sheet.appendChild(empty);
             return sheet;
@@ -1331,12 +1346,12 @@
         table.className = 'team-pdf-table';
         table.innerHTML = `
             <colgroup>
-                <col style="width: 15%;">
-                <col style="width: 11%;">
                 <col style="width: 13%;">
+                <col style="width: 9%;">
+                <col style="width: 11%;">
                 <col style="width: 15%;">
-                <col style="width: 29%;">
-                <col style="width: 17%;">
+                <col style="width: 30%;">
+                <col style="width: 22%;">
             </colgroup>
             <thead>
                 <tr>
@@ -1398,7 +1413,7 @@
         if (assignedTeam) {
             exportTeamPdfBtn.disabled = false;
             exportTeamPdfBtn.textContent = `📄 Report 3: ${assignedTeam} (PDF)`;
-            exportTeamHint.textContent = `Auflistung der Spieltermine für „${assignedTeam}“ ohne Hallensperrungen.`;
+            exportTeamHint.textContent = `Öffnet den Spielplan für „${assignedTeam}“ direkt im PDF-Reader.`;
         } else {
             exportTeamPdfBtn.disabled = true;
             exportTeamPdfBtn.textContent = '📄 Report 3: Meine Mannschaft (PDF)';
@@ -1418,7 +1433,7 @@
         exportModal.classList.remove('open');
     });
 
-    // Report 2: Monatsübersicht (PDF Querformat)
+    // Report 2: Monatsübersicht (PDF Querformat, direkt im Reader)
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
         const wrapper = document.getElementById('pdfExportWrapper');
@@ -1446,13 +1461,14 @@
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
         try {
-            await html2pdf().set(opt).from(sheet).save();
+            const worker = html2pdf().set(opt).from(sheet).toPdf();
+            await openPdfInReader(worker, opt.filename);
         } finally {
             wrapper.classList.remove('rendering');
         }
     });
 
-    // Report 3: Spieltermine der eigenen Mannschaft als Auflistung (PDF Hochformat, 30 mm Rand)
+    // Report 3: Spieltermine der eigenen Mannschaft (PDF Querformat, 40 mm Rand, direkt im Reader)
     exportTeamPdfBtn.addEventListener('click', async () => {
         const assignedTeam = (profileData.team || '').trim();
         if (!assignedTeam) return;
@@ -1475,15 +1491,16 @@
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         const opt = {
-            margin: [30, 30, 30, 30],
+            margin: [40, 40, 40, 40],
             filename: `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`,
             image: { type: 'jpeg', quality: 0.96 },
             pagebreak: { mode: ['css', 'legacy'] },
             html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: sheet.scrollWidth },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
         try {
-            await html2pdf().set(opt).from(sheet).save();
+            const worker = html2pdf().set(opt).from(sheet).toPdf();
+            await openPdfInReader(worker, opt.filename);
         } finally {
             wrapper.classList.remove('rendering');
             host.className = 'pdf-export-sheet';
