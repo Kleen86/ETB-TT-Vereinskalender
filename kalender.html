@@ -119,7 +119,7 @@
         .sidebar-spacer { flex: 1; }
         .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
 
-        /* Reiterleiste unter dem Header */
+        /* Reiterleiste unter dem Header (einzeilig, seitlich scrollbar) */
         .subtabs-bar {
             background: rgba(255,255,255,0.95);
             border-bottom: 1px solid var(--crest-border);
@@ -135,8 +135,17 @@
             width: 100%;
             display: flex;
             gap: 0.45rem;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            scrollbar-color: var(--crest-border) transparent;
+            padding-bottom: 2px;
         }
+        .subtabs-inner::-webkit-scrollbar { height: 5px; }
+        .subtabs-inner::-webkit-scrollbar-thumb { background: var(--crest-border); border-radius: 999px; }
+        .subtabs-inner::-webkit-scrollbar-track { background: transparent; }
         .subtab-btn {
             padding: 0.42rem 0.9rem;
             border-radius: 999px;
@@ -147,6 +156,8 @@
             font-size: 0.84rem;
             cursor: pointer;
             transition: all 0.15s ease;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
         .subtab-btn:hover { border-color: var(--crest-blue); background: #dcebfa; }
         .subtab-btn.active {
