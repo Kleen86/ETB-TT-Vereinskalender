@@ -254,7 +254,8 @@
             font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;
             display: flex; flex-direction: column; gap: 0.2rem;
         }
-        .training-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+        .training-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
+        .training-actions .btn { padding: 0.3rem 0.55rem; font-size: 0.76rem; border-radius: 7px; }
 
         /* Zugriffsberechtigungen */
         .table-wrap {
@@ -449,6 +450,8 @@
             .month-grid { grid-template-rows: 32px repeat(6, 92px); }
             .day-cell { padding: 0.24rem; }
             .header-logo-wrap { width: 38px; height: 38px; }
+            .training-actions { gap: 0.3rem; }
+            .training-actions .btn { padding: 0.26rem 0.48rem; font-size: 0.73rem; }
         }
     </style>
 </head>
@@ -1571,7 +1574,7 @@
         const days = getNext7Days();
         const first = days[0], last = days[days.length - 1];
         document.getElementById('clubRangeLabel').textContent =
-            `Zeitraum: ${formatDateDE(first.iso)} – ${formatDateDE(last.iso)} · Tage ohne Training entfallen`;
+            `Zeitraum: ${formatDateDE(first.iso)} – ${formatDateDE(last.iso)}`;
 
         const container = document.getElementById('hallSectionsContainer');
         container.innerHTML = '';
