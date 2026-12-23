@@ -531,19 +531,24 @@
             padding: 1.35rem; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md);
             border: 1.5px solid var(--crest-border);
         }
-        .modal.modal-preview { max-width: 920px; height: 85vh; display: flex; flex-direction: column; }
+        .modal.modal-preview { max-width: 920px; height: 88vh; display: flex; flex-direction: column; }
         .preview-frame-wrap {
             flex: 1; min-height: 0; border: 1px solid var(--crest-border); border-radius: 10px;
             overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center;
         }
-        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; }
+        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; background: #e8eff7; }
         .preview-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
         .preview-frame-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
-        .preview-pdf-page {
-            display: block; width: 100%; height: auto; margin: 0 auto 0.75rem;
-            background: #ffffff; box-shadow: 0 2px 10px rgba(8, 67, 125, 0.14); border-radius: 6px;
+        .preview-pdf-page-wrap { margin: 0 auto 0.85rem; }
+        .preview-pdf-page-wrap:last-child { margin-bottom: 0; }
+        .preview-pdf-page-label {
+            font-size: 0.74rem; font-weight: 700; color: var(--text-muted);
+            margin-bottom: 0.25rem; text-align: right;
         }
-        .preview-pdf-page:last-child { margin-bottom: 0; }
+        .preview-pdf-page {
+            display: block; width: 100%; height: auto;
+            background: #ffffff; box-shadow: 0 2px 12px rgba(8, 67, 125, 0.16); border-radius: 6px;
+        }
         .modal h2 { margin-bottom: 0.9rem; font-size: 1.12rem; color: var(--crest-dark); }
         .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
         .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
@@ -568,6 +573,7 @@
             .header-logo-wrap { width: 38px; height: 38px; }
             .training-actions { gap: 0.3rem; }
             .training-actions .btn { padding: 0.26rem 0.48rem; font-size: 0.73rem; }
+            .modal.modal-preview { height: 92vh; padding: 1rem; }
         }
     </style>
 </head>
@@ -947,7 +953,7 @@
     </div>
 </div>
 
-<!-- Dokument-Vorschau Modal (PDF.js Canvas / Bild / Fallback) -->
+<!-- Dokument-Vorschau Modal (Hi-DPI PDF.js Canvas / Bild / Fallback) -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -1021,6 +1027,7 @@
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
     let activePreviewBlobUrl = null;
+    let previewToken = 0;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -1306,7 +1313,7 @@
         container.appendChild(ul);
     }
 
-    // Downloads: Upload (Admin), Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download (alle)
+    // Downloads: Upload (Admin), Hi-DPI Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download (alle)
     function getTodayISO() {
         return formatDateISO(new Date());
     }
@@ -1345,6 +1352,7 @@
     }
 
     function closeDocPreviewModal() {
+        previewToken += 1;
         docPreviewModal.classList.remove('open');
         docPreviewBody.classList.remove('pdf-mode');
         docPreviewBody.innerHTML = '';
@@ -1380,6 +1388,7 @@
             URL.revokeObjectURL(blobUrl);
         }
 
+        const token = ++previewToken;
         docPreviewTitle.textContent = doc.title || doc.fileName || 'Vorschau';
         docPreviewBody.innerHTML = '';
         docPreviewBody.classList.remove('pdf-mode');
@@ -1400,7 +1409,7 @@
             const status = document.createElement('p');
             status.style.color = 'var(--text-muted)';
             status.style.fontSize = '0.9rem';
-            status.textContent = 'PDF wird geladen …';
+            status.textContent = 'PDF wird in hoher Auflösung gerendert …';
             docPreviewBody.appendChild(status);
 
             try {
@@ -1409,27 +1418,51 @@
 
                 const buffer = await blob.arrayBuffer();
                 const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+                if (token !== previewToken) return;
                 docPreviewBody.innerHTML = '';
 
+                const dpr = Math.min(window.devicePixelRatio || 1, 3.5);
                 const containerWidth = Math.max(280, docPreviewBody.clientWidth - 24);
+                const maxScale = pdf.numPages > 8 ? 3 : 4;
+
                 for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    if (token !== previewToken) return;
+
                     const page = await pdf.getPage(pageNum);
                     const unscaled = page.getViewport({ scale: 1 });
-                    const scale = Math.min(2, containerWidth / unscaled.width);
-                    const viewport = page.getViewport({ scale });
+                    const cssScale = containerWidth / unscaled.width;
+                    const renderScale = Math.min(maxScale, Math.max(2, cssScale * dpr));
+                    const viewport = page.getViewport({ scale: renderScale });
+
+                    const wrap = document.createElement('div');
+                    wrap.className = 'preview-pdf-page-wrap';
+
+                    if (pdf.numPages > 1) {
+                        const label = document.createElement('div');
+                        label.className = 'preview-pdf-page-label';
+                        label.textContent = `Seite ${pageNum} / ${pdf.numPages}`;
+                        wrap.appendChild(label);
+                    }
 
                     const canvas = document.createElement('canvas');
                     canvas.className = 'preview-pdf-page';
-                    canvas.width = Math.floor(viewport.width);
-                    canvas.height = Math.floor(viewport.height);
+                    canvas.width = Math.round(viewport.width);
+                    canvas.height = Math.round(viewport.height);
 
-                    const ctx = canvas.getContext('2d');
+                    const ctx = canvas.getContext('2d', { alpha: false });
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+
                     await page.render({ canvasContext: ctx, viewport }).promise;
-                    docPreviewBody.appendChild(canvas);
+                    if (token !== previewToken) return;
+
+                    wrap.appendChild(canvas);
+                    docPreviewBody.appendChild(wrap);
                 }
                 return;
             } catch (err) {
                 console.error('PDF.js render error:', err);
+                if (token !== previewToken) return;
             }
         }
 
