@@ -6,6 +6,7 @@
     <title>Vereinskalender</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         :root {
             --crest-blue: #0b5ba8;
@@ -531,9 +532,18 @@
             border: 1.5px solid var(--crest-border);
         }
         .modal.modal-preview { max-width: 920px; height: 85vh; display: flex; flex-direction: column; }
-        .preview-frame-wrap { flex: 1; min-height: 0; border: 1px solid var(--crest-border); border-radius: 10px; overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center; }
+        .preview-frame-wrap {
+            flex: 1; min-height: 0; border: 1px solid var(--crest-border); border-radius: 10px;
+            overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center;
+        }
+        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; }
         .preview-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
         .preview-frame-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .preview-pdf-page {
+            display: block; width: 100%; height: auto; margin: 0 auto 0.75rem;
+            background: #ffffff; box-shadow: 0 2px 10px rgba(8, 67, 125, 0.14); border-radius: 6px;
+        }
+        .preview-pdf-page:last-child { margin-bottom: 0; }
         .modal h2 { margin-bottom: 0.9rem; font-size: 1.12rem; color: var(--crest-dark); }
         .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
         .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
@@ -937,7 +947,7 @@
     </div>
 </div>
 
-<!-- Dokument-Vorschau Modal (Fallback / Inline) -->
+<!-- Dokument-Vorschau Modal (PDF.js Canvas / Bild / Fallback) -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -1296,7 +1306,7 @@
         container.appendChild(ul);
     }
 
-    // Downloads: Upload (Admin), Inline-Vorschau (Blob-URL + Modal-Fallback), Download (alle)
+    // Downloads: Upload (Admin), Inline-Vorschau (PDF.js Canvas / Bild / Fallback), Download (alle)
     function getTodayISO() {
         return formatDateISO(new Date());
     }
@@ -1336,6 +1346,7 @@
 
     function closeDocPreviewModal() {
         docPreviewModal.classList.remove('open');
+        docPreviewBody.classList.remove('pdf-mode');
         docPreviewBody.innerHTML = '';
         if (activePreviewBlobUrl) {
             URL.revokeObjectURL(activePreviewBlobUrl);
@@ -1345,7 +1356,7 @@
 
     document.getElementById('closeDocPreviewModal').addEventListener('click', closeDocPreviewModal);
 
-    function openDocumentPreview(doc) {
+    async function openDocumentPreview(doc) {
         if (!doc?.dataUrl) return;
         const blob = dataUrlToBlob(doc.dataUrl, doc.mimeType);
         if (!blob) return;
@@ -1355,35 +1366,82 @@
             activePreviewBlobUrl = null;
         }
 
-        const blobUrl = URL.createObjectURL(blob);
         const mime = (blob.type || doc.mimeType || '').toLowerCase();
-
-        // Auf Desktop im neuen Tab öffnen; auf Mobilgeräten direkt im Modal anzeigen, um erzwungene Downloads zu vermeiden
+        const isPdf = mime.includes('pdf') || /\.pdf$/i.test(doc.fileName || '');
         const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '');
-        if (!isMobile) {
+
+        if (!isMobile && isPdf) {
+            const blobUrl = URL.createObjectURL(blob);
             const win = window.open(blobUrl, '_blank', 'noopener');
             if (win) {
                 setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
                 return;
             }
+            URL.revokeObjectURL(blobUrl);
         }
 
-        activePreviewBlobUrl = blobUrl;
         docPreviewTitle.textContent = doc.title || doc.fileName || 'Vorschau';
         docPreviewBody.innerHTML = '';
+        docPreviewBody.classList.remove('pdf-mode');
+        docPreviewModal.classList.add('open');
 
         if (mime.startsWith('image/')) {
+            const blobUrl = URL.createObjectURL(blob);
+            activePreviewBlobUrl = blobUrl;
             const img = document.createElement('img');
             img.src = blobUrl;
             img.alt = doc.fileName || 'Vorschau';
             docPreviewBody.appendChild(img);
-        } else {
-            const iframe = document.createElement('iframe');
-            iframe.src = blobUrl;
-            iframe.title = doc.fileName || 'Dokumentvorschau';
-            docPreviewBody.appendChild(iframe);
+            return;
         }
-        docPreviewModal.classList.add('open');
+
+        if (isPdf && window.pdfjsLib) {
+            docPreviewBody.classList.add('pdf-mode');
+            const status = document.createElement('p');
+            status.style.color = 'var(--text-muted)';
+            status.style.fontSize = '0.9rem';
+            status.textContent = 'PDF wird geladen …';
+            docPreviewBody.appendChild(status);
+
+            try {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+                const buffer = await blob.arrayBuffer();
+                const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+                docPreviewBody.innerHTML = '';
+
+                const containerWidth = Math.max(280, docPreviewBody.clientWidth - 24);
+                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+                    const unscaled = page.getViewport({ scale: 1 });
+                    const scale = Math.min(2, containerWidth / unscaled.width);
+                    const viewport = page.getViewport({ scale });
+
+                    const canvas = document.createElement('canvas');
+                    canvas.className = 'preview-pdf-page';
+                    canvas.width = Math.floor(viewport.width);
+                    canvas.height = Math.floor(viewport.height);
+
+                    const ctx = canvas.getContext('2d');
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+                    docPreviewBody.appendChild(canvas);
+                }
+                return;
+            } catch (err) {
+                console.error('PDF.js render error:', err);
+            }
+        }
+
+        const info = document.createElement('div');
+        info.style.padding = '1rem';
+        info.style.textAlign = 'center';
+        info.style.color = 'var(--text-muted)';
+        info.innerHTML = `
+            <p style="margin-bottom:0.75rem;">Für diesen Dateityp ist keine Direktvorschau verfügbar.</p>
+            <a class="btn btn-primary" href="${doc.dataUrl}" download="${doc.fileName || 'dokument'}">Datei herunterladen</a>
+        `;
+        docPreviewBody.appendChild(info);
     }
 
     function renderDownloadsTab() {
