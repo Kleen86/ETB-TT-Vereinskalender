@@ -318,6 +318,14 @@
 
         /* Umfragen Tab */
         .polls-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 860px; }
+        .poll-checkbox-row {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            font-size: 0.86rem; font-weight: 700; color: var(--crest-dark); cursor: pointer;
+            margin-bottom: 0.75rem;
+        }
+        .poll-checkbox-row input[type="checkbox"] {
+            width: 17px; height: 17px; accent-color: var(--crest-blue); cursor: pointer;
+        }
         .poll-options-list { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.35rem; }
         .poll-option-input-row { display: flex; gap: 0.45rem; align-items: center; }
         .poll-option-input-row input {
@@ -342,17 +350,46 @@
         }
         .poll-status-pill.closed { background: #e2e8f0; color: #334155; border-color: #cbd5e1; }
         .poll-choices { display: flex; flex-direction: column; gap: 0.45rem; }
+        .poll-choice-row {
+            display: flex; align-items: stretch; gap: 0.45rem;
+        }
         .poll-choice-btn {
-            width: 100%; text-align: left; padding: 0.6rem 0.75rem; border-radius: 10px;
+            flex: 1; min-width: 0; text-align: left; padding: 0.6rem 0.75rem; border-radius: 10px;
             border: 1.5px solid var(--crest-border); background: #f8fbff; color: var(--text);
             cursor: pointer; transition: all 0.14s ease; display: flex; flex-direction: column; gap: 0.32rem;
         }
         .poll-choice-btn:hover:not(:disabled) { border-color: var(--crest-blue); background: var(--crest-soft); }
-        .poll-choice-btn.voted { border-color: var(--crest-blue); background: #e3f0fc; }
+        .poll-choice-btn.voted {
+            border-color: var(--heim-border);
+            background: var(--heim-bg);
+            color: var(--heim-text);
+        }
+        .poll-choice-btn.voted:hover:not(:disabled) {
+            border-color: #15803d;
+            background: #bbf7d0;
+        }
         .poll-choice-btn:disabled { cursor: default; }
         .poll-choice-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.89rem; font-weight: 700; }
         .poll-choice-bar-wrap { width: 100%; height: 7px; border-radius: 999px; background: #dce8f5; overflow: hidden; }
+        .poll-choice-btn.voted .poll-choice-bar-wrap { background: #bbf7d0; }
         .poll-choice-bar { height: 100%; background: var(--crest-blue); border-radius: 999px; transition: width 0.2s ease; }
+        .poll-choice-btn.voted .poll-choice-bar { background: var(--heim-border); }
+        .poll-voters-btn {
+            padding: 0.35rem 0.58rem;
+            border-radius: 9px;
+            border: 1px solid var(--crest-border);
+            background: #ffffff;
+            color: var(--crest-dark);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            align-self: center;
+            transition: all 0.14s ease;
+        }
+        .poll-voters-btn:hover { background: var(--crest-soft); border-color: var(--crest-blue); }
         .poll-card-footer {
             display: flex; justify-content: space-between; align-items: center;
             gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted);
@@ -653,6 +690,8 @@
             .training-actions { gap: 0.3rem; }
             .training-actions .btn { padding: 0.26rem 0.48rem; font-size: 0.73rem; }
             .modal.modal-preview { height: 92vh; padding: 1rem; }
+            .poll-choice-row { flex-direction: column; align-items: stretch; }
+            .poll-voters-btn { align-self: flex-end; }
         }
     </style>
 </head>
@@ -779,6 +818,10 @@
                                 <input type="time" id="pollEndTime" value="20:00" required>
                             </div>
                         </div>
+                        <label class="poll-checkbox-row" for="pollAllowMultiple">
+                            <input type="checkbox" id="pollAllowMultiple">
+                            <span>Mehrfachauswahl zulassen</span>
+                        </label>
                         <div class="form-group">
                             <label>Antwortmöglichkeiten</label>
                             <div class="poll-options-list" id="pollOptionsInputs"></div>
@@ -1248,6 +1291,7 @@
     let currentDate = new Date();
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
+    let activePollVotersModal = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
@@ -1666,6 +1710,98 @@
     });
 
     /* --- UMFRAGEN --- */
+    function normalizeUserPollVotes(rawVotes, uid) {
+        if (!rawVotes || !uid) return [];
+        const entry = rawVotes[uid];
+        if (!entry) return [];
+        if (typeof entry === 'string') return [entry];
+        if (Array.isArray(entry)) return entry.filter(Boolean);
+        if (typeof entry === 'object') {
+            return Object.entries(entry)
+                .filter(([, val]) => Boolean(val))
+                .map(([key]) => key);
+        }
+        return [];
+    }
+
+    function getVotersForPollOption(votesObj, optionId) {
+        const voters = [];
+        Object.entries(votesObj || {}).forEach(([uid, entry]) => {
+            let selectedIds = [];
+            if (typeof entry === 'string') selectedIds = [entry];
+            else if (Array.isArray(entry)) selectedIds = entry.filter(Boolean);
+            else if (entry && typeof entry === 'object') {
+                selectedIds = Object.entries(entry)
+                    .filter(([, val]) => Boolean(val))
+                    .map(([key]) => key);
+            }
+            if (!selectedIds.includes(optionId)) return;
+
+            const member = membersMap?.[uid];
+            const name = uid === currentUser?.uid
+                ? getCurrentUserDisplayName()
+                : (`${member?.firstName || ''} ${member?.lastName || ''}`.trim() || member?.email || 'Mitglied');
+            voters.push({ uid, name });
+        });
+        return voters;
+    }
+
+    function getTotalUniqueVoters(votesObj) {
+        const unique = new Set();
+        Object.entries(votesObj || {}).forEach(([uid, entry]) => {
+            if (!entry) return;
+            if (typeof entry === 'string') {
+                unique.add(uid);
+            } else if (Array.isArray(entry)) {
+                if (entry.some(Boolean)) unique.add(uid);
+            } else if (typeof entry === 'object') {
+                if (Object.values(entry).some(Boolean)) unique.add(uid);
+            }
+        });
+        return unique.size;
+    }
+
+    function renderPollVotersModal() {
+        if (!activePollVotersModal || !attendeesModal.classList.contains('open')) return;
+        const { pollId, optionId } = activePollVotersModal;
+        const poll = pollsList.find(p => p.id === pollId);
+        if (!poll) {
+            attendeesModal.classList.remove('open');
+            activePollVotersModal = null;
+            return;
+        }
+        const opt = poll.options?.[optionId];
+        const voters = getVotersForPollOption(poll.votes || {}, optionId);
+
+        attendeesModalTitle.textContent = `Abgestimmte Teilnehmer`;
+        attendeesModalMeta.innerHTML = `
+            <div><strong>${poll.question || 'Umfrage'}</strong></div>
+            <div>Antwort: ${opt?.label || optionId} · ${voters.length} ${voters.length === 1 ? 'Stimme' : 'Stimmen'}</div>
+        `;
+
+        attendeesModalList.innerHTML = '';
+        if (!voters.length) {
+            const empty = document.createElement('span');
+            empty.className = 'training-meta';
+            empty.textContent = 'Noch keine Stimmen für diese Antwort.';
+            attendeesModalList.appendChild(empty);
+        } else {
+            voters.forEach((v) => {
+                const chip = document.createElement('span');
+                chip.className = 'attendee-chip';
+                chip.textContent = v.name;
+                attendeesModalList.appendChild(chip);
+            });
+        }
+    }
+
+    function openPollVotersModal(pollId, optionId) {
+        activeAttendeesModalKey = null;
+        activePollVotersModal = { pollId, optionId };
+        attendeesModal.classList.add('open');
+        renderPollVotersModal();
+    }
+
     function renderPollOptionInputs() {
         const container = document.getElementById('pollOptionsInputs');
         const currentValues = Array.from(container.querySelectorAll('input')).map(i => i.value);
@@ -1707,6 +1843,7 @@
         const defaultEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
         document.getElementById('pollEndDate').value = formatDateISO(defaultEnd);
         document.getElementById('pollEndTime').value = '20:00';
+        document.getElementById('pollAllowMultiple').checked = false;
         renderPollOptionInputs();
     }
 
@@ -1732,6 +1869,7 @@
         const question = document.getElementById('pollQuestion').value.trim();
         const endDate = document.getElementById('pollEndDate').value;
         const endTime = document.getElementById('pollEndTime').value;
+        const allowMultiple = document.getElementById('pollAllowMultiple').checked;
         const inputs = Array.from(document.querySelectorAll('#pollOptionsInputs input'));
         const texts = inputs.map(i => i.value.trim()).filter(Boolean);
 
@@ -1765,6 +1903,7 @@
             await set(ref(db, `clubs/${clubId}/polls/${pollId}`), {
                 id: pollId,
                 question,
+                allowMultiple,
                 options,
                 votes: {},
                 endsAt,
@@ -1774,6 +1913,7 @@
             });
 
             document.getElementById('pollQuestion').value = '';
+            document.getElementById('pollAllowMultiple').checked = false;
             pollOptionCount = POLL_DEFAULT_OPTIONS;
             renderPollOptionInputs();
             setFeedback('pollFeedback', 'Umfrage erstellt.');
@@ -1785,11 +1925,26 @@
         }
     });
 
-    async function voteInPoll(poll, optionId) {
+    async function togglePollVote(poll, optionId) {
         if (!currentUser || !clubId) return;
         if (Date.now() >= (poll.endsAt || 0)) return;
+
+        const votes = poll.votes || {};
+        const currentSelection = normalizeUserPollVotes(votes, currentUser.uid);
+        const isAlreadySelected = currentSelection.includes(optionId);
+
+        let nextPayload = null;
+        if (poll.allowMultiple) {
+            const nextSet = new Set(currentSelection);
+            if (isAlreadySelected) nextSet.delete(optionId);
+            else nextSet.add(optionId);
+            nextPayload = nextSet.size ? Array.from(nextSet) : null;
+        } else {
+            nextPayload = isAlreadySelected ? null : optionId;
+        }
+
         try {
-            await set(ref(db, `clubs/${clubId}/polls/${poll.id}/votes/${currentUser.uid}`), optionId);
+            await set(ref(db, `clubs/${clubId}/polls/${poll.id}/votes/${currentUser.uid}`), nextPayload);
         } catch (err) {
             alert(`Abstimmen fehlgeschlagen (${err?.code || 'Firebase-Regeln prüfen'})`);
         }
@@ -1820,8 +1975,8 @@
         visiblePolls.forEach((poll) => {
             const isClosed = nowMs >= (poll.endsAt || 0);
             const votes = poll.votes || {};
-            const myVote = currentUser ? votes[currentUser.uid] : null;
-            const totalVotes = Object.keys(votes).length;
+            const mySelections = currentUser ? normalizeUserPollVotes(votes, currentUser.uid) : [];
+            const totalParticipants = getTotalUniqueVoters(votes);
 
             const card = document.createElement('div');
             card.className = 'poll-card' + (isClosed ? ' closed' : '');
@@ -1837,9 +1992,10 @@
             const endStr = poll.endsAt
                 ? new Date(poll.endsAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
                 : '';
+            const modeLabel = poll.allowMultiple ? 'Mehrfachauswahl' : 'Einzelauswahl';
             const meta = document.createElement('div');
             meta.className = 'poll-meta';
-            meta.textContent = `Von ${poll.createdByName || 'Mitglied'}${endStr ? ` · Ende: ${endStr} Uhr` : ''}`;
+            meta.textContent = `Von ${poll.createdByName || 'Mitglied'} · ${modeLabel}${endStr ? ` · Ende: ${endStr} Uhr` : ''}`;
             left.append(qEl, meta);
 
             const pill = document.createElement('span');
@@ -1854,20 +2010,24 @@
 
             const opts = Object.values(poll.options || {});
             opts.forEach((opt) => {
-                const count = Object.values(votes).filter(v => v === opt.id).length;
-                const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-                const isMyChoice = myVote === opt.id;
+                const voters = getVotersForPollOption(votes, opt.id);
+                const count = voters.length;
+                const pct = totalParticipants > 0 ? Math.round((count / totalParticipants) * 100) : 0;
+                const isMyChoice = mySelections.includes(opt.id);
+
+                const row = document.createElement('div');
+                row.className = 'poll-choice-row';
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'poll-choice-btn' + (isMyChoice ? ' voted' : '');
                 btn.disabled = isClosed;
-                btn.onclick = () => voteInPoll(poll, opt.id);
+                btn.onclick = () => togglePollVote(poll, opt.id);
 
                 const top = document.createElement('div');
                 top.className = 'poll-choice-top';
                 const labelSpan = document.createElement('span');
-                labelSpan.textContent = (isMyChoice ? '✓ ' : '') + (opt.label || '');
+                labelSpan.textContent = opt.label || '';
                 const countSpan = document.createElement('span');
                 countSpan.textContent = `${count} (${pct}%)`;
                 top.append(labelSpan, countSpan);
@@ -1880,14 +2040,23 @@
                 barWrap.appendChild(bar);
 
                 btn.append(top, barWrap);
-                choices.appendChild(btn);
+
+                const votersBtn = document.createElement('button');
+                votersBtn.type = 'button';
+                votersBtn.className = 'poll-voters-btn';
+                votersBtn.textContent = `Teilnehmer (${count})`;
+                votersBtn.title = 'Abgestimmte Teilnehmer anzeigen';
+                votersBtn.onclick = () => openPollVotersModal(poll.id, opt.id);
+
+                row.append(btn, votersBtn);
+                choices.appendChild(row);
             });
             card.appendChild(choices);
 
             const footer = document.createElement('div');
             footer.className = 'poll-card-footer';
             const totalSpan = document.createElement('span');
-            totalSpan.textContent = `${totalVotes} ${totalVotes === 1 ? 'Stimme' : 'Stimmen'}`;
+            totalSpan.textContent = `${totalParticipants} ${totalParticipants === 1 ? 'Teilnehmer' : 'Teilnehmer'}`;
             footer.appendChild(totalSpan);
 
             if (currentRole === 'admin' || poll.createdByUid === currentUser?.uid) {
@@ -2786,6 +2955,10 @@
     }
 
     function renderAttendeesModal() {
+        if (activePollVotersModal) {
+            renderPollVotersModal();
+            return;
+        }
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains('open')) return;
         const sess = findSessionByKey(activeAttendeesModalKey);
         if (!sess) {
@@ -2819,6 +2992,7 @@
     }
 
     function openAttendeesModal(session) {
+        activePollVotersModal = null;
         activeAttendeesModalKey = session.key;
         attendeesModal.classList.add('open');
         renderAttendeesModal();
@@ -2827,6 +3001,7 @@
     document.getElementById('closeAttendeesModal').addEventListener('click', () => {
         attendeesModal.classList.remove('open');
         activeAttendeesModalKey = null;
+        activePollVotersModal = null;
     });
 
     async function toggleAttendance(session) {
@@ -3904,6 +4079,8 @@
             membersMap = snap.val() || {};
             if (currentRole === 'admin') renderMembers(membersMap);
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
+            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            renderAttendeesModal();
         });
 
         onValue(bannedRef, (snap) => {
@@ -3923,6 +4100,7 @@
             pollsList = Object.values(data);
             await cleanupExpiredPolls();
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            renderAttendeesModal();
         });
 
         switchTab('club');
