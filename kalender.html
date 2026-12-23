@@ -97,7 +97,7 @@
         /* Kompakte Sidebar */
         .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
         .sidebar {
-            position: fixed; top: 0; left: 0; bottom: 0; width: 185px; max-width: 78vw;
+            position: fixed; top: 0; left: 0; bottom: 0; width: 210px; max-width: 82vw;
             background: var(--surface); z-index: 201; transform: translateX(-100%);
             transition: transform 0.22s ease; display: flex; flex-direction: column; padding: 0.85rem 0.65rem;
             overflow-y: auto; box-shadow: var(--shadow-md); border-right: 2px solid var(--crest-border);
@@ -116,6 +116,16 @@
         }
         .nav-item:hover { background: var(--crest-soft); }
         .nav-item.active { background: var(--crest-blue); color: #fff; }
+        .club-switcher {
+            margin-top: 0.35rem; padding-top: 0.55rem; border-top: 1px solid var(--crest-border);
+            display: flex; flex-direction: column; gap: 0.3rem;
+        }
+        .club-switcher label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); }
+        .club-switcher select {
+            width: 100%; padding: 0.45rem 0.5rem; border-radius: 8px;
+            border: 1px solid var(--crest-border); background: var(--crest-soft);
+            color: var(--crest-dark); font-size: 0.82rem; font-weight: 700;
+        }
         .sidebar-spacer { flex: 1; }
         .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
 
@@ -634,6 +644,10 @@
     <button type="button" class="nav-item" id="navCalendar">Kalender</button>
     <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
+    <div class="club-switcher hidden" id="clubSwitcherWrap">
+        <label for="clubSwitchSelect">Verein wechseln</label>
+        <select id="clubSwitchSelect"></select>
+    </div>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
@@ -905,7 +919,7 @@
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen</h2>
                     <p class="admin-note">
-                        Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und für diesen Verein gesperrt. Beim Anmelden erhält er den Hinweis, sich über „Registrieren“ für einen anderen Verein anzumelden. Registriert er sich für einen anderen Verein, wird die Sperre aufgehoben.
+                        Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und für diesen Verein gesperrt. Ist er noch in einem anderen Verein aktiv, wechselt sein aktiver Zugang dorthin; sonst erhält er beim Anmelden den Hinweis, sich über „Registrieren“ für einen anderen Verein anzumelden.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -1100,6 +1114,7 @@
     let clubId = null;
     let clubName = 'Verein';
     let currentRole = 'reader';
+    let userMemberships = {};
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
     let membersMap = {};
     let downloadsList = [];
@@ -1143,6 +1158,8 @@
     const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
     const navAdmin = document.getElementById('navAdmin');
+    const clubSwitcherWrap = document.getElementById('clubSwitcherWrap');
+    const clubSwitchSelect = document.getElementById('clubSwitchSelect');
 
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
     const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
@@ -1171,6 +1188,43 @@
     const docPreviewTitle = document.getElementById('docPreviewTitle');
     const docPreviewBody = document.getElementById('docPreviewBody');
     const previewDownloadBtn = document.getElementById('previewDownloadBtn');
+
+    function renderClubSwitcher() {
+        const entries = Object.entries(userMemberships || {});
+        if (entries.length <= 1) {
+            clubSwitcherWrap.classList.add('hidden');
+            clubSwitchSelect.innerHTML = '';
+            return;
+        }
+        clubSwitchSelect.innerHTML = '';
+        entries.forEach(([id, info]) => {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = info?.clubName || id;
+            if (id === clubId) opt.selected = true;
+            clubSwitchSelect.appendChild(opt);
+        });
+        clubSwitcherWrap.classList.remove('hidden');
+    }
+
+    clubSwitchSelect.addEventListener('change', async () => {
+        if (!currentUser) return;
+        const targetId = clubSwitchSelect.value;
+        if (!targetId || targetId === clubId) return;
+        const targetInfo = userMemberships[targetId] || {};
+        try {
+            await update(ref(db, `users/${currentUser.uid}`), {
+                clubId: targetId,
+                clubName: targetInfo.clubName || targetId,
+                role: targetInfo.role || 'reader',
+                bannedFromClub: null
+            });
+            window.location.reload();
+        } catch (err) {
+            console.error('Club switch error:', err);
+            clubSwitchSelect.value = clubId;
+        }
+    });
 
     function getTrainingKindLabel(isSpecial) {
         return isSpecial ? 'Sondertraining' : 'Regeltraining';
@@ -2705,14 +2759,14 @@
         }
     };
 
-    // Nutzer aus Verein entfernen & sperren (ohne Tarifwechsel / ohne Backend)
+    // Nutzer aus Verein entfernen & sperren (mit Multi-Verein-Fallback)
     async function banMemberFromClub(uid, member, btn) {
         if (currentRole !== 'admin' || !clubId) return;
         const email = member?.email || uid;
         const isSelf = uid === currentUser?.uid;
 
         const msg = isSelf
-            ? `Eigenen Zugang (${email}) wirklich aus „${clubName}“ entfernen und sperren? Du wirst danach abgemeldet.`
+            ? `Eigenen Zugang (${email}) wirklich aus „${clubName}“ entfernen und sperren?`
             : `Nutzer ${email} aus „${clubName}“ entfernen und für diesen Verein sperren?`;
         if (!confirm(msg)) return;
 
@@ -2733,25 +2787,54 @@
 
             await remove(ref(db, `clubs/${clubId}/members/${uid}`));
 
-            await update(ref(db, `users/${uid}`), {
-                clubId: null,
-                clubName: null,
-                role: null,
-                bannedFromClub: {
-                    active: true,
-                    clubId,
-                    clubName,
-                    bannedAt: nowIso
+            const targetUserSnap = await get(ref(db, `users/${uid}`));
+            const targetUserData = targetUserSnap.val() || {};
+            const remainingMemberships = { ...(targetUserData.memberships || {}) };
+            delete remainingMemberships[clubId];
+
+            const remainingEntries = Object.entries(remainingMemberships);
+            if (remainingEntries.length > 0) {
+                const [nextClubId, nextInfo] = remainingEntries[0];
+                const nextClubName = nextInfo?.clubName || nextClubId;
+                const nextRole = nextInfo?.role || 'reader';
+
+                await update(ref(db, `users/${uid}`), {
+                    memberships: remainingMemberships,
+                    [`memberships/${clubId}`]: null,
+                    clubId: nextClubId,
+                    clubName: nextClubName,
+                    role: nextRole,
+                    bannedFromClub: null
+                });
+
+                if (isSelf) {
+                    window.location.reload();
+                    return;
                 }
-            });
 
-            if (isSelf) {
-                await signOut(auth);
-                window.location.href = 'index.html';
-                return;
+                setFeedback('membersFeedback', `${email} wurde aus „${clubName}“ entfernt und gesperrt (bleibt in „${nextClubName}“ aktiv).`);
+            } else {
+                await update(ref(db, `users/${uid}`), {
+                    memberships: null,
+                    clubId: null,
+                    clubName: null,
+                    role: null,
+                    bannedFromClub: {
+                        active: true,
+                        clubId,
+                        clubName,
+                        bannedAt: nowIso
+                    }
+                });
+
+                if (isSelf) {
+                    await signOut(auth);
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                setFeedback('membersFeedback', `${email} wurde aus dem Verein entfernt und gesperrt.`);
             }
-
-            setFeedback('membersFeedback', `${email} wurde aus dem Verein entfernt und gesperrt.`);
         } catch (err) {
             console.error('Ban member error:', err);
             setFeedback('membersFeedback', `Sperren fehlgeschlagen: ${err?.code || err?.message || 'Firebase-Regeln prüfen'}`, true);
@@ -2779,7 +2862,10 @@
             });
             sel.onchange = async () => {
                 await set(ref(db, `clubs/${clubId}/members/${uid}/role`), sel.value);
-                await set(ref(db, `users/${uid}/role`), sel.value);
+                await update(ref(db, `users/${uid}/memberships/${clubId}`), { role: sel.value });
+                if (uid === currentUser?.uid) {
+                    await set(ref(db, `users/${uid}/role`), sel.value);
+                }
             };
             tdRole.appendChild(sel);
 
@@ -3216,6 +3302,14 @@
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         const mData = mSnap.val() || {};
         currentRole = mData.role || uData.role || 'reader';
+
+        userMemberships = { ...(uData.memberships || {}) };
+        userMemberships[clubId] = {
+            clubId,
+            clubName,
+            role: currentRole
+        };
+        renderClubSwitcher();
 
         profileData = {
             email: user.email || uData.email || '',
