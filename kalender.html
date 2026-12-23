@@ -432,12 +432,6 @@
 
         /* Downloads Tab */
         .downloads-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 900px; }
-        .download-upload-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 0.75rem;
-            align-items: end;
-        }
         .download-list { display: flex; flex-direction: column; gap: 0.6rem; }
         .download-item {
             display: flex;
@@ -754,30 +748,9 @@
                     <h2>Downloads</h2>
                     <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
                 </div>
+                <button type="button" class="btn btn-primary hidden" id="openUploadDownloadBtn">+ Dokument hochladen</button>
             </div>
             <div class="downloads-stack">
-                <div class="panel-card hidden" id="downloadUploadCard">
-                    <h2>Dokument hochladen (Admin)</h2>
-                    <form id="downloadUploadForm">
-                        <div class="download-upload-grid">
-                            <div class="field-group">
-                                <label for="downloadTitle">Bezeichnung</label>
-                                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
-                            </div>
-                            <div class="field-group">
-                                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
-                                <input type="date" id="downloadExpires" required>
-                            </div>
-                            <div class="field-group">
-                                <label for="downloadFile">Datei (max. 2 MB)</label>
-                                <input type="file" id="downloadFile" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="uploadDownloadBtn">Hochladen</button>
-                        </div>
-                        <div class="profile-feedback" id="downloadFeedback"></div>
-                    </form>
-                </div>
-
                 <div class="panel-card">
                     <h2>Verfügbare Dokumente</h2>
                     <div class="download-list" id="downloadsListContainer"></div>
@@ -1046,6 +1019,32 @@
             </section>
         </div>
     </main>
+</div>
+
+<!-- Dokument hochladen Modal -->
+<div class="modal-overlay" id="downloadUploadModal">
+    <div class="modal">
+        <h2>Dokument hochladen</h2>
+        <form id="downloadUploadForm">
+            <div class="form-group">
+                <label for="downloadTitle">Bezeichnung</label>
+                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="downloadExpires" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadFile">Datei (max. 2 MB)</label>
+                <input type="file" id="downloadFile" required>
+            </div>
+            <div class="profile-feedback" id="downloadFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeDownloadUploadModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="uploadDownloadBtn">Hochladen</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Umfrage erstellen Modal -->
@@ -1336,6 +1335,7 @@
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
     const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
 
+    const downloadUploadModal = document.getElementById('downloadUploadModal');
     const pollCreateModal = document.getElementById('pollCreateModal');
     const dayEventsModal = document.getElementById('dayEventsModal');
     const dayEventsModalTitle = document.getElementById('dayEventsModalTitle');
@@ -1854,8 +1854,9 @@
         if (e.target === pollCreateModal) closePollCreateModal();
     });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && pollCreateModal.classList.contains('open')) {
-            closePollCreateModal();
+        if (e.key === 'Escape') {
+            if (pollCreateModal.classList.contains('open')) closePollCreateModal();
+            if (downloadUploadModal.classList.contains('open')) closeDownloadUploadModal();
         }
     });
 
@@ -2364,9 +2365,26 @@
         docPreviewBody.appendChild(info);
     }
 
+    function openDownloadUploadModal() {
+        if (currentRole !== 'admin') return;
+        setFeedback('downloadFeedback', '');
+        downloadUploadModal.classList.add('open');
+        document.getElementById('downloadTitle').focus();
+    }
+
+    function closeDownloadUploadModal() {
+        downloadUploadModal.classList.remove('open');
+    }
+
+    document.getElementById('openUploadDownloadBtn').addEventListener('click', openDownloadUploadModal);
+    document.getElementById('closeDownloadUploadModal').addEventListener('click', closeDownloadUploadModal);
+    downloadUploadModal.addEventListener('click', (e) => {
+        if (e.target === downloadUploadModal) closeDownloadUploadModal();
+    });
+
     function renderDownloadsTab() {
-        const uploadCard = document.getElementById('downloadUploadCard');
-        uploadCard.classList.toggle('hidden', currentRole !== 'admin');
+        const uploadBtn = document.getElementById('openUploadDownloadBtn');
+        uploadBtn.classList.toggle('hidden', currentRole !== 'admin');
 
         const container = document.getElementById('downloadsListContainer');
         container.innerHTML = '';
@@ -2482,6 +2500,7 @@
             titleInput.value = '';
             fileInput.value = '';
             setFeedback('downloadFeedback', 'Dokument hochgeladen.');
+            closeDownloadUploadModal();
         } catch (err) {
             console.error('Download upload error:', err);
             setFeedback('downloadFeedback', `Upload fehlgeschlagen (${err?.code || err?.message || 'Fehler'})`, true);
@@ -4027,6 +4046,7 @@
         document.getElementById('roleBadge').textContent = currentRole === 'admin' ? 'Admin' : (currentRole === 'captain' ? 'Captain' : 'Leser');
 
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
+        document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', currentRole !== 'admin');
         navAdmin.classList.toggle('hidden', currentRole !== 'admin');
 
         initPollDefaults();
