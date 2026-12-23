@@ -459,6 +459,18 @@
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
 
+        /* Tagesübersicht-Modal (Leserecht) */
+        .day-modal-list { display: flex; flex-direction: column; gap: 0.55rem; }
+        .day-modal-item {
+            padding: 0.65rem 0.8rem; border-radius: 8px; border-left: 4px solid;
+            display: flex; flex-direction: column; gap: 0.25rem;
+        }
+        .day-modal-item-top {
+            display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
+            font-weight: 800; font-size: 0.9rem;
+        }
+        .day-modal-item-note { font-size: 0.8rem; opacity: 0.9; overflow-wrap: anywhere; }
+
         /* PDF-Export-Overlay */
         .pdf-export-wrapper {
             display: none; position: fixed; inset: 0; z-index: 9999;
@@ -730,11 +742,11 @@
                     </div>
                     <div class="field-group">
                         <label for="profileFirstName">Vorname</label>
-                        <input type="text" id="profileFirstName" placeholder="z. B. Bernd">
+                        <input type="text" id="profileFirstName" placeholder="z. B. Max">
                     </div>
                     <div class="field-group">
                         <label for="profileLastName">Nachname</label>
-                        <input type="text" id="profileLastName" placeholder="z. B. Kleen">
+                        <input type="text" id="profileLastName" placeholder="z. B. Mustermann">
                     </div>
                     <div class="field-group">
                         <label for="profileBirthDate">Geburtsdatum</label>
@@ -750,6 +762,30 @@
                 <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
                     <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
                     <span class="profile-feedback" id="profileFeedback"></span>
+                </div>
+            </form>
+        </div>
+
+        <div class="panel-card">
+            <h2>Passwort ändern</h2>
+            <form id="passwordForm">
+                <div class="profile-grid">
+                    <div class="field-group">
+                        <label for="currentPassword">Aktuelles Passwort</label>
+                        <input type="password" id="currentPassword" autocomplete="current-password" placeholder="Aktuelles Passwort" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="newPassword">Neues Passwort</label>
+                        <input type="password" id="newPassword" autocomplete="new-password" placeholder="Mind. 6 Zeichen" minlength="6" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="confirmPassword">Neues Passwort wiederholen</label>
+                        <input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Wiederholen" minlength="6" required>
+                    </div>
+                </div>
+                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="changePasswordBtn">Passwort ändern</button>
+                    <span class="profile-feedback" id="passwordFeedback"></span>
                 </div>
             </form>
         </div>
@@ -906,6 +942,18 @@
     </div>
 </div>
 
+<!-- Tagesübersicht Modal (Leserecht) -->
+<div class="modal-overlay" id="dayEventsModal">
+    <div class="modal">
+        <h2 id="dayEventsModalTitle">Termine</h2>
+        <div class="attendees-modal-meta" id="dayEventsModalMeta"></div>
+        <div class="day-modal-list" id="dayEventsModalList"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn" id="closeDayEventsModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
 <!-- Sondertraining Modal -->
 <div class="modal-overlay" id="trainingModal">
     <div class="modal">
@@ -990,7 +1038,7 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -1064,6 +1112,11 @@
     const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
     const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
 
+    const dayEventsModal = document.getElementById('dayEventsModal');
+    const dayEventsModalTitle = document.getElementById('dayEventsModalTitle');
+    const dayEventsModalMeta = document.getElementById('dayEventsModalMeta');
+    const dayEventsModalList = document.getElementById('dayEventsModalList');
+
     const attendeesModal = document.getElementById('attendeesModal');
     const attendeesModalTitle = document.getElementById('attendeesModalTitle');
     const attendeesModalMeta = document.getElementById('attendeesModalMeta');
@@ -1120,6 +1173,56 @@
     function canEditEvents() {
         return currentRole === 'admin' || currentRole === 'captain';
     }
+
+    function openDayEventsModal(isoDate) {
+        const dayEvents = getEventsForDate(isoDate);
+        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
+        dayEventsModalList.innerHTML = '';
+
+        if (!dayEvents.length) {
+            const empty = document.createElement('p');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
+            dayEventsModalList.appendChild(empty);
+        } else {
+            dayEvents.forEach((ev) => {
+                const item = document.createElement('div');
+                item.className = 'day-modal-item';
+                if (ev.type === 'Heim') item.classList.add('event-heim');
+                else if (ev.type === 'Auswärts') item.classList.add('event-auswaerts');
+                else item.classList.add('event-sperre');
+
+                const top = document.createElement('div');
+                top.className = 'day-modal-item-top';
+
+                const title = document.createElement('span');
+                title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
+
+                const time = document.createElement('span');
+                time.textContent = ev.time ? `${ev.time} Uhr` : '';
+
+                top.append(title, time);
+                item.appendChild(top);
+
+                if (ev.note) {
+                    const note = document.createElement('div');
+                    note.className = 'day-modal-item-note';
+                    note.textContent = ev.note;
+                    item.appendChild(note);
+                }
+
+                dayEventsModalList.appendChild(item);
+            });
+        }
+
+        dayEventsModal.classList.add('open');
+    }
+
+    document.getElementById('closeDayEventsModal').addEventListener('click', () => {
+        dayEventsModal.classList.remove('open');
+    });
 
     function getCurrentUserDisplayName() {
         const full = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
@@ -1228,6 +1331,66 @@
             console.error('Profile save error:', err);
             feedback.classList.add('error');
             feedback.textContent = `Fehler beim Speichern: ${err?.code || 'unbekannt'}`;
+        }
+    });
+
+    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+
+        const currentPasswordInput = document.getElementById('currentPassword');
+        const newPasswordInput = document.getElementById('newPassword');
+        const confirmPasswordInput = document.getElementById('confirmPassword');
+        const submitBtn = document.getElementById('changePasswordBtn');
+
+        const currentPassword = currentPasswordInput.value;
+        const newPassword = newPasswordInput.value;
+        const confirmPassword = confirmPasswordInput.value;
+
+        if (newPassword.length < 6) {
+            setFeedback('passwordFeedback', 'Das neue Passwort muss mindestens 6 Zeichen lang sein.', true);
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setFeedback('passwordFeedback', 'Die neuen Passwörter stimmen nicht überein.', true);
+            return;
+        }
+        if (newPassword === currentPassword) {
+            setFeedback('passwordFeedback', 'Das neue Passwort muss sich vom aktuellen Passwort unterscheiden.', true);
+            return;
+        }
+        if (!currentUser.email) {
+            setFeedback('passwordFeedback', 'Für dieses Konto ist keine E-Mail-Adresse hinterlegt.', true);
+            return;
+        }
+
+        submitBtn.disabled = true;
+        setFeedback('passwordFeedback', 'Passwort wird aktualisiert …');
+
+        try {
+            const credential = EmailAuthProvider.credential(currentUser.email, currentPassword);
+            await reauthenticateWithCredential(currentUser, credential);
+            await updatePassword(currentUser, newPassword);
+
+            currentPasswordInput.value = '';
+            newPasswordInput.value = '';
+            confirmPasswordInput.value = '';
+            setFeedback('passwordFeedback', 'Passwort erfolgreich geändert.');
+        } catch (err) {
+            console.error('Password change error:', err);
+            let msg = 'Passwort konnte nicht geändert werden.';
+            if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
+                msg = 'Das aktuelle Passwort ist nicht korrekt.';
+            } else if (err?.code === 'auth/weak-password') {
+                msg = 'Das neue Passwort ist zu schwach (mind. 6 Zeichen).';
+            } else if (err?.code === 'auth/too-many-requests') {
+                msg = 'Zu viele Versuche. Bitte warte einen Moment und versuche es erneut.';
+            } else if (err?.code === 'auth/requires-recent-login') {
+                msg = 'Bitte melde dich erneut an und versuche es dann noch einmal.';
+            }
+            setFeedback('passwordFeedback', msg, true);
+        } finally {
+            submitBtn.disabled = false;
         }
     });
 
@@ -1719,9 +1882,11 @@
             div.append(teamSpan, timeSpan);
         }
 
-        if (canEditEvents()) {
-            div.onclick = (e) => { e.stopPropagation(); openEditModal(ev); };
-        }
+        div.onclick = (e) => {
+            e.stopPropagation();
+            if (canEditEvents()) openEditModal(ev);
+            else openDayEventsModal(ev.date);
+        };
         return div;
     }
 
@@ -1795,7 +1960,10 @@
             cell.appendChild(num);
 
             getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, 'short')));
-            if (canEditEvents()) cell.onclick = () => openNewModal(iso);
+            cell.onclick = () => {
+                if (canEditEvents()) openNewModal(iso);
+                else openDayEventsModal(iso);
+            };
             grid.appendChild(cell);
         }
         container.appendChild(grid);
