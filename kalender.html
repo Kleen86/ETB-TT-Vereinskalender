@@ -129,7 +129,7 @@
         .sidebar-spacer { flex: 1; }
         .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
 
-        /* Reiterleiste unter dem Header (einzeilig, seitlich scrollbar) */
+        /* Reiterleiste unter dem Header */
         .subtabs-bar {
             background: rgba(255,255,255,0.95);
             border-bottom: 1px solid var(--crest-border);
@@ -381,7 +381,7 @@
         .download-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
         .download-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 
-        /* Zugriffsberechtigungen */
+        /* Zugriffsberechtigungen & Sperrliste */
         .table-wrap {
             width: 100%; overflow-x: auto; background: #ffffff;
             border: 1px solid var(--crest-border); border-radius: 10px;
@@ -485,7 +485,7 @@
         .event-auswaerts { background: var(--auswaerts-bg); border-color: var(--auswaerts-border); color: var(--auswaerts-text); }
         .event-sperre { background: var(--sperre-bg); border-color: var(--sperre-border); color: var(--sperre-text); }
 
-        /* Tagesübersicht-Modal (Leserecht) */
+        /* Tagesübersicht-Modal */
         .day-modal-list { display: flex; flex-direction: column; gap: 0.55rem; }
         .day-modal-item {
             padding: 0.65rem 0.8rem; border-radius: 8px; border-left: 4px solid;
@@ -575,7 +575,6 @@
             overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center;
         }
         .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; background: #e8eff7; }
-        .preview-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
         .preview-frame-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
         .preview-pdf-page-wrap { margin: 0 auto 0.85rem; }
         .preview-pdf-page-wrap:last-child { margin-bottom: 0; }
@@ -653,7 +652,7 @@
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
-<!-- ANSICHT 0: MEIN VEREIN (Startseite nach Login) -->
+<!-- ANSICHT 0: MEIN VEREIN -->
 <div id="clubViewWrapper">
     <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
         <div class="subtabs-inner">
@@ -916,23 +915,45 @@
             </section>
 
             <section id="adminPermissionsPanel" class="hidden">
-                <div class="panel-card">
-                    <h2>Zugriffsberechtigungen</h2>
-                    <p class="admin-note">
-                        Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und für diesen Verein gesperrt. Ist er noch in einem anderen Verein aktiv, wechselt sein aktiver Zugang dorthin; sonst erhält er beim Anmelden den Hinweis, sich über „Registrieren“ für einen anderen Verein anzumelden.
-                    </p>
-                    <div class="profile-feedback" id="membersFeedback"></div>
-                    <div class="table-wrap">
-                        <table class="members-table">
-                            <thead>
-                                <tr>
-                                    <th>Mitglied (E-Mail)</th>
-                                    <th>Rolle</th>
-                                    <th>Aktion</th>
-                                </tr>
-                            </thead>
-                            <tbody id="membersTableBody"></tbody>
-                        </table>
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Zugriffsberechtigungen</h2>
+                        <p class="admin-note">
+                            Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt. Andere Vereine werden nicht verändert.
+                        </p>
+                        <div class="profile-feedback" id="membersFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mitglied (E-Mail)</th>
+                                        <th>Rolle</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="membersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>Sperrliste</h2>
+                        <p class="admin-note">
+                            Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen; andere Vereine bleiben eigenständig und unverändert.
+                        </p>
+                        <div class="profile-feedback" id="bannedFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Gesperrter Nutzer (E-Mail / UID)</th>
+                                        <th>Gesperrt am</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bannedTableBody"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -995,7 +1016,7 @@
     </div>
 </div>
 
-<!-- Tagesübersicht Modal (Leserecht) -->
+<!-- Tagesübersicht Modal -->
 <div class="modal-overlay" id="dayEventsModal">
     <div class="modal">
         <h2 id="dayEventsModalTitle">Termine</h2>
@@ -1042,7 +1063,7 @@
     </div>
 </div>
 
-<!-- Teilnehmer-Zusatzfenster (nur Anzeige) -->
+<!-- Teilnehmer-Zusatzfenster -->
 <div class="modal-overlay" id="attendeesModal">
     <div class="modal">
         <h2 id="attendeesModalTitle">Teilnehmer</h2>
@@ -1066,7 +1087,7 @@
     </div>
 </div>
 
-<!-- Export Modal (3 Reports) -->
+<!-- Export Modal -->
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width:400px;">
         <h2>Exportieren</h2>
@@ -1117,6 +1138,7 @@
     let userMemberships = {};
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
     let membersMap = {};
+    let bannedUsersMap = {};
     let downloadsList = [];
     let teams = [];
     let halls = [];
@@ -1140,6 +1162,7 @@
     let eventsRef = null;
     let logoRef = null;
     let downloadsRef = null;
+    let bannedRef = null;
 
     const weekdayNames = {
         0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
@@ -1384,6 +1407,11 @@
         adminSchedulesPanel.classList.toggle('hidden', subTab !== 'schedules');
         adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
         updateHeaderTitle();
+
+        if (subTab === 'permissions' && currentRole === 'admin') {
+            renderMembers(membersMap);
+            renderBannedUsers(bannedUsersMap);
+        }
     }
 
     document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
@@ -2759,7 +2787,7 @@
         }
     };
 
-    // Nutzer aus Verein entfernen & sperren (mit Multi-Verein-Fallback)
+    // Nutzer aus eigenem Verein entfernen & auf Sperrliste setzen (andere Vereine bleiben unberührt)
     async function banMemberFromClub(uid, member, btn) {
         if (currentRole !== 'admin' || !clubId) return;
         const email = member?.email || uid;
@@ -2767,7 +2795,7 @@
 
         const msg = isSelf
             ? `Eigenen Zugang (${email}) wirklich aus „${clubName}“ entfernen und sperren?`
-            : `Nutzer ${email} aus „${clubName}“ entfernen und für diesen Verein sperren?`;
+            : `Nutzer ${email} aus „${clubName}“ entfernen und auf die Sperrliste setzen?`;
         if (!confirm(msg)) return;
 
         btn.disabled = true;
@@ -2781,6 +2809,11 @@
                 email,
                 clubId,
                 clubName,
+                role: member?.role || 'reader',
+                firstName: member?.firstName || '',
+                lastName: member?.lastName || '',
+                birthDate: member?.birthDate || '',
+                team: member?.team || '',
                 bannedAt: nowIso,
                 bannedByUid: currentUser.uid
             });
@@ -2799,11 +2832,10 @@
                 const nextRole = nextInfo?.role || 'reader';
 
                 await update(ref(db, `users/${uid}`), {
-                    memberships: remainingMemberships,
                     [`memberships/${clubId}`]: null,
-                    clubId: nextClubId,
-                    clubName: nextClubName,
-                    role: nextRole,
+                    clubId: targetUserData.clubId === clubId ? nextClubId : (targetUserData.clubId || nextClubId),
+                    clubName: targetUserData.clubId === clubId ? nextClubName : (targetUserData.clubName || nextClubName),
+                    role: targetUserData.clubId === clubId ? nextRole : (targetUserData.role || nextRole),
                     bannedFromClub: null
                 });
 
@@ -2812,10 +2844,10 @@
                     return;
                 }
 
-                setFeedback('membersFeedback', `${email} wurde aus „${clubName}“ entfernt und gesperrt (bleibt in „${nextClubName}“ aktiv).`);
+                setFeedback('membersFeedback', `${email} wurde aus „${clubName}“ entfernt und gesperrt (andere Vereine bleiben erhalten).`);
             } else {
                 await update(ref(db, `users/${uid}`), {
-                    memberships: null,
+                    [`memberships/${clubId}`]: null,
                     clubId: null,
                     clubName: null,
                     role: null,
@@ -2833,13 +2865,119 @@
                     return;
                 }
 
-                setFeedback('membersFeedback', `${email} wurde aus dem Verein entfernt und gesperrt.`);
+                setFeedback('membersFeedback', `${email} wurde aus „${clubName}“ entfernt und gesperrt.`);
             }
         } catch (err) {
             console.error('Ban member error:', err);
             setFeedback('membersFeedback', `Sperren fehlgeschlagen: ${err?.code || err?.message || 'Firebase-Regeln prüfen'}`, true);
             btn.disabled = false;
         }
+    }
+
+    // Nutzer von der Sperrliste entfernen & direkt in den eigenen Verein zurückführen
+    async function restoreBannedMemberToClub(uid, banEntry, btn) {
+        if (currentRole !== 'admin' || !clubId) return;
+        const email = banEntry?.email || uid;
+        if (!confirm(`Nutzer ${email} entsperren und direkt in „${clubName}“ zurückführen? Andere Vereine bleiben unverändert.`)) {
+            return;
+        }
+
+        btn.disabled = true;
+        setFeedback('bannedFeedback', `Stelle Zugang für ${email} wieder her …`);
+
+        try {
+            const nowIso = new Date().toISOString();
+            const targetUserSnap = await get(ref(db, `users/${uid}`));
+            const targetUserData = targetUserSnap.val() || {};
+
+            const restoredRole =
+                targetUserData.memberships?.[clubId]?.role ||
+                banEntry?.role ||
+                'reader';
+
+            // 1. Nur im eigenen Verein entsperren & als Mitglied wiederherstellen
+            await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
+            await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                uid,
+                email: targetUserData.email || email,
+                role: restoredRole,
+                firstName: targetUserData.firstName || banEntry?.firstName || '',
+                lastName: targetUserData.lastName || banEntry?.lastName || '',
+                birthDate: targetUserData.birthDate || banEntry?.birthDate || '',
+                team: targetUserData.team || banEntry?.team || '',
+                joinedAt: nowIso
+            });
+
+            // 2. Andere Mitgliedschaften behalten; aktiven Verein auf diesen Verein setzen
+            const nextMemberships = {
+                ...(targetUserData.memberships || {}),
+                [clubId]: { clubId, clubName, role: restoredRole }
+            };
+
+            await update(ref(db, `users/${uid}`), {
+                email: targetUserData.email || email,
+                clubId,
+                clubName,
+                role: restoredRole,
+                memberships: nextMemberships,
+                bannedFromClub: null,
+                updatedAt: nowIso
+            });
+
+            setFeedback('bannedFeedback', `${email} wurde entsperrt und in „${clubName}“ zurückgeführt.`);
+        } catch (err) {
+            console.error('Restore banned member error:', err);
+            setFeedback('bannedFeedback', `Wiederherstellen fehlgeschlagen: ${err?.code || err?.message || 'Firebase-Regeln prüfen'}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    function renderBannedUsers(bannedObj) {
+        const tbody = document.getElementById('bannedTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        const entries = Object.entries(bannedObj || {});
+        if (!entries.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 3;
+            td.style.color = 'var(--text-muted)';
+            td.textContent = 'Keine gesperrten Nutzer für diesen Verein.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement('tr');
+
+            const tdUser = document.createElement('td');
+            const fullName = `${entry?.firstName || ''} ${entry?.lastName || ''}`.trim();
+            if (fullName && entry?.email) tdUser.textContent = `${fullName} (${entry.email})`;
+            else if (entry?.email) tdUser.textContent = `${entry.email} (${uid})`;
+            else tdUser.textContent = uid;
+
+            const tdDate = document.createElement('td');
+            tdDate.textContent = entry?.bannedAt
+                ? new Date(entry.bannedAt).toLocaleDateString('de-DE')
+                : '–';
+
+            const tdActions = document.createElement('td');
+            const wrap = document.createElement('div');
+            wrap.className = 'member-actions-cell';
+
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.className = 'btn btn-success member-delete-btn';
+            restoreBtn.textContent = 'Entsperren & zurückführen';
+            restoreBtn.onclick = () => restoreBannedMemberToClub(uid, entry || {}, restoreBtn);
+
+            wrap.appendChild(restoreBtn);
+            tdActions.appendChild(wrap);
+            tr.append(tdUser, tdDate, tdActions);
+            tbody.appendChild(tr);
+        });
     }
 
     function renderMembers(membersObj) {
@@ -3339,6 +3477,7 @@
         eventsRef = ref(db, `clubs/${clubId}/events`);
         logoRef = ref(db, `clubs/${clubId}/logo`);
         downloadsRef = ref(db, `clubs/${clubId}/downloads`);
+        bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
 
         onValue(teamsRef, (snapshot) => {
             const data = snapshot.val();
@@ -3373,6 +3512,11 @@
             membersMap = snap.val() || {};
             if (currentRole === 'admin') renderMembers(membersMap);
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
+        });
+
+        onValue(bannedRef, (snap) => {
+            bannedUsersMap = snap.val() || {};
+            if (currentRole === 'admin') renderBannedUsers(bannedUsersMap);
         });
 
         onValue(downloadsRef, async (snap) => {
