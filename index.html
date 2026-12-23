@@ -367,7 +367,8 @@
                     [`memberships/${targetClubId}`]: {
                         clubId: targetClubId,
                         clubName: targetClubName,
-                        role
+                        role,
+                        team: mData.team || ""
                     }
                 });
 
@@ -405,9 +406,16 @@
                     return;
                 }
 
+                const existingMembership = prevUser.memberships?.[clubId] || {};
                 const memberships = {
                     ...(prevUser.memberships || {}),
-                    [clubId]: { clubId, clubName, role: assignedRole }
+                    [clubId]: {
+                        ...existingMembership,
+                        clubId,
+                        clubName,
+                        role: assignedRole,
+                        team: existingMembership.team || ""
+                    }
                 };
 
                 await set(ref(db, `users/${uid}`), {
@@ -420,7 +428,7 @@
                     firstName: prevUser.firstName || "",
                     lastName: prevUser.lastName || "",
                     birthDate: prevUser.birthDate || "",
-                    team: "",
+                    team: prevUser.team || "",
                     createdAt: prevUser.createdAt || new Date().toISOString(),
                     updatedAt: new Date().toISOString()
                 });
@@ -435,7 +443,7 @@
                     firstName: prevUser.firstName || "",
                     lastName: prevUser.lastName || "",
                     birthDate: prevUser.birthDate || "",
-                    team: "",
+                    team: existingMembership.team || "",
                     joinedAt: new Date().toISOString()
                 });
 
