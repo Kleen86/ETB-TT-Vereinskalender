@@ -75,6 +75,50 @@
             font-size: 0.95rem; background: var(--crest-soft); color: var(--text);
         }
         input:focus, select:focus { outline: 2px solid var(--crest-blue); background: #ffffff; }
+
+        /* Suchfeld für vorhandene Vereine */
+        .club-search-wrap { position: relative; }
+        .club-search-wrap input[type="text"] { width: 100%; }
+        .club-search-results {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid var(--crest-border);
+            border-radius: 10px;
+            box-shadow: var(--shadow-md);
+            max-height: 210px;
+            overflow-y: auto;
+            z-index: 60;
+            display: none;
+        }
+        .club-search-results.open { display: block; }
+        .club-search-item {
+            width: 100%;
+            text-align: left;
+            padding: 0.62rem 0.8rem;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: block;
+            border-bottom: 1px solid var(--crest-soft);
+        }
+        .club-search-item:last-child { border-bottom: none; }
+        .club-search-item:hover, .club-search-item:focus {
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            outline: none;
+        }
+        .club-search-empty {
+            padding: 0.65rem 0.8rem;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+        }
+
         .btn-submit {
             width: 100%; padding: 0.75rem; border: none; border-radius: 10px;
             background: var(--header-gradient); color: #ffffff; font-weight: 700; font-size: 1rem;
@@ -249,9 +293,13 @@
                 </select>
             </div>
             <div class="form-group" id="existingClubGroup">
-                <label for="regExistingClub">Vorhandener Verein</label>
-                <select id="regExistingClub"></select>
-                <span class="hint">Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
+                <label for="regExistingClubSearch">Vorhandener Verein</label>
+                <div class="club-search-wrap" id="clubSearchWrap">
+                    <input type="text" id="regExistingClubSearch" placeholder="Vereinsname eingeben (ab 2 Buchstaben) …" autocomplete="off">
+                    <input type="hidden" id="regExistingClub">
+                    <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
+                </div>
+                <span class="hint">Tippe mindestens 2 Buchstaben ein und wähle deinen Verein aus den Vorschlägen. Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
@@ -478,6 +526,9 @@
     const existingClubGroup = document.getElementById('existingClubGroup');
     const newClubGroup = document.getElementById('newClubGroup');
     const regExistingClub = document.getElementById('regExistingClub');
+    const regExistingClubSearch = document.getElementById('regExistingClubSearch');
+    const clubSearchResults = document.getElementById('clubSearchResults');
+    const clubSearchWrap = document.getElementById('clubSearchWrap');
 
     const resetModal = document.getElementById('resetModal');
     const resetPasswordForm = document.getElementById('resetPasswordForm');
@@ -644,6 +695,54 @@
         }
     });
 
+    /* Suchfeld-Logik für vorhandene Vereine (ab 2 Buchstaben) */
+    function renderClubSearchResults(query) {
+        const q = (query || '').trim().toLowerCase();
+        clubSearchResults.innerHTML = '';
+
+        if (q.length < 2) {
+            clubSearchResults.classList.remove('open');
+            return;
+        }
+
+        const matches = clubsList.filter(c => c.name.toLowerCase().includes(q));
+        if (!matches.length) {
+            clubSearchResults.innerHTML = '<div class="club-search-empty">Keine passenden Vereine gefunden</div>';
+        } else {
+            matches.forEach((club) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'club-search-item';
+                btn.setAttribute('role', 'option');
+                btn.textContent = club.name;
+                btn.addEventListener('click', () => {
+                    regExistingClubSearch.value = club.name;
+                    regExistingClub.value = club.id;
+                    clubSearchResults.classList.remove('open');
+                });
+                clubSearchResults.appendChild(btn);
+            });
+        }
+        clubSearchResults.classList.add('open');
+    }
+
+    regExistingClubSearch.addEventListener('input', () => {
+        regExistingClub.value = '';
+        renderClubSearchResults(regExistingClubSearch.value);
+    });
+
+    regExistingClubSearch.addEventListener('focus', () => {
+        if (regExistingClubSearch.value.trim().length >= 2 && !regExistingClub.value) {
+            renderClubSearchResults(regExistingClubSearch.value);
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!clubSearchWrap.contains(e.target)) {
+            clubSearchResults.classList.remove('open');
+        }
+    });
+
     function rebuildClubsView() {
         const mergedIds = new Set([
             ...Object.keys(directoryRaw || {}),
@@ -669,22 +768,15 @@
 
         clubsList = combined.filter(c => c.status === 'approved');
 
-        regExistingClub.innerHTML = '';
-        if (!clubsList.length) {
-            const opt = document.createElement('option');
-            opt.value = '';
-            opt.textContent = 'Keine freigegebenen Vereine vorhanden';
-            regExistingClub.appendChild(opt);
-        } else {
-            clubsList.forEach((c) => {
-                const opt = document.createElement('option');
-                opt.value = c.id;
-                opt.textContent = c.name;
-                regExistingClub.appendChild(opt);
-            });
-            if (prevSelected && clubsList.some(c => c.id === prevSelected)) {
-                regExistingClub.value = prevSelected;
+        if (prevSelected) {
+            const stillExists = clubsList.find(c => c.id === prevSelected);
+            if (!stillExists) {
+                regExistingClub.value = '';
             }
+        }
+
+        if (clubSearchResults.classList.contains('open')) {
+            renderClubSearchResults(regExistingClubSearch.value);
         }
 
         if (isPlatformAdminSession && platformDashboardModal.classList.contains('open')) {
@@ -725,6 +817,7 @@
         existingClubGroup.style.display = isNew ? 'none' : 'flex';
         newClubGroup.style.display = isNew ? 'flex' : 'none';
         document.getElementById('regNewClubName').required = isNew;
+        clubSearchResults.classList.remove('open');
     });
 
     tabLogin.addEventListener('click', switchToLoginTab);
@@ -1191,7 +1284,7 @@
                 assignedRole = 'admin';
             } else {
                 targetClubId = regExistingClub.value;
-                if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein auswählen.');
+                if (!targetClubId) throw new Error('Bitte mindestens 2 Buchstaben eingeben und einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
                 assignedRole = 'reader';
