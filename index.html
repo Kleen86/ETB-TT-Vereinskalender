@@ -727,7 +727,9 @@
     }
 
     regExistingClubSearch.addEventListener('input', () => {
-        regExistingClub.value = '';
+        const typed = regExistingClubSearch.value.trim().toLowerCase();
+        const exact = clubsList.find(c => c.name.toLowerCase() === typed);
+        regExistingClub.value = exact ? exact.id : '';
         renderClubSearchResults(regExistingClubSearch.value);
     });
 
@@ -773,6 +775,10 @@
             if (!stillExists) {
                 regExistingClub.value = '';
             }
+        } else if (regExistingClubSearch.value.trim()) {
+            const typed = regExistingClubSearch.value.trim().toLowerCase();
+            const exact = clubsList.find(c => c.name.toLowerCase() === typed);
+            if (exact) regExistingClub.value = exact.id;
         }
 
         if (clubSearchResults.classList.contains('open')) {
@@ -1283,7 +1289,9 @@
                 targetClubId = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
                 assignedRole = 'admin';
             } else {
-                targetClubId = regExistingClub.value;
+                const typedName = regExistingClubSearch.value.trim().toLowerCase();
+                const exactMatch = clubsList.find(c => c.name.toLowerCase() === typedName);
+                targetClubId = regExistingClub.value || exactMatch?.id || '';
                 if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
@@ -1295,7 +1303,7 @@
             try {
                 cred = await createUserWithEmailAndPassword(auth, email, password);
             } catch (authErr) {
-                if (authErr.code === 'auth/email-already-in-use' && isNewClub) {
+                if (authErr.code === 'auth/email-already-in-use') {
                     cred = await signInWithEmailAndPassword(auth, email, password);
                     isExistingAccount = true;
                 } else {
@@ -1330,12 +1338,15 @@
                 });
 
                 if (isExistingAccount) {
-                    await update(ref(db, `users/${uid}/memberships/${targetClubId}`), {
-                        clubId: targetClubId,
-                        clubName: targetClubName,
-                        role: 'admin',
-                        status: 'pending',
-                        team: ''
+                    await update(ref(db, `users/${uid}`), {
+                        email,
+                        [`memberships/${targetClubId}`]: {
+                            clubId: targetClubId,
+                            clubName: targetClubName,
+                            role: 'admin',
+                            status: 'pending',
+                            team: ''
+                        }
                     });
                 } else {
                     await set(ref(db, `users/${uid}`), {
@@ -1370,7 +1381,7 @@
                 throw new Error(`Dein Zugang für „${targetClubName}“ wurde gesperrt.`);
             }
 
-            // Neues Mitglied wartet auf Freigabe durch Vereins-Admin
+            // Neues Mitglied bzw. Zweitverein wartet auf Freigabe durch Vereins-Admin
             await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
                 email,
                 role: assignedRole,
@@ -1378,22 +1389,40 @@
                 joinedAt: nowIso
             });
 
-            await set(ref(db, `users/${uid}`), {
-                email,
-                clubId: targetClubId,
-                clubName: targetClubName,
-                role: assignedRole,
-                memberships: {
-                    [targetClubId]: {
+            if (isExistingAccount) {
+                const existingUserSnap = await get(ref(db, `users/${uid}`));
+                const existingUser = existingUserSnap.val() || {};
+                await update(ref(db, `users/${uid}`), {
+                    email,
+                    clubId: existingUser.clubId || targetClubId,
+                    clubName: existingUser.clubName || targetClubName,
+                    role: existingUser.role || assignedRole,
+                    [`memberships/${targetClubId}`]: {
                         clubId: targetClubId,
                         clubName: targetClubName,
                         role: assignedRole,
                         status: 'pending',
                         team: ''
                     }
-                },
-                createdAt: nowIso
-            });
+                });
+            } else {
+                await set(ref(db, `users/${uid}`), {
+                    email,
+                    clubId: targetClubId,
+                    clubName: targetClubName,
+                    role: assignedRole,
+                    memberships: {
+                        [targetClubId]: {
+                            clubId: targetClubId,
+                            clubName: targetClubName,
+                            role: assignedRole,
+                            status: 'pending',
+                            team: ''
+                        }
+                    },
+                    createdAt: nowIso
+                });
+            }
 
             await signOut(auth);
             isSubmitting = false;
