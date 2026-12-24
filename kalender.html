@@ -364,6 +364,59 @@
             overflow: hidden; box-shadow: var(--shadow-sm);
         }
 
+        /* Anstehende Termine Liste */
+        .upcoming-card {
+            background: var(--surface);
+            border-radius: 14px;
+            border: 1.5px solid var(--crest-border);
+            padding: 1.15rem;
+            box-shadow: var(--shadow-sm);
+            max-width: 860px;
+        }
+        .upcoming-hint {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0.9rem;
+            font-weight: 600;
+        }
+        .upcoming-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        .upcoming-item {
+            padding: 0.75rem 0.9rem;
+            border-radius: 10px;
+            border-left: 4px solid;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .upcoming-item-main {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            min-width: 0;
+        }
+        .upcoming-item-title {
+            font-weight: 800;
+            font-size: 0.95rem;
+            overflow-wrap: anywhere;
+        }
+        .upcoming-item-note {
+            font-size: 0.82rem;
+            opacity: 0.9;
+            overflow-wrap: anywhere;
+        }
+        .upcoming-item-meta {
+            font-weight: 700;
+            font-size: 0.86rem;
+            white-space: nowrap;
+        }
+
         /* Einstellungs- & Administrations-Ansichten */
         .page-stack { display: flex; flex-direction: column; gap: 1rem; max-width: 860px; }
         .panel-card {
@@ -894,7 +947,7 @@
         <button class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
     <button type="button" class="nav-item active" id="navClub">Mein Verein</button>
-    <button type="button" class="nav-item" id="navCalendar">Kalender</button>
+    <button type="button" class="nav-item" id="navCalendar">Termine</button>
     <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
     <div class="club-switcher hidden" id="clubSwitcherWrap">
@@ -969,37 +1022,55 @@
     </main>
 </div>
 
-<!-- ANSICHT 1: KALENDER -->
+<!-- ANSICHT 1: TERMINE -->
 <div id="calendarViewWrapper" class="hidden">
-    <div class="toolbar">
-        <div class="toolbar-group">
-            <button class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
-            <button class="btn" id="exportBtn">Export</button>
+    <nav class="subtabs-bar" aria-label="Bereiche Termine">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
+            <button type="button" class="subtab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
         </div>
-        <div class="toolbar-group">
-            <button class="btn" id="prevBtn">◀</button>
-            <button class="btn" id="todayBtn">Heute</button>
-            <button class="btn" id="nextBtn">▶</button>
-            <span class="nav-title" id="periodLabel"></span>
-        </div>
-        <div class="toolbar-group">
-            <button type="button" class="btn view-btn" data-view="day">Tag</button>
-            <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
-            <button type="button" class="btn view-btn" data-view="month">Monat</button>
-        </div>
-    </div>
+    </nav>
 
-    <div class="legend">
-        <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
-    </div>
+    <section id="upcomingEventsPanel">
+        <main>
+            <div class="upcoming-card">
+                <p class="upcoming-hint">Dies sind die anstehenden Termine.</p>
+                <ul class="upcoming-list" id="upcomingEventsList"></ul>
+            </div>
+        </main>
+    </section>
 
-    <main>
-        <div class="calendar-card" id="calendarExportArea">
-            <div id="calendarContainer"></div>
+    <section id="calendarGridPanel" class="hidden">
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
+                <button class="btn" id="exportBtn">Export</button>
+            </div>
+            <div class="toolbar-group">
+                <button class="btn" id="prevBtn">◀</button>
+                <button class="btn" id="todayBtn">Heute</button>
+                <button class="btn" id="nextBtn">▶</button>
+                <span class="nav-title" id="periodLabel"></span>
+            </div>
+            <div class="toolbar-group">
+                <button type="button" class="btn view-btn" data-view="day">Tag</button>
+                <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
+                <button type="button" class="btn view-btn" data-view="month">Monat</button>
+            </div>
         </div>
-    </main>
+
+        <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
+        </div>
+
+        <main>
+            <div class="calendar-card" id="calendarExportArea">
+                <div id="calendarContainer"></div>
+            </div>
+        </main>
+    </section>
 </div>
 
 <!-- ANSICHT 2: EINSTELLUNGEN -->
@@ -1512,6 +1583,7 @@
     let currentView = 'week';
     let activeTab = 'club';
     let activeClubSubTab = 'training';
+    let activeCalendarSubTab = 'upcoming';
     let activeAdminSubTab = 'club';
     let currentDate = new Date();
     let draggedTeamIndex = null;
@@ -1545,6 +1617,8 @@
     const sidebarOverlay = document.getElementById('sidebarOverlay');
     const clubViewWrapper = document.getElementById('clubViewWrapper');
     const calendarViewWrapper = document.getElementById('calendarViewWrapper');
+    const upcomingEventsPanel = document.getElementById('upcomingEventsPanel');
+    const calendarGridPanel = document.getElementById('calendarGridPanel');
     const settingsViewWrapper = document.getElementById('settingsViewWrapper');
     const adminViewWrapper = document.getElementById('adminViewWrapper');
     const navClub = document.getElementById('navClub');
@@ -1830,6 +1904,10 @@
             else if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
             else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
             else suffix = 'Mein Verein · Training';
+        } else if (activeTab === 'calendar') {
+            suffix = activeCalendarSubTab === 'calendar'
+                ? 'Termine · Kalender'
+                : 'Termine · Anstehende Termine';
         } else if (activeTab === 'settings') suffix = 'Einstellungen';
         else if (activeTab === 'admin') {
             if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthallen';
@@ -1840,6 +1918,84 @@
         document.title = `${cleanClub} – ${suffix}`;
         document.getElementById('headerTitle').textContent = cleanClub;
         document.getElementById('headerSubtitle').textContent = suffix;
+    }
+
+    function switchCalendarSubTab(subTab) {
+        activeCalendarSubTab = subTab === 'calendar' ? 'calendar' : 'upcoming';
+        document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.calendarTab === activeCalendarSubTab);
+        });
+        upcomingEventsPanel.classList.toggle('hidden', activeCalendarSubTab !== 'upcoming');
+        calendarGridPanel.classList.toggle('hidden', activeCalendarSubTab !== 'calendar');
+        updateHeaderTitle();
+
+        if (activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+        else render();
+    }
+
+    document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab));
+    });
+
+    function renderUpcomingEvents() {
+        const list = document.getElementById('upcomingEventsList');
+        if (!list) return;
+        list.innerHTML = '';
+
+        const now = new Date();
+        const startISO = formatDateISO(now);
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+        const endISO = formatDateISO(endDate);
+
+        const upcoming = events
+            .filter(ev => ev && ev.date && ev.date >= startISO && ev.date <= endISO)
+            .slice()
+            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''))
+            .slice(0, 5);
+
+        if (!upcoming.length) {
+            const empty = document.createElement('li');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Keine anstehenden Termine in den nächsten 30 Tagen.';
+            list.appendChild(empty);
+            return;
+        }
+
+        upcoming.forEach((ev) => {
+            const li = document.createElement('li');
+            li.className = 'upcoming-item';
+            if (ev.type === 'Heim') li.classList.add('event-heim');
+            else if (ev.type === 'Auswärts') li.classList.add('event-auswaerts');
+            else li.classList.add('event-sperre');
+
+            const main = document.createElement('div');
+            main.className = 'upcoming-item-main';
+
+            const title = document.createElement('div');
+            title.className = 'upcoming-item-title';
+            title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
+            main.appendChild(title);
+
+            if (ev.note) {
+                const note = document.createElement('div');
+                note.className = 'upcoming-item-note';
+                note.textContent = ev.note;
+                main.appendChild(note);
+            }
+
+            const meta = document.createElement('div');
+            meta.className = 'upcoming-item-meta';
+            meta.textContent = `${formatDateDE(ev.date)}${ev.time ? ` · ${ev.time} Uhr` : ''}`;
+
+            li.append(main, meta);
+            li.style.cursor = 'pointer';
+            li.onclick = () => {
+                if (canEditEvents()) openEditModal(ev);
+                else openDayEventsModal(ev.date);
+            };
+            list.appendChild(li);
+        });
     }
 
     function switchClubSubTab(subTab) {
@@ -1912,6 +2068,7 @@
         updateHeaderTitle();
         toggleSidebar(false);
         if (tab === 'club') switchClubSubTab(activeClubSubTab);
+        else if (tab === 'calendar') switchCalendarSubTab(activeCalendarSubTab);
         else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
     }
 
@@ -4647,6 +4804,7 @@
             const data = snapshot.val();
             events = data ? Object.values(data) : [];
             render();
+            if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
         });
         onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
 
@@ -4692,6 +4850,7 @@
 
         switchTab('club');
         render();
+        renderUpcomingEvents();
     });
 </script>
 </body>
