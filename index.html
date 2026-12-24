@@ -13,11 +13,14 @@
             --crest-border: #c5dcf2;
             --text: #0c2d4e;
             --text-muted: #547291;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
             --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
         body {
-            background: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 55%, var(--crest-mid) 100%);
+            background: var(--header-gradient);
             min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; color: var(--text);
             position: relative;
         }
@@ -32,14 +35,14 @@
             font-size: 0.75rem;
             font-weight: 700;
             color: #ffffff;
-            background: rgba(8, 67, 125, 0.65);
+            background: var(--header-gradient);
             border: 1px solid rgba(255, 255, 255, 0.45);
             border-radius: 999px;
             cursor: pointer;
             backdrop-filter: blur(4px);
             transition: background 0.15s ease;
         }
-        .platform-admin-btn:hover { background: rgba(8, 67, 125, 0.95); }
+        .platform-admin-btn:hover { background: var(--header-gradient-hover); }
 
         .auth-card {
             background: #ffffff; width: 100%; max-width: 440px; border-radius: 18px;
@@ -64,7 +67,7 @@
             flex: 1; padding: 0.55rem; border: none; background: transparent;
             border-radius: 8px; font-weight: 700; cursor: pointer; color: var(--crest-dark); transition: all 0.15s;
         }
-        .tab-btn.active { background: var(--crest-blue); color: #ffffff; box-shadow: 0 2px 6px rgba(11, 91, 168, 0.25); }
+        .tab-btn.active { background: var(--header-gradient); color: #ffffff; box-shadow: 0 2px 6px rgba(11, 91, 168, 0.25); }
         .form-group { margin-bottom: 0.95rem; display: flex; flex-direction: column; gap: 0.35rem; }
         label { font-size: 0.84rem; font-weight: 700; color: var(--text); }
         input, select {
@@ -74,10 +77,11 @@
         input:focus, select:focus { outline: 2px solid var(--crest-blue); background: #ffffff; }
         .btn-submit {
             width: 100%; padding: 0.75rem; border: none; border-radius: 10px;
-            background: var(--crest-blue); color: #ffffff; font-weight: 700; font-size: 1rem;
+            background: var(--header-gradient); color: #ffffff; font-weight: 700; font-size: 1rem;
             cursor: pointer; margin-top: 0.35rem; transition: background 0.15s;
         }
-        .btn-submit:hover:not(:disabled) { background: var(--crest-dark); }
+        .btn-submit:hover:not(:disabled) { background: var(--header-gradient-hover); }
+        .btn-submit:active:not(:disabled) { background: var(--header-gradient-active); }
         .btn-submit:disabled { opacity: 0.65; cursor: not-allowed; }
         .form-extra-actions {
             display: flex; justify-content: flex-end; margin-top: -0.35rem; margin-bottom: 0.6rem;
