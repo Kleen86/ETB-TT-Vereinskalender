@@ -8,16 +8,21 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
-        :root {
+        :root,
+        :root[data-theme="blue"] {
             --crest-blue: #0b5ba8;
             --crest-dark: #08437d;
             --crest-mid: #1d70b8;
             --crest-soft: #eef5fc;
             --crest-border: #c5dcf2;
+            --body-bg-start: #e7f1fb;
+            --body-bg-end: #f7faff;
             --bg: #f4f8fd;
             --surface: #ffffff;
             --text: #0c2d4e;
             --text-muted: #547291;
+            --btn-text: #ffffff;
+            --active-ring: rgba(8, 67, 125, 0.28);
 
             /* Heim = Grün */
             --heim-bg: #dcfce7;
@@ -42,8 +47,122 @@
             --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
 
+        :root[data-theme="yellow"] {
+            --crest-blue: #ca8a04;
+            --crest-dark: #854d0e;
+            --crest-mid: #eab308;
+            --crest-soft: #fefce8;
+            --crest-border: #fde047;
+            --body-bg-start: #fef9c3;
+            --body-bg-end: #fffef5;
+            --bg: #fefce8;
+            --text: #422006;
+            --text-muted: #713f12;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #422006 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(133, 77, 14, 0.28);
+            --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
+            --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
+        }
+
+        :root[data-theme="green"] {
+            --crest-blue: #15803d;
+            --crest-dark: #14532d;
+            --crest-mid: #22c55e;
+            --crest-soft: #f0fdf4;
+            --crest-border: #bbf7d0;
+            --body-bg-start: #dcfce7;
+            --body-bg-end: #f7fef9;
+            --bg: #f0fdf4;
+            --text: #052e16;
+            --text-muted: #166534;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #052e16 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(20, 83, 45, 0.28);
+            --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
+            --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
+        }
+
+        :root[data-theme="red"] {
+            --crest-blue: #b91c1c;
+            --crest-dark: #7f1d1d;
+            --crest-mid: #ef4444;
+            --crest-soft: #fef2f2;
+            --crest-border: #fecaca;
+            --body-bg-start: #fee2e2;
+            --body-bg-end: #fff8f8;
+            --bg: #fef2f2;
+            --text: #450a0a;
+            --text-muted: #991b1b;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #450a0a 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(127, 29, 29, 0.28);
+            --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
+            --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
+        }
+
+        :root[data-theme="brown"] {
+            --crest-blue: #78350f;
+            --crest-dark: #451a03;
+            --crest-mid: #b45309;
+            --crest-soft: #fdf8f6;
+            --crest-border: #e7d5c9;
+            --body-bg-start: #f5ebe3;
+            --body-bg-end: #fcfaf8;
+            --bg: #fdf8f6;
+            --text: #2c1206;
+            --text-muted: #6b442a;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2c1206 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(69, 26, 3, 0.28);
+            --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
+            --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
+        }
+
+        :root[data-theme="purple"] {
+            --crest-blue: #6d28d9;
+            --crest-dark: #4c1d95;
+            --crest-mid: #8b5cf6;
+            --crest-soft: #f5f3ff;
+            --crest-border: #ddd6fe;
+            --body-bg-start: #ede9fe;
+            --body-bg-end: #faf9ff;
+            --bg: #f5f3ff;
+            --text: #2e1065;
+            --text-muted: #5b21b6;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2e1065 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(76, 29, 149, 0.28);
+            --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
+            --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
+        }
+
+        :root[data-theme="magenta"] {
+            --crest-blue: #a21caf;
+            --crest-dark: #701a75;
+            --crest-mid: #d946ef;
+            --crest-soft: #fdf4ff;
+            --crest-border: #f5d0fe;
+            --body-bg-start: #fae8ff;
+            --body-bg-end: #fefaff;
+            --bg: #fdf4ff;
+            --text: #4a044e;
+            --text-muted: #86198f;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #4a044e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(112, 26, 117, 0.28);
+            --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
+            --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
-        body { background: linear-gradient(180deg, #e7f1fb 0%, #f7faff 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        body { background: linear-gradient(180deg, var(--body-bg-start) 0%, var(--body-bg-end) 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
         header {
@@ -54,7 +173,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 0.75rem;
-            box-shadow: 0 4px 16px rgba(8, 67, 125, 0.25);
+            box-shadow: 0 4px 16px var(--active-ring);
             position: sticky;
             top: 0;
             z-index: 100;
@@ -99,7 +218,7 @@
         }
 
         /* Kompakte Sidebar */
-        .sidebar-overlay { position: fixed; inset: 0; background: rgba(8, 67, 125, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
         .sidebar {
             position: fixed; top: 0; left: 0; bottom: 0; width: 210px; max-width: 82vw;
             background: var(--surface); z-index: 201; transform: translateX(-100%);
@@ -177,7 +296,7 @@
             white-space: nowrap;
             flex-shrink: 0;
         }
-        .subtab-btn:hover { border-color: var(--crest-blue); background: #dcebfa; }
+        .subtab-btn:hover { border-color: var(--crest-blue); filter: brightness(0.97); }
         .subtab-btn.active {
             background: var(--header-gradient);
             color: #ffffff;
@@ -204,7 +323,7 @@
         .btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .btn-primary {
             background: var(--header-gradient);
-            color: #ffffff;
+            color: var(--btn-text);
             border-color: var(--crest-dark);
         }
         .btn-primary:hover:not(:disabled) {
@@ -213,8 +332,8 @@
         }
         .view-btn.btn-active, .view-btn.btn-active:hover {
             background: var(--header-gradient-active);
-            color: #ffffff;
-            border-color: #04203d;
+            color: var(--btn-text);
+            border-color: var(--crest-dark);
         }
         .btn-danger { background: #dc2626; color: #ffffff; border-color: #dc2626; }
         .btn-danger:hover:not(:disabled) { background: #b91c1c; }
@@ -265,6 +384,47 @@
         .profile-feedback { margin-top: 0.65rem; font-size: 0.84rem; font-weight: 600; color: #15803d; min-height: 1.2em; }
         .profile-feedback.error { color: #b91c1c; }
 
+        /* Farbauswahl im Admin-Bereich */
+        .theme-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 0.6rem;
+            margin-top: 0.55rem;
+        }
+        .theme-choice-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.6rem 0.75rem;
+            border-radius: 10px;
+            border: 2px solid var(--crest-border);
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            font-weight: 800;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+        }
+        .theme-choice-btn:hover:not(:disabled) {
+            border-color: var(--crest-blue);
+            transform: translateY(-1px);
+        }
+        .theme-choice-btn.active {
+            border-color: var(--crest-dark);
+            box-shadow: 0 0 0 3px var(--active-ring);
+            background: #ffffff;
+        }
+        .theme-choice-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .theme-swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+        }
+
         /* Admin Trainingstage & Hallen */
         .schedule-form-grid {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem; align-items: end;
@@ -301,7 +461,7 @@
         }
         .hall-day-row:last-child { border-bottom: none; }
         .hall-day-label {
-            background: #f8fbff; border-right: 1px solid var(--crest-border);
+            background: var(--crest-soft); border-right: 1px solid var(--crest-border);
             padding: 0.7rem 0.85rem; display: flex; flex-direction: column; justify-content: center;
             font-weight: 700; color: var(--crest-dark); font-size: 0.86rem;
         }
@@ -311,7 +471,7 @@
         }
         .training-session-card {
             border: 1.5px solid var(--crest-border); border-left: 4px solid var(--crest-blue);
-            border-radius: 10px; padding: 0.7rem 0.85rem; background: #fcfdff;
+            border-radius: 10px; padding: 0.7rem 0.85rem; background: var(--crest-soft);
             display: flex; flex-direction: column; gap: 0.45rem;
         }
         .training-session-card.special { border-left-color: #d97706; background: #fffdf7; }
@@ -322,12 +482,12 @@
         .training-session-time { font-weight: 800; color: var(--crest-dark); font-size: 0.92rem; }
         .training-badge {
             font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;
-            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
+            background: #ffffff; color: var(--crest-dark); border: 1px solid var(--crest-border);
         }
         .training-badge.special { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
         .training-meta { font-size: 0.78rem; color: var(--text-muted); }
         .attendee-chip {
-            background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
+            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
             padding: 0.22rem 0.62rem; border-radius: 999px; font-weight: 600; font-size: 0.8rem;
             display: inline-flex; align-items: center;
         }
@@ -367,7 +527,7 @@
             background: #ffffff; border-radius: 14px; border: 1.5px solid var(--crest-border);
             padding: 1.1rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 0.75rem;
         }
-        .poll-card.closed { background: #f8fbff; opacity: 0.92; }
+        .poll-card.closed { background: var(--crest-soft); opacity: 0.92; }
         .poll-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; flex-wrap: wrap; }
         .poll-question { font-size: 1.02rem; font-weight: 800; color: var(--crest-dark); }
         .poll-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem; }
@@ -379,11 +539,11 @@
         .poll-choices { display: flex; flex-direction: column; gap: 0.45rem; }
         .poll-choice-btn {
             width: 100%; text-align: left; padding: 0.55rem 0.72rem; border-radius: 10px;
-            border: 1.5px solid var(--crest-border); background: #f8fbff; color: var(--text);
+            border: 1.5px solid var(--crest-border); background: var(--crest-soft); color: var(--text);
             cursor: pointer; transition: all 0.14s ease;
             display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
         }
-        .poll-choice-btn:hover:not(:disabled) { border-color: var(--crest-blue); background: var(--crest-soft); }
+        .poll-choice-btn:hover:not(:disabled) { border-color: var(--crest-blue); filter: brightness(0.98); }
         .poll-choice-btn.voted {
             border-color: var(--crest-dark);
             background: var(--header-gradient);
@@ -451,7 +611,7 @@
             gap: 0.75rem;
             padding: 0.75rem 0.9rem;
             border-radius: 10px;
-            background: #f8fbff;
+            background: var(--crest-soft);
             border: 1px solid var(--crest-border);
         }
         .birthday-name { font-weight: 700; color: var(--crest-dark); font-size: 0.96rem; }
@@ -469,7 +629,7 @@
             padding: 0.8rem 0.95rem;
             border-radius: 10px;
             border: 1px solid var(--crest-border);
-            background: #f8fbff;
+            background: var(--crest-soft);
         }
         .download-title { font-weight: 800; color: var(--crest-dark); font-size: 0.95rem; }
         .download-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
@@ -523,8 +683,8 @@
             container-type: inline-size;
         }
         .week-row:last-child { border-bottom: none; }
-        .week-row:hover { background: #f8fbff; }
-        .week-row.today { background: #eef6ff; box-shadow: inset 4px 0 0 var(--crest-blue); }
+        .week-row:hover { background: var(--crest-soft); }
+        .week-row.today { background: var(--crest-soft); box-shadow: inset 4px 0 0 var(--crest-blue); }
         .week-day-label {
             padding: 0.55rem 0.7rem; background: var(--crest-soft); border-right: 1px solid var(--crest-border);
             display: flex; flex-direction: column; justify-content: center; gap: 0.12rem;
@@ -552,8 +712,8 @@
             cursor: pointer; container-type: inline-size;
         }
         .day-cell:last-child { border-right: none; }
-        .day-cell.other-month { background: #f4f8fd; opacity: 0.65; }
-        .day-cell.today { background: #eef6ff; box-shadow: inset 0 0 0 2px var(--crest-blue); }
+        .day-cell.other-month { background: var(--crest-soft); opacity: 0.65; }
+        .day-cell.today { background: var(--crest-soft); box-shadow: inset 0 0 0 2px var(--crest-blue); }
         .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text); flex-shrink: 0; }
         .today .day-number { color: var(--crest-blue); }
 
@@ -594,7 +754,7 @@
         /* PDF-Export-Overlay */
         .pdf-export-wrapper {
             display: none; position: fixed; inset: 0; z-index: 9999;
-            background: #ffffff; color: #0c2d4e; overflow: auto;
+            background: #ffffff; color: var(--text); overflow: auto;
         }
         .pdf-export-wrapper.rendering { display: block; }
         .pdf-export-sheet { width: 1060px; margin: 0 auto; background: #ffffff; }
@@ -605,56 +765,56 @@
         .pdf-page:last-child { page-break-after: auto; break-after: auto; }
         .pdf-page-header {
             display: flex; align-items: baseline; justify-content: space-between;
-            border-bottom: 2px solid #0b5ba8; padding-bottom: 5px; margin-bottom: 8px; flex-shrink: 0;
+            border-bottom: 2px solid var(--crest-blue); padding-bottom: 5px; margin-bottom: 8px; flex-shrink: 0;
         }
-        .pdf-page-title { font-size: 18px; font-weight: 800; color: #08437d; }
-        .pdf-page-club { font-size: 12px; font-weight: 700; color: #547291; }
+        .pdf-page-title { font-size: 18px; font-weight: 800; color: var(--crest-dark); }
+        .pdf-page-club { font-size: 12px; font-weight: 700; color: var(--text-muted); }
         .pdf-month-grid {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
             grid-template-rows: 26px repeat(6, minmax(0, 1fr)); flex: 1; min-height: 0;
-            border-top: 1px solid #c5dcf2; border-left: 1px solid #c5dcf2;
+            border-top: 1px solid var(--crest-border); border-left: 1px solid var(--crest-border);
         }
         .pdf-day-header {
-            background: #eef5fc; color: #08437d; font-weight: 800; font-size: 10.5px;
+            background: var(--crest-soft); color: var(--crest-dark); font-weight: 800; font-size: 10.5px;
             display: flex; align-items: center; justify-content: center;
-            border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
+            border-right: 1px solid var(--crest-border); border-bottom: 1px solid var(--crest-border);
         }
         .pdf-day-cell {
-            padding: 3px 4px; border-right: 1px solid #c5dcf2; border-bottom: 1px solid #c5dcf2;
+            padding: 3px 4px; border-right: 1px solid var(--crest-border); border-bottom: 1px solid var(--crest-border);
             display: flex; flex-direction: column; gap: 2px; background: #ffffff; overflow: hidden; min-height: 0;
         }
         .pdf-day-cell.other-month { background: #f8fafc; opacity: 0.65; }
-        .pdf-day-num { font-size: 10px; font-weight: 800; color: #08437d; line-height: 1.1; flex-shrink: 0; }
+        .pdf-day-num { font-size: 10px; font-weight: 800; color: var(--crest-dark); line-height: 1.1; flex-shrink: 0; }
         .pdf-event {
             font-size: 8.4px; line-height: 1.15; padding: 2px 4px; border-radius: 3px;
             border-left: 2.5px solid; word-break: break-word; font-weight: 600; overflow: hidden;
         }
 
-        .team-pdf-sheet { width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: #0c2d4e; }
+        .team-pdf-sheet { width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: var(--text); }
         .team-pdf-header {
-            border-bottom: 2.5px solid #0b5ba8; padding-bottom: 8px; margin-bottom: 12px;
+            border-bottom: 2.5px solid var(--crest-blue); padding-bottom: 8px; margin-bottom: 12px;
             display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem;
         }
-        .team-pdf-title { font-size: 18px; font-weight: 800; color: #08437d; }
-        .team-pdf-meta { font-size: 11px; font-weight: 700; color: #547291; text-align: right; }
+        .team-pdf-title { font-size: 18px; font-weight: 800; color: var(--crest-dark); }
+        .team-pdf-meta { font-size: 11px; font-weight: 700; color: var(--text-muted); text-align: right; }
         .team-pdf-badge {
             display: inline-block; margin-top: 5px; padding: 3px 9px; border-radius: 6px;
-            background: #eef5fc; border: 1px solid #c5dcf2; color: #08437d;
+            background: var(--crest-soft); border: 1px solid var(--crest-border); color: var(--crest-dark);
             font-size: 12px; font-weight: 800;
         }
         .team-pdf-table { width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed; }
         .team-pdf-table th {
-            background: #eef5fc; color: #08437d; text-align: left; padding: 6px 7px;
-            border-bottom: 2px solid #0b5ba8; font-weight: 800; overflow-wrap: anywhere;
+            background: var(--crest-soft); color: var(--crest-dark); text-align: left; padding: 6px 7px;
+            border-bottom: 2px solid var(--crest-blue); font-weight: 800; overflow-wrap: anywhere;
         }
-        .team-pdf-table td { padding: 6px 7px; border-bottom: 1px solid #dbe8f5; vertical-align: top; overflow-wrap: anywhere; }
+        .team-pdf-table td { padding: 6px 7px; border-bottom: 1px solid var(--crest-border); vertical-align: top; overflow-wrap: anywhere; }
         .team-pdf-tag { display: inline-block; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 9.5px; white-space: nowrap; }
         .team-pdf-tag.heim { background: var(--heim-bg); color: var(--heim-text); }
         .team-pdf-tag.auswaerts { background: var(--auswaerts-bg); color: var(--auswaerts-text); }
 
         /* Modals */
         .modal-overlay {
-            position: fixed; inset: 0; background: rgba(8, 67, 125, 0.42); backdrop-filter: blur(2px);
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(2px);
             z-index: 300; display: none; align-items: center; justify-content: center; padding: 1rem;
         }
         .modal-overlay.open { display: flex; }
@@ -668,7 +828,7 @@
             flex: 1; min-height: 0; border: 1px solid var(--crest-border); border-radius: 10px;
             overflow: hidden; background: var(--crest-soft); display: flex; align-items: center; justify-content: center;
         }
-        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; background: #e8eff7; }
+        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; background: var(--crest-soft); }
         .preview-frame-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
         .preview-pdf-page-wrap { margin: 0 auto 0.85rem; }
         .preview-pdf-page-wrap:last-child { margin-bottom: 0; }
@@ -678,7 +838,7 @@
         }
         .preview-pdf-page {
             display: block; width: 100%; height: auto;
-            background: #ffffff; box-shadow: 0 2px 12px rgba(8, 67, 125, 0.16); border-radius: 6px;
+            background: #ffffff; box-shadow: 0 2px 12px var(--active-ring); border-radius: 6px;
         }
         .modal h2 { margin-bottom: 0.9rem; font-size: 1.12rem; color: var(--crest-dark); }
         .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -920,6 +1080,15 @@
         <div class="page-stack">
             <section id="adminClubPanel">
                 <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Vereinsfarbe (Grundansicht)</h2>
+                        <p class="admin-note">
+                            Legt den Farbverlauf (dunkel → hell) für Header und Schaltflächen sowie die sanfte Hintergrundfarbe des Vereins fest.
+                        </p>
+                        <div class="theme-picker-grid" id="clubThemePicker" role="radiogroup" aria-label="Vereinsfarbe wählen"></div>
+                        <div class="profile-feedback" id="themeFeedback"></div>
+                    </div>
+
                     <div class="panel-card">
                         <h2>Vereinslogo</h2>
                         <p style="font-size:0.82rem; color:var(--text-muted);">Wird im Header für alle Geräte des Vereins gespeichert.</p>
@@ -1307,6 +1476,17 @@
     const POLL_DEFAULT_OPTIONS = 3;
     const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
+    const CLUB_THEMES = [
+        { key: 'blue',    label: 'Blau',    dark: '#08437d', main: '#0b5ba8', light: '#1d70b8', soft: '#eef5fc' },
+        { key: 'yellow',  label: 'Gelb',    dark: '#854d0e', main: '#ca8a04', light: '#eab308', soft: '#fefce8' },
+        { key: 'green',   label: 'Grün',    dark: '#14532d', main: '#15803d', light: '#22c55e', soft: '#f0fdf4' },
+        { key: 'red',     label: 'Rot',     dark: '#7f1d1d', main: '#b91c1c', light: '#ef4444', soft: '#fef2f2' },
+        { key: 'brown',   label: 'Braun',   dark: '#451a03', main: '#78350f', light: '#b45309', soft: '#fdf8f6' },
+        { key: 'purple',  label: 'Lila',    dark: '#4c1d95', main: '#6d28d9', light: '#8b5cf6', soft: '#f5f3ff' },
+        { key: 'magenta', label: 'Magenta', dark: '#701a75', main: '#a21caf', light: '#d946ef', soft: '#fdf4ff' }
+    ];
+    const THEME_KEYS = new Set(CLUB_THEMES.map(t => t.key));
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
@@ -1314,6 +1494,7 @@
     let currentUser = null;
     let clubId = null;
     let clubName = 'Verein';
+    let currentClubTheme = 'blue';
     let currentRole = 'reader';
     let userMemberships = {};
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
@@ -1347,6 +1528,7 @@
     let sessionsRef = null;
     let eventsRef = null;
     let logoRef = null;
+    let themeRef = null;
     let downloadsRef = null;
     let pollsRef = null;
     let joinRequestsRef = null;
@@ -1402,6 +1584,59 @@
     const docPreviewTitle = document.getElementById('docPreviewTitle');
     const docPreviewBody = document.getElementById('docPreviewBody');
     const previewDownloadBtn = document.getElementById('previewDownloadBtn');
+
+    function getThemeCacheKey(targetClubId) {
+        return `clubTheme_${targetClubId || 'default'}`;
+    }
+
+    function applyClubTheme(themeKey, persistClubId = null) {
+        const safeKey = THEME_KEYS.has(themeKey) ? themeKey : 'blue';
+        currentClubTheme = safeKey;
+        document.documentElement.dataset.theme = safeKey;
+        if (persistClubId) {
+            try { localStorage.setItem(getThemeCacheKey(persistClubId), safeKey); } catch (_) {}
+        }
+        renderThemePicker();
+    }
+
+    function renderThemePicker() {
+        const container = document.getElementById('clubThemePicker');
+        if (!container) return;
+        container.innerHTML = '';
+        const canEdit = currentRole === 'admin';
+
+        CLUB_THEMES.forEach((t) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'theme-choice-btn' + (t.key === currentClubTheme ? ' active' : '');
+            btn.setAttribute('role', 'radio');
+            btn.setAttribute('aria-checked', String(t.key === currentClubTheme));
+            btn.disabled = !canEdit;
+
+            const swatch = document.createElement('span');
+            swatch.className = 'theme-swatch';
+            swatch.style.background = `linear-gradient(135deg, ${t.dark} 0%, ${t.main} 52%, ${t.soft} 100%)`;
+
+            const label = document.createElement('span');
+            label.textContent = t.label;
+
+            btn.append(swatch, label);
+            btn.onclick = async () => {
+                if (!canEdit || !clubId || !themeRef) return;
+                applyClubTheme(t.key, clubId);
+                try {
+                    await set(themeRef, t.key);
+                    setFeedback('themeFeedback', `Vereinsfarbe „${t.label}“ gespeichert.`);
+                } catch (err) {
+                    console.error('Theme save error:', err);
+                    setFeedback('themeFeedback', `Fehler beim Speichern (${err?.code || 'Firebase-Regeln prüfen'})`, true);
+                }
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    applyClubTheme('blue');
 
     async function kickToLogin(notice) {
         if (isKickingOut) return;
@@ -1639,6 +1874,7 @@
         adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
         updateHeaderTitle();
 
+        if (subTab === 'club') renderThemePicker();
         if (subTab === 'permissions' && currentRole === 'admin') {
             renderMembers(membersMap);
             renderPendingRequests();
@@ -3389,7 +3625,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; upBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
@@ -4090,7 +4326,7 @@
 
         if (!teamEvents.length) {
             const empty = document.createElement('p');
-            empty.style.color = '#547291';
+            empty.style.color = 'var(--text-muted)';
             empty.style.fontSize = '12px';
             empty.textContent = 'Für diese Mannschaft sind aktuell keine Spieltermine eingetragen.';
             sheet.appendChild(empty);
@@ -4279,6 +4515,11 @@
         clubId = uData.clubId;
         clubName = uData.clubName || clubId;
 
+        try {
+            const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId));
+            if (cachedTheme) applyClubTheme(cachedTheme);
+        } catch (_) {}
+
         const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
         if (!dirSnap?.exists()) {
             await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.');
@@ -4361,6 +4602,7 @@
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
         document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', currentRole !== 'admin');
         navAdmin.classList.toggle('hidden', currentRole !== 'admin');
+        renderThemePicker();
 
         initPollDefaults();
 
@@ -4370,11 +4612,15 @@
         sessionsRef = ref(db, `clubs/${clubId}/trainingSessions`);
         eventsRef = ref(db, `clubs/${clubId}/events`);
         logoRef = ref(db, `clubs/${clubId}/logo`);
+        themeRef = ref(db, `clubs/${clubId}/theme`);
         downloadsRef = ref(db, `clubs/${clubId}/downloads`);
         pollsRef = ref(db, `clubs/${clubId}/polls`);
         joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
 
+        onValue(themeRef, (snapshot) => {
+            applyClubTheme(snapshot.val() || 'blue', clubId);
+        });
         onValue(teamsRef, (snapshot) => {
             const data = snapshot.val();
             teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
