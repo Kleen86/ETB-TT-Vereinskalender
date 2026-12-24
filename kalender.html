@@ -202,6 +202,14 @@
         .btn-success { background: #15803d; color: #ffffff; border-color: #15803d; }
         .btn-success:hover:not(:disabled) { background: #166534; }
 
+        /* Status-Pill Ausstehend (wie Admin-Dashboard in index.html) */
+        .status-pending {
+            display: inline-flex; align-items: center; gap: 0.25rem;
+            padding: 0.2rem 0.62rem; border-radius: 999px;
+            font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+            background: var(--auswaerts-bg); color: var(--auswaerts-text); border: 1px solid var(--auswaerts-border);
+        }
+
         /* Legende */
         .legend {
             display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;
@@ -448,7 +456,7 @@
         .download-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
         .download-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 
-        /* Zugriffsberechtigungen & Sperrliste */
+        /* Zugriffsberechtigungen, Freigaben & Sperrliste */
         .table-wrap {
             width: 100%; overflow-x: auto; background: #ffffff;
             border: 1px solid var(--crest-border); border-radius: 10px;
@@ -996,6 +1004,27 @@
                         </div>
                     </div>
 
+                    <!-- Neuer Freigabe-Bereich zwischen Berechtigungen und Sperrliste -->
+                    <div class="panel-card">
+                        <h2>Offene Beitrittsanfragen</h2>
+                        <p class="admin-note">
+                            Neue Vereinsanfragen prüfen und <strong>Freigeben</strong> oder <strong>Ablehnen</strong>.
+                        </p>
+                        <div class="profile-feedback" id="pendingFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nutzer (E-Mail)</th>
+                                        <th>Status</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pendingRequestsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="panel-card">
                         <h2>Sperrliste</h2>
                         <p class="admin-note">
@@ -1271,6 +1300,7 @@
     let userMemberships = {};
     let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
     let membersMap = {};
+    let pendingRequestsMap = {};
     let bannedUsersMap = {};
     let downloadsList = [];
     let pollsList = [];
@@ -1301,6 +1331,7 @@
     let logoRef = null;
     let downloadsRef = null;
     let pollsRef = null;
+    let joinRequestsRef = null;
     let bannedRef = null;
 
     const weekdayNames = {
@@ -1592,6 +1623,7 @@
 
         if (subTab === 'permissions' && currentRole === 'admin') {
             renderMembers(membersMap);
+            renderPendingRequests(pendingRequestsMap);
             renderBannedUsers(bannedUsersMap);
         }
     }
@@ -3382,6 +3414,142 @@
         }
     };
 
+    /* --- OFFENE BEITRITTSANFRAGEN (FREIGABE-BEREICH) --- */
+    async function approveJoinRequest(uid, reqEntry, btn) {
+        if (currentRole !== 'admin' || !clubId) return;
+        const email = reqEntry?.email || uid;
+        btn.disabled = true;
+        setFeedback('pendingFeedback', `Gebe Zugang für ${email} frei …`);
+
+        try {
+            const nowIso = new Date().toISOString();
+            const role = reqEntry?.role || 'reader';
+            const team = reqEntry?.team || '';
+
+            await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                uid,
+                email,
+                role,
+                firstName: reqEntry?.firstName || '',
+                lastName: reqEntry?.lastName || '',
+                birthDate: reqEntry?.birthDate || '',
+                team,
+                joinedAt: nowIso
+            });
+
+            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
+                clubId,
+                clubName,
+                role,
+                team
+            });
+
+            let targetUserData = {};
+            try {
+                const targetSnap = await get(ref(db, `users/${uid}`));
+                targetUserData = targetSnap.val() || {};
+            } catch (_) {}
+
+            if (!targetUserData.clubId || targetUserData.clubId === clubId) {
+                try {
+                    await update(ref(db, `users/${uid}`), {
+                        email: targetUserData.email || email,
+                        clubId,
+                        clubName,
+                        role,
+                        bannedFromClub: null,
+                        updatedAt: nowIso
+                    });
+                } catch (_) {}
+            }
+
+            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`));
+            setFeedback('pendingFeedback', `${email} wurde für „${clubName}“ freigegeben.`);
+        } catch (err) {
+            console.error('Approve join request error:', err);
+            setFeedback('pendingFeedback', `Freigabe fehlgeschlagen: ${err?.code || err?.message || 'Firebase-Regeln prüfen'}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    async function rejectJoinRequest(uid, reqEntry, btn) {
+        if (currentRole !== 'admin' || !clubId) return;
+        const email = reqEntry?.email || uid;
+        if (!confirm(`Beitrittsanfrage von ${email} für „${clubName}“ ablehnen?`)) return;
+
+        btn.disabled = true;
+        setFeedback('pendingFeedback', `Lehne Anfrage von ${email} ab …`);
+
+        try {
+            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`));
+            setFeedback('pendingFeedback', `Anfrage von ${email} wurde abgelehnt.`);
+        } catch (err) {
+            console.error('Reject join request error:', err);
+            setFeedback('pendingFeedback', `Ablehnen fehlgeschlagen: ${err?.code || err?.message || 'Firebase-Regeln prüfen'}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    function renderPendingRequests(requestsObj) {
+        const tbody = document.getElementById('pendingRequestsTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        const entries = Object.entries(requestsObj || {}).filter(([, entry]) => {
+            const status = (entry?.status || 'pending').toLowerCase();
+            return status === 'pending' || status === 'ausstehend' || !entry?.status;
+        });
+
+        if (!entries.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 3;
+            td.style.color = 'var(--text-muted)';
+            td.textContent = 'Keine offenen Beitrittsanfragen für diesen Verein.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement('tr');
+
+            const tdUser = document.createElement('td');
+            const fullName = `${entry?.firstName || ''} ${entry?.lastName || ''}`.trim();
+            if (fullName && entry?.email) tdUser.textContent = `${fullName} (${entry.email})`;
+            else if (entry?.email) tdUser.textContent = entry.email;
+            else tdUser.textContent = uid;
+
+            const tdStatus = document.createElement('td');
+            const pill = document.createElement('span');
+            pill.className = 'status-pending';
+            pill.textContent = 'Ausstehend';
+            tdStatus.appendChild(pill);
+
+            const tdActions = document.createElement('td');
+            const wrap = document.createElement('div');
+            wrap.className = 'member-actions-cell';
+
+            const approveBtn = document.createElement('button');
+            approveBtn.type = 'button';
+            approveBtn.className = 'btn btn-success member-delete-btn';
+            approveBtn.textContent = 'Freigeben';
+            approveBtn.onclick = () => approveJoinRequest(uid, entry || {}, approveBtn);
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.type = 'button';
+            rejectBtn.className = 'btn btn-danger member-delete-btn';
+            rejectBtn.textContent = 'Ablehnen';
+            rejectBtn.onclick = () => rejectJoinRequest(uid, entry || {}, rejectBtn);
+
+            wrap.append(approveBtn, rejectBtn);
+            tdActions.appendChild(wrap);
+
+            tr.append(tdUser, tdStatus, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
     async function banMemberFromClub(uid, member, btn) {
         if (currentRole !== 'admin' || !clubId) return;
         const email = member?.email || uid;
@@ -4144,6 +4312,7 @@
         logoRef = ref(db, `clubs/${clubId}/logo`);
         downloadsRef = ref(db, `clubs/${clubId}/downloads`);
         pollsRef = ref(db, `clubs/${clubId}/polls`);
+        joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
 
         onValue(teamsRef, (snapshot) => {
@@ -4181,6 +4350,11 @@
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
             renderAttendeesModal();
+        });
+
+        onValue(joinRequestsRef, (snap) => {
+            pendingRequestsMap = snap.val() || {};
+            if (currentRole === 'admin') renderPendingRequests(pendingRequestsMap);
         });
 
         onValue(bannedRef, async (snap) => {
