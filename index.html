@@ -295,11 +295,11 @@
             <div class="form-group" id="existingClubGroup">
                 <label for="regExistingClubSearch">Vorhandener Verein</label>
                 <div class="club-search-wrap" id="clubSearchWrap">
-                    <input type="text" id="regExistingClubSearch" placeholder="Vereinsname eingeben (ab 2 Buchstaben) …" autocomplete="off">
+                    <input type="text" id="regExistingClubSearch" placeholder="Vereinsname eingeben …" autocomplete="off">
                     <input type="hidden" id="regExistingClub">
                     <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
-                <span class="hint">Tippe mindestens 2 Buchstaben ein und wähle deinen Verein aus den Vorschlägen. Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
+                <span class="hint">Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
@@ -1284,7 +1284,7 @@
                 assignedRole = 'admin';
             } else {
                 targetClubId = regExistingClub.value;
-                if (!targetClubId) throw new Error('Bitte mindestens 2 Buchstaben eingeben und einen freigegebenen Verein aus den Vorschlägen auswählen.');
+                if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
                 assignedRole = 'reader';
