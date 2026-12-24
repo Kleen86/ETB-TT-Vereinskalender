@@ -1860,7 +1860,7 @@
                 title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
 
                 const time = document.createElement('span');
-                time.textContent = ev.time ? `${ev.time} Uhr` : '';
+                time.textContent = (ev.type !== 'Sperre' && ev.time) ? `${ev.time} Uhr` : '';
 
                 top.append(title, time);
                 item.appendChild(top);
@@ -1985,7 +1985,8 @@
 
             const meta = document.createElement('div');
             meta.className = 'upcoming-item-meta';
-            meta.textContent = `${formatDateDE(ev.date)}${ev.time ? ` · ${ev.time} Uhr` : ''}`;
+            const showTime = ev.type !== 'Sperre' && ev.time;
+            meta.textContent = `${formatDateDE(ev.date)}${showTime ? ` · ${ev.time} Uhr` : ''}`;
 
             li.append(main, meta);
             li.style.cursor = 'pointer';
