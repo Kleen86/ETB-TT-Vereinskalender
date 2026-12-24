@@ -24,20 +24,20 @@
             --btn-text: #ffffff;
             --active-ring: rgba(8, 67, 125, 0.28);
 
-            /* Heim = Grün */
-            --heim-bg: #dcfce7;
-            --heim-border: #16a34a;
-            --heim-text: #14532d;
+            /* Heim = Grün (hellerer Ton, 80% Akzent) */
+            --heim-bg: #f0fdf4;
+            --heim-border: #4ade80;
+            --heim-text: #166534;
 
-            /* Auswärts = Gelb */
-            --auswaerts-bg: #fef9c3;
-            --auswaerts-border: #ca8a04;
-            --auswaerts-text: #713f12;
+            /* Auswärts = Gelb (hellerer Ton, 80% Akzent) */
+            --auswaerts-bg: #fefce8;
+            --auswaerts-border: #facc15;
+            --auswaerts-text: #854d0e;
 
-            /* Halle gesperrt = Rot */
-            --sperre-bg: #fee2e2;
-            --sperre-border: #dc2626;
-            --sperre-text: #7f1d1d;
+            /* Halle gesperrt = Rot (hellerer Ton, 80% Akzent) */
+            --sperre-bg: #fef2f2;
+            --sperre-border: #f87171;
+            --sperre-text: #991b1b;
 
             --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
             --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
@@ -1034,7 +1034,7 @@
     <section id="upcomingEventsPanel">
         <main>
             <div class="upcoming-card">
-                <p class="upcoming-hint">Dies sind die anstehenden Termine.</p>
+                <p class="upcoming-hint">Alle Termine der nächsten 7 Tage (inkl. Hallensperrungen).</p>
                 <ul class="upcoming-list" id="upcomingEventsList"></ul>
             </div>
         </main>
@@ -1944,20 +1944,19 @@
 
         const now = new Date();
         const startISO = formatDateISO(now);
-        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6);
         const endISO = formatDateISO(endDate);
 
         const upcoming = events
             .filter(ev => ev && ev.date && ev.date >= startISO && ev.date <= endISO)
             .slice()
-            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''))
-            .slice(0, 5);
+            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
 
         if (!upcoming.length) {
             const empty = document.createElement('li');
             empty.style.color = 'var(--text-muted)';
             empty.style.fontSize = '0.9rem';
-            empty.textContent = 'Keine anstehenden Termine in den nächsten 30 Tagen.';
+            empty.textContent = 'Keine Termine in den nächsten 7 Tagen.';
             list.appendChild(empty);
             return;
         }
@@ -3782,7 +3781,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; upBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
