@@ -151,6 +151,11 @@
             background: #d97706; color: #ffffff; font-weight: 700; font-size: 0.8rem; cursor: pointer;
         }
         .btn-reject:hover { background: #b45309; }
+        .btn-suspend {
+            padding: 0.36rem 0.68rem; border-radius: 8px; border: none;
+            background: #7c2d12; color: #ffffff; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+        }
+        .btn-suspend:hover { background: #5c220d; }
         .btn-delete {
             padding: 0.36rem 0.68rem; border-radius: 8px; border: none;
             background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.8rem; cursor: pointer;
@@ -184,6 +189,7 @@
         }
         .status-pending { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
         .status-approved { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .status-suspended { background: #ffedd5; color: #7c2d12; border: 1px solid #fb923c; }
         .status-rejected { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
         .dash-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
         .dash-topbar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--text-muted); }
@@ -245,7 +251,7 @@
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
                 <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
-                <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert.</span>
+                <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert. Mit bestehendem Konto wird der Verein Ihrem Account zugeordnet.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -313,7 +319,7 @@
             <button type="button" class="close-btn" id="closePlatformAdminLoginBtn" aria-label="Schließen">&times;</button>
         </div>
         <p class="subtitle" style="margin-bottom: 1rem;">
-            Übergeordneter Zugang zur Freigabe, Ablehnung und Verwaltung aller Vereine.
+            Übergeordneter Zugang zur Freigabe, Sperrung, Ablehnung und Verwaltung aller Vereine.
         </p>
         <form id="platformAdminLoginForm">
             <div class="form-group">
@@ -835,15 +841,21 @@
             updates[`users/${club.ownerUid}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/role`] = 'admin';
+            updates[`users/${club.ownerUid}/memberships/${club.id}/clubId`] = club.id;
+            updates[`users/${club.ownerUid}/memberships/${club.id}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/memberships/${club.id}/role`] = 'admin';
         }
-        await update(ref(db), updates);
-        showDashboardMsg(
-            status === 'approved'
-                ? `Verein „${club.name}“ wurde freigegeben.`
-                : `Verein „${club.name}“ wurde abgelehnt.`,
-            'success'
-        );
+        try {
+            await update(ref(db), updates);
+            const labels = {
+                approved: `Verein „${club.name}“ wurde freigegeben.`,
+                suspended: `Verein „${club.name}“ wurde gesperrt.`,
+                rejected: `Verein „${club.name}“ wurde abgelehnt.`
+            };
+            showDashboardMsg(labels[status] || `Status für „${club.name}“ aktualisiert.`, 'success');
+        } catch (err) {
+            showDashboardMsg('Status konnte nicht geändert werden: ' + (err.code || err.message), 'error');
+        }
     }
 
     async function deleteRejectedClub(club) {
@@ -856,8 +868,19 @@
             [`clubs/${club.id}`]: null,
             [`clubDirectory/${club.id}`]: null
         };
-        await update(ref(db), updates);
-        showDashboardMsg(`Abgelehnter Verein „${club.name}“ wurde endgültig gelöscht.`, 'success');
+        try {
+            await update(ref(db), updates);
+            showDashboardMsg(`Abgelehnter Verein „${club.name}“ wurde endgültig gelöscht.`, 'success');
+        } catch (err) {
+            showDashboardMsg('Verein konnte nicht gelöscht werden: ' + (err.code || err.message), 'error');
+        }
+    }
+
+    function getStatusMeta(status) {
+        if (status === 'approved') return { cls: 'status-approved', label: 'Freigegeben' };
+        if (status === 'suspended') return { cls: 'status-suspended', label: 'Gesperrt' };
+        if (status === 'rejected') return { cls: 'status-rejected', label: 'Abgelehnt' };
+        return { cls: 'status-pending', label: 'Ausstehend' };
     }
 
     function renderPlatformDashboard() {
@@ -902,17 +925,12 @@
         } else {
             allClubsForAdmin.forEach((club) => {
                 const tr = document.createElement('tr');
-                const badgeClass = club.status === 'approved'
-                    ? 'status-approved'
-                    : (club.status === 'rejected' ? 'status-rejected' : 'status-pending');
-                const badgeText = club.status === 'approved'
-                    ? 'Freigegeben'
-                    : (club.status === 'rejected' ? 'Abgelehnt' : 'Ausstehend');
+                const meta = getStatusMeta(club.status);
 
                 tr.innerHTML = `
                     <td><strong>${club.name}</strong></td>
                     <td><code>${club.id}</code></td>
-                    <td><span class="status-pill ${badgeClass}">${badgeText}</span></td>
+                    <td><span class="status-pill ${meta.cls}">${meta.label}</span></td>
                     <td><div class="dash-actions"></div></td>
                 `;
                 const actions = tr.querySelector('.dash-actions');
@@ -920,11 +938,19 @@
                     const approveBtn = document.createElement('button');
                     approveBtn.type = 'button';
                     approveBtn.className = 'btn-approve';
-                    approveBtn.textContent = 'Freigeben';
+                    approveBtn.textContent = club.status === 'suspended' ? 'Entsperren' : 'Freigeben';
                     approveBtn.onclick = () => setClubStatus(club, 'approved');
                     actions.appendChild(approveBtn);
                 }
-                if (club.status !== 'rejected') {
+                if (club.status === 'approved') {
+                    const suspendBtn = document.createElement('button');
+                    suspendBtn.type = 'button';
+                    suspendBtn.className = 'btn-suspend';
+                    suspendBtn.textContent = 'Sperren';
+                    suspendBtn.onclick = () => setClubStatus(club, 'suspended');
+                    actions.appendChild(suspendBtn);
+                }
+                if (club.status !== 'rejected' && club.status !== 'approved') {
                     const rejectBtn = document.createElement('button');
                     rejectBtn.type = 'button';
                     rejectBtn.className = 'btn-reject';
@@ -993,6 +1019,12 @@
         if (clubStatus === 'pending') {
             await signOut(auth);
             showMsg(`Der Verein „${activeClubName || activeClubId}“ wartet noch auf die Freigabe durch den System-Admin.`, 'error');
+            loginBtn.disabled = false;
+            return;
+        }
+        if (clubStatus === 'suspended') {
+            await signOut(auth);
+            showMsg(`Der Verein „${activeClubName || activeClubId}“ wurde vorübergehend gesperrt.`, 'error');
             loginBtn.disabled = false;
             return;
         }
@@ -1104,11 +1136,23 @@
                 assignedRole = 'reader';
             }
 
-            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            let cred;
+            let isExistingAccount = false;
+            try {
+                cred = await createUserWithEmailAndPassword(auth, email, password);
+            } catch (authErr) {
+                if (authErr.code === 'auth/email-already-in-use' && isNewClub) {
+                    cred = await signInWithEmailAndPassword(auth, email, password);
+                    isExistingAccount = true;
+                } else {
+                    throw authErr;
+                }
+            }
+
             const uid = cred.user.uid;
+            const nowIso = new Date().toISOString();
 
             if (isNewClub) {
-                const nowIso = new Date().toISOString();
                 await set(ref(db, `clubs/${targetClubId}`), {
                     name: targetClubName,
                     status: 'pending',
@@ -1129,21 +1173,31 @@
                     role: 'admin',
                     joinedAt: nowIso
                 });
-                await set(ref(db, `users/${uid}`), {
-                    email,
-                    clubId: targetClubId,
-                    clubName: targetClubName,
-                    role: 'admin',
-                    memberships: {
-                        [targetClubId]: {
-                            clubId: targetClubId,
-                            clubName: targetClubName,
-                            role: 'admin',
-                            team: ''
-                        }
-                    },
-                    createdAt: nowIso
-                });
+
+                if (isExistingAccount) {
+                    await update(ref(db, `users/${uid}/memberships/${targetClubId}`), {
+                        clubId: targetClubId,
+                        clubName: targetClubName,
+                        role: 'admin',
+                        team: ''
+                    });
+                } else {
+                    await set(ref(db, `users/${uid}`), {
+                        email,
+                        clubId: targetClubId,
+                        clubName: targetClubName,
+                        role: 'admin',
+                        memberships: {
+                            [targetClubId]: {
+                                clubId: targetClubId,
+                                clubName: targetClubName,
+                                role: 'admin',
+                                team: ''
+                            }
+                        },
+                        createdAt: nowIso
+                    });
+                }
 
                 await signOut(auth);
                 isSubmitting = false;
@@ -1162,7 +1216,7 @@
             await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
                 email,
                 role: assignedRole,
-                joinedAt: new Date().toISOString()
+                joinedAt: nowIso
             });
 
             await set(ref(db, `users/${uid}`), {
@@ -1178,13 +1232,13 @@
                         team: ''
                     }
                 },
-                createdAt: new Date().toISOString()
+                createdAt: nowIso
             });
 
             showMsg('Konto erstellt! Weiterleitung zum Kalender …', 'success');
             setTimeout(() => { window.location.href = 'kalender.html'; }, 700);
         } catch (err) {
-            showMsg('Registrierung fehlgeschlagen: ' + err.message);
+            showMsg('Registrierung fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort für das bestehende Konto falsch.' : err.message));
             isSubmitting = false;
             registerBtn.disabled = false;
             loginBtn.disabled = false;
