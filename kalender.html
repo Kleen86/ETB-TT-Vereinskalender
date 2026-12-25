@@ -503,7 +503,7 @@
             box-shadow: var(--shadow-sm); overflow: hidden;
         }
         .hall-calendar-header {
-            background: var(--crest-soft); border-bottom: 1px solid var(--crest-border);
+            background: #ffffff; border-bottom: 1px solid var(--crest-border);
             padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center;
             flex-wrap: wrap; gap: 0.5rem;
         }
@@ -514,17 +514,18 @@
         }
         .hall-day-row:last-child { border-bottom: none; }
         .hall-day-label {
-            background: var(--crest-soft); border-right: 1px solid var(--crest-border);
+            background: #ffffff; border-right: 1px solid var(--crest-border);
             padding: 0.7rem 0.85rem; display: flex; flex-direction: column; justify-content: center;
             font-weight: 700; color: var(--crest-dark); font-size: 0.86rem;
         }
         .hall-day-sub { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
         .hall-day-sessions {
+            background: var(--crest-soft);
             padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;
         }
         .training-session-card {
             border: 1.5px solid var(--crest-border); border-left: 4px solid var(--crest-blue);
-            border-radius: 10px; padding: 0.7rem 0.85rem; background: var(--crest-soft);
+            border-radius: 10px; padding: 0.7rem 0.85rem; background: #ffffff;
             display: flex; flex-direction: column; gap: 0.45rem;
         }
         .training-session-card.special { border-left-color: #d97706; background: #fffdf7; }
@@ -535,7 +536,7 @@
         .training-session-time { font-weight: 800; color: var(--crest-dark); font-size: 0.92rem; }
         .training-badge {
             font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;
-            background: #ffffff; color: var(--crest-dark); border: 1px solid var(--crest-border);
+            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
         }
         .training-badge.special { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
         .training-meta { font-size: 0.78rem; color: var(--text-muted); }
@@ -3782,7 +3783,7 @@
             upBtn.onclick = () => moveTeam(idx, idx - 1);
 
             const downBtn = document.createElement('button');
-            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; upBtn.textContent = '▼';
+            downBtn.type = 'button'; downBtn.className = 'btn team-move-btn'; downBtn.title = 'Nach unten'; downBtn.textContent = '▼';
             downBtn.disabled = idx === teams.length - 1 || currentRole !== 'admin';
             downBtn.onclick = () => moveTeam(idx, idx + 1);
 
