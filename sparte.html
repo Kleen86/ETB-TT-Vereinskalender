@@ -654,6 +654,7 @@
     const collapsedDepartments = new Set();
     const knownDepartmentIds = new Set();
     const deptListeners = [];
+    let stopClubSchedulesListener = null;
 
     const themeState = { currentClubTheme: 'blue' };
     let currentRole = 'reader';
@@ -918,11 +919,25 @@
         }
     }
 
+    function bindClubSchedulesListener() {
+        if (stopClubSchedulesListener) {
+            stopClubSchedulesListener();
+            stopClubSchedulesListener = null;
+        }
+        if (!clubId) return;
+        schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
+        stopClubSchedulesListener = onValue(schedulesRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSchedules = data ? Object.values(data) : [];
+            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+            renderAttendeesModal();
+        });
+    }
+
     function bindDepartmentListeners() {
         clearDepartmentListeners();
         const deptRefs = createClubRefs(clubId, activeDepartmentId);
         teamsRef = deptRefs.teamsRef;
-        schedulesRef = deptRefs.schedulesRef;
         sessionsRef = deptRefs.sessionsRef;
         eventsRef = deptRefs.eventsRef;
         downloadsRef = deptRefs.downloadsRef;
@@ -933,11 +948,6 @@
                 const data = snapshot.val();
                 teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
                 renderTeams();
-            }),
-            onValue(schedulesRef, (snapshot) => {
-                const data = snapshot.val();
-                trainingSchedules = data ? Object.values(data) : [];
-                if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
             }),
             onValue(sessionsRef, (snapshot) => {
                 const data = snapshot.val();
@@ -1051,6 +1061,7 @@
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
         clearDepartmentListeners();
+        if (stopClubSchedulesListener) stopClubSchedulesListener();
         if (stopClubGuardListener) stopClubGuardListener();
         await signOut(auth);
         window.location.href = 'index.html';
@@ -1186,7 +1197,7 @@
         if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
-    /* --- Mein Verein: Training --- */
+    /* --- Mein Verein: Training (spartenbezogen) --- */
     function getSessionKey(dateStr, startTime, hall, scheduleId = '') {
         const safeHall = encodeURIComponent(hall || '');
         const safeStart = (startTime || '').replace(':', '');
@@ -1214,30 +1225,60 @@
             return { date: d, iso: formatDateISO(d) };
         });
     }
+    function getDepartmentSchedules() {
+        return trainingSchedules.filter((sch) => {
+            if (!sch) return false;
+            const schDeptId = sch.departmentId || DEFAULT_DEPARTMENT_ID;
+            return schDeptId === activeDepartmentId;
+        });
+    }
     function buildSessionsForRange(days) {
         const result = [];
         const sessionByKey = new Map();
         trainingSessions.forEach(s => { if (s?.key) sessionByKey.set(s.key, s); });
+        const deptSchedules = getDepartmentSchedules();
+
         days.forEach(({ date, iso }) => {
             const weekday = date.getDay();
-            trainingSchedules.filter(sch => Number(sch.weekday) === weekday).forEach((sch) => {
+            deptSchedules.filter(sch => Number(sch.weekday) === weekday).forEach((sch) => {
                 const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
                 const stored = sessionByKey.get(key);
                 result.push({
-                    key, date: iso, startTime: sch.startTime, endTime: sch.endTime, hall: sch.hall,
-                    targetGroup: stored?.targetGroup || sch.targetGroup || 'Alle', title: stored?.title || '',
-                    isSpecial: false, sessionId: stored?.id || null, attendees: stored?.attendees || {}
+                    key,
+                    date: iso,
+                    startTime: sch.startTime,
+                    endTime: sch.endTime,
+                    hall: sch.hall,
+                    departmentId: sch.departmentId || DEFAULT_DEPARTMENT_ID,
+                    departmentName: sch.departmentName || DEFAULT_DEPARTMENT_NAME,
+                    targetGroup: stored?.targetGroup || sch.targetGroup || 'Alle',
+                    title: stored?.title || '',
+                    isSpecial: false,
+                    sessionId: stored?.id || null,
+                    attendees: stored?.attendees || {}
                 });
             });
         });
         const daySet = new Set(days.map(d => d.iso));
-        trainingSessions.filter(s => s && s.isSpecial && daySet.has(s.date)).forEach((s) => {
-            result.push({
-                key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id), date: s.date,
-                startTime: s.startTime, endTime: s.endTime, hall: s.hall, targetGroup: s.targetGroup || '',
-                title: s.title || 'Sondertraining', isSpecial: true, sessionId: s.id, attendees: s.attendees || {}
+        trainingSessions
+            .filter(s => s && s.isSpecial && daySet.has(s.date) && ((s.departmentId || activeDepartmentId) === activeDepartmentId))
+            .forEach((s) => {
+                result.push({
+                    key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id),
+                    date: s.date,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    hall: s.hall,
+                    departmentId: s.departmentId || activeDepartmentId,
+                    departmentName: s.departmentName || getActiveDepartmentObj().name,
+                    targetGroup: s.targetGroup || '',
+                    title: s.title || 'Sondertraining',
+                    isSpecial: true,
+                    sessionId: s.id,
+                    createdBy: s.createdBy,
+                    attendees: s.attendees || {}
+                });
             });
-        });
         return result;
     }
     function openAttendeesModal(sessionKey) {
@@ -1282,7 +1323,7 @@
                 const cell = document.createElement('div'); cell.className = 'hall-day-sessions';
                 const daySessions = allSessions.filter(s => s.hall === hallName && s.date === iso).sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
                 if (!daySessions.length) {
-                    cell.innerHTML = '<span class="training-meta">Kein Training</span>';
+                    cell.innerHTML = '<span class="training-meta">Kein Training in dieser Sparte</span>';
                 } else {
                     daySessions.forEach((s) => {
                         const card = document.createElement('div'); card.className = 'training-session-card' + (s.isSpecial ? ' special' : '');
@@ -1317,7 +1358,20 @@
         const sessionId = session.sessionId || ('ses_' + session.key.replace(/[^a-zA-Z0-9_-]/g, '_'));
         const sRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${sessionId}`);
         const snap = await get(sRef);
-        const existing = snap.val() || { id: sessionId, key: session.key, date: session.date, startTime: session.startTime, endTime: session.endTime, hall: session.hall, targetGroup: session.targetGroup || 'Alle', title: session.title || '', isSpecial: Boolean(session.isSpecial), attendees: {} };
+        const existing = snap.val() || {
+            id: sessionId,
+            key: session.key,
+            date: session.date,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            hall: session.hall,
+            departmentId: activeDepartmentId,
+            departmentName: getActiveDepartmentObj().name,
+            targetGroup: session.targetGroup || 'Alle',
+            title: session.title || '',
+            isSpecial: Boolean(session.isSpecial),
+            attendees: {}
+        };
         const attendees = { ...(existing.attendees || {}) };
         if (attendees[currentUser.uid]) delete attendees[currentUser.uid];
         else attendees[currentUser.uid] = { name: getCurrentUserDisplayName(), email: currentUser.email || '', updatedAt: Date.now() };
@@ -1337,9 +1391,21 @@
         const hall = document.getElementById('trainingHall').value;
         const title = document.getElementById('trainingTitle').value.trim() || 'Sondertraining';
         if (!hall) { alert('Bitte zuerst eine Halle anlegen.'); return; }
+        const deptObj = getActiveDepartmentObj();
         const id = 'sp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${id}`), {
-            id, key: getSessionKey(date, startTime, hall, id), date, startTime, endTime, hall, title, isSpecial: true, createdBy: currentUser.uid, attendees: {}
+            id,
+            key: getSessionKey(date, startTime, hall, id),
+            date,
+            startTime,
+            endTime,
+            hall,
+            departmentId: activeDepartmentId,
+            departmentName: deptObj.name,
+            title,
+            isSpecial: true,
+            createdBy: currentUser.uid,
+            attendees: {}
         });
         trainingModal.classList.remove('open');
         document.getElementById('trainingForm').reset();
@@ -1948,6 +2014,7 @@
             if (currentRole === 'admin') renderBannedUsers(bannedUsersMap);
         });
 
+        bindClubSchedulesListener();
         bindDepartmentListeners();
 
         const requestedView = params.get('view');
