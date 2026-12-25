@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termine</title>
+    <link rel="stylesheet" href="app.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+<div id="appShell"></div>
+
+<nav class="subtabs-bar">
+    <div class="subtabs-inner" id="calTabs">
+        <button type="button" class="subtab-btn active" data-tab="upcoming">Anstehende Termine</button>
+        <button type="button" class="subtab-btn" data-tab="calendar">Kalender</button>
+    </div>
+</nav>
+
+<section id="panel-upcoming">
+    <main><div class="upcoming-card"><ul class="upcoming-list" id="upcomingList"></ul></div></main>
+</section>
+
+<section id="panel-calendar" class="hidden">
+    <div class="toolbar">
+        <div class="toolbar-group">
+            <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
+            <button type="button" class="btn" id="exportExcelBtn">Excel</button>
+        </div>
+        <div class="toolbar-group">
+            <button type="button" class="btn" id="prevBtn">◀</button>
+            <button type="button" class="btn" id="todayBtn">Heute</button>
+            <button type="button" class="btn" id="nextBtn">▶</button>
+            <span class="nav-title" id="periodLabel"></span>
+        </div>
+        <div class="toolbar-group">
+            <button type="button" class="btn view-btn" data-view="day">Tag</button>
+            <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
+            <button type="button" class="btn view-btn" data-view="month">Monat</button>
+        </div>
+    </div>
+    <main><div class="calendar-card" id="calendarContainer"></div></main>
+</section>
+
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <h2>Termin anlegen</h2>
+        <form id="eventForm">
+            <div class="form-group"><label for="evType">Art</label><select id="evType"><option value="Heim">Heimspiel</option><option value="Auswärts">Auswärtsspiel</option><option value="Sperre">Halle gesperrt</option></select></div>
+            <div class="form-group"><label for="evOpp">Gegner / Hinweis</label><input id="evOpp" required></div>
+            <div class="form-row">
+                <div class="form-group"><label for="evDate">Datum</label><input type="date" id="evDate" required></div>
+                <div class="form-group"><label for="evTime">Uhrzeit</label><input type="time" id="evTime" value="19:30" required></div>
+            </div>
+            <div class="modal-actions"><button type="button" class="btn" id="closeEvModal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
+        </form>
+    </div>
+</div>
+
+<script type="module">
+    import { initAppShell, db, formatDateISO, formatDateDE } from './app-shell.js';
+    import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const switchTab = t => {
+        document.querySelectorAll('#calTabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+        document.getElementById('panel-upcoming').classList.toggle('hidden', t !== 'upcoming');
+        document.getElementById('panel-calendar').classList.toggle('hidden', t !== 'calendar');
+    };
+    document.querySelectorAll('#calTabs .subtab-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    initAppShell({
+        pageKind: 'divCalendar',
+        onReady: async (ctx) => {
+            document.getElementById('headerSubtitle').textContent = `${ctx.division.icon} ${ctx.division.name} · Termine`;
+            const path = `clubs/${ctx.clubId}/divisionsData/${ctx.divisionId}/events`;
+            let events = [], view = 'week', cur = new Date();
+            const canEdit = ctx.role === 'admin' || ctx.role === 'captain';
+            document.getElementById('newEventBtn').classList.toggle('hidden', !canEdit);
+
+            const monday = d => { const x = new Date(d); const day = x.getDay(); x.setDate(x.getDate() - day + (day === 0 ? -6 : 1)); return x; };
+
+            const render = () => {
+                const up = document.getElementById('upcomingList'); up.innerHTML = '';
+                const today = formatDateISO(new Date());
+                const soon = events.filter(e => e.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+                up.innerHTML = soon.length ? soon.map(e => `<li class="upcoming-item event-${e.type === 'Heim' ? 'heim' : (e.type === 'Auswärts' ? 'auswaerts' : 'sperre')}"><strong>${e.opponent}</strong><span>${formatDateDE(e.date)} · ${e.time}</span></li>`).join('') : '<li class="admin-note">Keine anstehenden Termine.</li>';
+
+                const cal = document.getElementById('calendarContainer'); cal.innerHTML = '';
+                document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('btn-active', b.dataset.view === view));
+                if (view === 'month') {
+                    const y = cur.getFullYear(), m = cur.getMonth();
+                    document.getElementById('periodLabel').textContent = `${m + 1}/${y}`;
+                    const g = document.createElement('div'); g.className = 'month-grid';
+                    ['Mo','Di','Mi','Do','Fr','Sa','So'].forEach(n => { const h = document.createElement('div'); h.className = 'day-header'; h.textContent = n; g.appendChild(h); });
+                    const start = monday(new Date(y, m, 1));
+                    for (let i = 0; i < 42; i++) {
+                        const d = new Date(start); d.setDate(start.getDate() + i); const iso = formatDateISO(d);
+                        const c = document.createElement('div'); c.className = 'day-cell' + (d.getMonth() !== m ? ' other-month' : '');
+                        c.innerHTML = `<strong>${d.getDate()}.</strong>` + events.filter(e => e.date === iso).map(e => `<div class="event-ticket event-${e.type === 'Heim' ? 'heim' : (e.type === 'Auswärts' ? 'auswaerts' : 'sperre')}">${e.opponent}</div>`).join('');
+                        g.appendChild(c);
+                    }
+                    cal.appendChild(g);
+                } else {
+                    const m0 = monday(cur);
+                    document.getElementById('periodLabel').textContent = `Woche ab ${formatDateDE(formatDateISO(m0))}`;
+                    for (let i = 0; i < 7; i++) {
+                        const d = new Date(m0); d.setDate(m0.getDate() + i); const iso = formatDateISO(d);
+                        const row = document.createElement('div'); row.className = 'week-row';
+                        row.innerHTML = `<div class="week-day-label">${formatDateDE(iso)}</div><div class="week-row-events">${events.filter(e => e.date === iso).map(e => `<div class="event-ticket event-${e.type === 'Heim' ? 'heim' : (e.type === 'Auswärts' ? 'auswaerts' : 'sperre')}"><span>${e.opponent}</span><span>${e.time}</span></div>`).join('')}</div>`;
+                        cal.appendChild(row);
+                    }
+                }
+            };
+
+            onValue(ref(db, path), s => { events = Object.values(s.val() || {}); render(); });
+            document.getElementById('prevBtn').onclick = () => { cur.setDate(cur.getDate() - (view === 'month' ? 30 : 7)); render(); };
+            document.getElementById('nextBtn').onclick = () => { cur.setDate(cur.getDate() + (view === 'month' ? 30 : 7)); render(); };
+            document.getElementById('todayBtn').onclick = () => { cur = new Date(); render(); };
+            document.querySelectorAll('.view-btn').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+            document.getElementById('newEventBtn').onclick = () => { document.getElementById('evDate').value = formatDateISO(cur); document.getElementById('eventModal').classList.add('open'); };
+            document.getElementById('closeEvModal').onclick = () => document.getElementById('eventModal').classList.remove('open');
+            document.getElementById('eventForm').onsubmit = async e => {
+                e.preventDefault(); const id = String(Date.now());
+                await set(ref(db, `${path}/${id}`), { id, type: document.getElementById('evType').value, opponent: document.getElementById('evOpp').value.trim(), date: document.getElementById('evDate').value, time: document.getElementById('evTime').value });
+                document.getElementById('eventModal').classList.remove('open'); e.target.reset();
+            };
+            document.getElementById('exportExcelBtn').onclick = () => {
+                const ws = XLSX.utils.json_to_sheet(events); const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Termine'); XLSX.writeFile(wb, `${ctx.division.name}_Termine.xlsx`);
+            };
+        }
+    });
+</script>
+</body>
+</html>
