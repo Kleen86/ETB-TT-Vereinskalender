@@ -5,6 +5,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spartenbereich</title>
     <link rel="stylesheet" href="assets/teamplay.css">
+    <style>
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; }
+        .stack-sm { display: flex; flex-direction: column; gap: 0.65rem; }
+        .row-gap { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; margin-top: 0.75rem; }
+        .field { display: flex; flex-direction: column; gap: 0.25rem; }
+        .field label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
+        input, select, textarea {
+            width: 100%; padding: 0.48rem 0.65rem; border-radius: 8px;
+            border: 1px solid var(--crest-border); background: #fff; color: var(--text); font-size: 0.88rem;
+        }
+        textarea { min-height: 70px; resize: vertical; }
+        .item-box {
+            border: 1px solid var(--crest-border); border-radius: 10px; padding: 0.8rem 0.9rem;
+            background: #fbfdff; display: flex; flex-direction: column; gap: 0.45rem;
+        }
+        .item-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+        .badge {
+            font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.55rem; border-radius: 999px;
+            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
+        }
+        .badge-heim { background: var(--heim-bg); color: var(--heim-text); border-color: var(--heim-border); }
+        .badge-auswaerts { background: var(--auswaerts-bg); color: var(--auswaerts-text); border-color: var(--auswaerts-border); }
+        .badge-sperre { background: var(--sperre-bg); color: var(--sperre-text); border-color: var(--sperre-border); }
+        .poll-option {
+            display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+            padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid var(--crest-border); background: #fff;
+        }
+        .poll-bar-wrap { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; }
+        .poll-bar { height: 7px; border-radius: 999px; background: var(--crest-soft); overflow: hidden; }
+        .poll-bar > div { height: 100%; background: var(--crest-blue); }
+        .table-wrap { overflow-x: auto; margin-top: 0.65rem; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--crest-border); text-align: left; }
+        th { color: var(--crest-dark); font-weight: 800; background: var(--crest-soft); }
+        .toast {
+            position: fixed; right: 1rem; bottom: 1rem; z-index: 400;
+            background: var(--crest-dark); color: #fff; padding: 0.65rem 1rem;
+            border-radius: 10px; font-weight: 700; font-size: 0.86rem; box-shadow: var(--shadow-md);
+        }
+    </style>
 </head>
 <body>
 <header>
@@ -56,52 +97,652 @@
 </nav>
 
 <main>
-    <div class="page-stack">
-        <section class="panel-card" id="sec-club">
-            <h2 id="clubSectionTitle">Mein Verein</h2>
-            <p class="panel-sub" id="clubSectionMeta">Spartenbereich (Training, Umfragen, Geburtstage, Downloads).</p>
+    <!-- 1. MEIN VEREIN (Sparten-Dashboard) -->
+    <div class="page-stack" id="sec-club">
+        <section class="panel-card">
+            <div class="item-head">
+                <div>
+                    <h2 id="clubSectionTitle">Mein Verein</h2>
+                    <p class="panel-sub" id="clubDescription">Spartenübersicht wird geladen…</p>
+                </div>
+                <span class="badge" id="divisionMemberCount">0 Mitglieder</span>
+            </div>
         </section>
-        <section class="panel-card hidden" id="sec-calendar">
-            <h2 id="calendarSectionTitle">Termine</h2>
-            <p class="panel-sub">Sparten-Kalender und anstehende Termine.</p>
+
+        <div class="grid-2">
+            <section class="panel-card stack-sm">
+                <h2>Trainingszeiten</h2>
+                <div id="trainingList" class="stack-sm"></div>
+            </section>
+
+            <section class="panel-card stack-sm">
+                <h2>Geburtstage (Nächste)</h2>
+                <div id="birthdayList" class="stack-sm"></div>
+            </section>
+        </div>
+
+        <section class="panel-card stack-sm">
+            <div class="item-head">
+                <h2>Umfragen</h2>
+                <button type="button" class="btn btn-primary hidden" id="togglePollFormBtn">+ Neue Umfrage</button>
+            </div>
+            <form id="pollForm" class="item-box hidden">
+                <div class="field">
+                    <label for="pollQuestion">Frage</label>
+                    <input type="text" id="pollQuestion" required placeholder="z. B. Weihnachtsfeier am Freitag?">
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="pollOpt1">Option 1</label>
+                        <input type="text" id="pollOpt1" required placeholder="Ja, dabei">
+                    </div>
+                    <div class="field">
+                        <label for="pollOpt2">Option 2</label>
+                        <input type="text" id="pollOpt2" required placeholder="Nein, keine Zeit">
+                    </div>
+                    <div class="field">
+                        <label for="pollOpt3">Option 3 (optional)</label>
+                        <input type="text" id="pollOpt3" placeholder="Vielleicht">
+                    </div>
+                </div>
+                <div class="row-gap">
+                    <button type="submit" class="btn btn-primary">Umfrage veröffentlichen</button>
+                    <button type="button" class="btn" id="cancelPollBtn">Abbrechen</button>
+                </div>
+            </form>
+            <div id="pollList" class="stack-sm"></div>
         </section>
-        <section class="panel-card hidden" id="sec-admin">
+
+        <section class="panel-card stack-sm">
+            <div class="item-head">
+                <h2>Downloads &amp; Dokumente</h2>
+                <button type="button" class="btn btn-primary hidden" id="toggleDocFormBtn">+ Link hinzufügen</button>
+            </div>
+            <form id="docForm" class="item-box hidden">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="docTitle">Titel</label>
+                        <input type="text" id="docTitle" required placeholder="z. B. Spielordnung / Hallenplan">
+                    </div>
+                    <div class="field">
+                        <label for="docUrl">URL (https://…)</label>
+                        <input type="url" id="docUrl" required placeholder="https://…">
+                    </div>
+                </div>
+                <div class="row-gap">
+                    <button type="submit" class="btn btn-primary">Speichern</button>
+                    <button type="button" class="btn" id="cancelDocBtn">Abbrechen</button>
+                </div>
+            </form>
+            <div id="docList" class="stack-sm"></div>
+        </section>
+    </div>
+
+    <!-- 2. TERMINE -->
+    <div class="page-stack hidden" id="sec-calendar">
+        <section class="panel-card stack-sm">
+            <div class="item-head">
+                <div>
+                    <h2 id="calendarSectionTitle">Termine</h2>
+                    <p class="panel-sub">Filtere nach Typ oder lege neue Sparten-Termine an.</p>
+                </div>
+                <div class="row-gap">
+                    <select id="eventFilterType" style="width:auto;">
+                        <option value="all">Alle Typen</option>
+                        <option value="heim">Heimspiel</option>
+                        <option value="auswaerts">Auswärtsspiel</option>
+                        <option value="training">Training</option>
+                        <option value="sperre">Hallen-/Terminsperre</option>
+                        <option value="sonstiges">Sonstiges</option>
+                    </select>
+                    <button type="button" class="btn btn-primary hidden" id="toggleEventFormBtn">+ Neuer Termin</button>
+                </div>
+            </div>
+
+            <form id="eventForm" class="item-box hidden">
+                <input type="hidden" id="eventEditId">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="eventTitle">Titel</label>
+                        <input type="text" id="eventTitle" required placeholder="z. B. Punktspiel 1. Herren">
+                    </div>
+                    <div class="field">
+                        <label for="eventDate">Datum</label>
+                        <input type="date" id="eventDate" required>
+                    </div>
+                    <div class="field">
+                        <label for="eventTime">Uhrzeit</label>
+                        <input type="time" id="eventTime" value="19:30">
+                    </div>
+                    <div class="field">
+                        <label for="eventType">Typ</label>
+                        <select id="eventType">
+                            <option value="heim">Heimspiel</option>
+                            <option value="auswaerts">Auswärtsspiel</option>
+                            <option value="training">Training</option>
+                            <option value="sperre">Hallen-/Terminsperre</option>
+                            <option value="sonstiges">Sonstiges</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="eventTeam">Mannschaft (optional)</label>
+                        <input type="text" id="eventTeam" placeholder="z. B. 1. Herren">
+                    </div>
+                    <div class="field">
+                        <label for="eventLocation">Ort / Halle (optional)</label>
+                        <input type="text" id="eventLocation" placeholder="z. B. Sporthalle Mitte">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="eventNotes">Notizen</label>
+                    <textarea id="eventNotes" placeholder="Treffpunkt, Hinweise …"></textarea>
+                </div>
+                <div class="row-gap">
+                    <button type="submit" class="btn btn-primary">Termin speichern</button>
+                    <button type="button" class="btn" id="cancelEventBtn">Abbrechen</button>
+                </div>
+            </form>
+
+            <div id="eventList" class="stack-sm"></div>
+        </section>
+    </div>
+
+    <!-- 3. ADMINISTRATION -->
+    <div class="page-stack hidden" id="sec-admin">
+        <section class="panel-card stack-sm">
             <h2 id="adminSectionTitle">Administration</h2>
-            <p class="panel-sub">Mannschaften, Hallen, Trainingstage und Berechtigungen dieser Sparte.</p>
+            <p class="panel-sub">Sparten-Stammdaten, Mannschaften, Trainingszeiten und Berechtigungen verwalten.</p>
+            <form id="divMetaForm" class="stack-sm">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="divNameInput">Spartenname</label>
+                        <input type="text" id="divNameInput" required>
+                    </div>
+                    <div class="field">
+                        <label for="divIconInput">Icon / Emoji</label>
+                        <input type="text" id="divIconInput" maxlength="4" placeholder="🏓">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="divDescInput">Beschreibung</label>
+                    <textarea id="divDescInput"></textarea>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary">Spartendaten speichern</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="grid-2">
+            <section class="panel-card stack-sm">
+                <h2>Mannschaften</h2>
+                <form id="teamForm" class="row-gap">
+                    <input type="text" id="teamNameInput" placeholder="z. B. 1. Herren" required style="flex:1;">
+                    <button type="submit" class="btn btn-primary">Hinzufügen</button>
+                </form>
+                <div id="teamList" class="stack-sm"></div>
+            </section>
+
+            <section class="panel-card stack-sm">
+                <h2>Trainingszeiten anlegen</h2>
+                <form id="trainingForm" class="form-grid" style="margin-top:0;">
+                    <div class="field">
+                        <label for="trDay">Tag</label>
+                        <select id="trDay">
+                            <option>Montag</option><option>Dienstag</option><option>Mittwoch</option>
+                            <option>Donnerstag</option><option>Freitag</option><option>Samstag</option><option>Sonntag</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="trTime">Zeit</label>
+                        <input type="text" id="trTime" placeholder="18:00–20:00" required>
+                    </div>
+                    <div class="field">
+                        <label for="trGroup">Gruppe / Halle</label>
+                        <input type="text" id="trGroup" placeholder="Jugend · Halle 1" required>
+                    </div>
+                </form>
+                <div><button type="button" class="btn btn-primary" id="saveTrainingBtn">Training hinzufügen</button></div>
+            </section>
+        </div>
+
+        <section class="panel-card stack-sm">
+            <h2>Mitglieder &amp; Sparten-Berechtigungen</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mitglied</th>
+                            <th>E-Mail</th>
+                            <th>Rolle</th>
+                            <th>Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memberRoleRows"></tbody>
+                </table>
+            </div>
         </section>
     </div>
 </main>
 
-<script type="module">
-    import { initMultiDivisionShell } from './assets/teamplay-core.js';
+<div id="toast" class="toast hidden"></div>
 
-    function setSection(sec, divName, isAdmin) {
-        if (sec === 'admin' && !isAdmin) sec = 'club';
+<script type="module">
+    import { ref, onValue, push, set, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { initMultiDivisionShell, db, escapeHtml } from './assets/teamplay-core.js';
+
+    const toastEl = document.getElementById('toast');
+    const showToast = (msg) => {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    };
+
+    const TYPE_LABELS = {
+        heim: ['Heimspiel', 'badge-heim'],
+        auswaerts: ['Auswärtsspiel', 'badge-auswaerts'],
+        training: ['Training', 'badge'],
+        sperre: ['Sperre', 'badge-sperre'],
+        sonstiges: ['Sonstiges', 'badge']
+    };
+
+    function setSection(sec, divName, canManage) {
+        if (sec === 'admin' && !canManage) sec = 'club';
         ['club', 'calendar', 'admin'].forEach(k => document.getElementById(`sec-${k}`).classList.toggle('hidden', k !== sec));
         document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
         const label = sec === 'calendar' ? 'Termine' : (sec === 'admin' ? 'Administration' : 'Mein Verein');
         document.getElementById('headerSubtitle').textContent = `${divName} · ${label}`;
     }
 
-    initMultiDivisionShell(async ({ clubName, clubData, isAdmin, params }) => {
+    initMultiDivisionShell(async ({ user, clubId, clubName, clubData, role, isAdmin, params }) => {
         const divs = clubData.divisions || {};
-        const divEntry = divs[params.divisionId] || Object.values(divs)[0] || { name: 'Hauptsparte', icon: '🏅' };
-        const divLabel = `${divEntry.icon || '🏅'} ${divEntry.name || 'Hauptsparte'}`;
+        const divId = params.divisionId && divs[params.divisionId]
+            ? params.divisionId
+            : (Object.keys(divs)[0] || 'hauptsparte');
 
-        document.getElementById('subTabAdmin').classList.toggle('hidden', !isAdmin);
-        document.getElementById('clubSectionTitle').textContent = `${divLabel} – Mein Verein`;
-        document.getElementById('calendarSectionTitle').textContent = `${divLabel} – Termine`;
-        document.getElementById('adminSectionTitle').textContent = `${divLabel} – Administration`;
-        document.title = `${clubName} – ${divLabel}`;
+        const divRef = ref(db, `clubs/${clubId}/divisions/${divId}`);
+        const clubMembersRef = ref(db, `clubs/${clubId}/members`);
 
-        let currentSec = params.section || 'club';
-        setSection(currentSec, divLabel, isAdmin);
+        let currentDiv = divs[divId] || { name: 'Hauptsparte', icon: '🏅' };
+        let currentMembers = {};
+        let canManageDiv = isAdmin || role === 'captain' || role === 'spartenleiter';
+
+        const syncPermissionsUI = () => {
+            document.getElementById('subTabAdmin').classList.toggle('hidden', !canManageDiv);
+            document.getElementById('togglePollFormBtn').classList.toggle('hidden', !canManageDiv);
+            document.getElementById('toggleDocFormBtn').classList.toggle('hidden', !canManageDiv);
+            document.getElementById('toggleEventFormBtn').classList.toggle('hidden', !canManageDiv);
+        };
+
+        const applyDivLabels = () => {
+            const label = `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`;
+            document.getElementById('clubSectionTitle').textContent = `${label} – Mein Verein`;
+            document.getElementById('calendarSectionTitle').textContent = `${label} – Termine`;
+            document.getElementById('adminSectionTitle').textContent = `${label} – Administration`;
+            document.getElementById('clubDescription').textContent = currentDiv.description || 'Keine Spartenbeschreibung hinterlegt.';
+            document.title = `${clubName} – ${label}`;
+
+            document.getElementById('divNameInput').value = currentDiv.name || '';
+            document.getElementById('divIconInput').value = currentDiv.icon || '🏅';
+            document.getElementById('divDescInput').value = currentDiv.description || '';
+        };
+
+        syncPermissionsUI();
+        applyDivLabels();
+
+        let activeSection = params.section || 'club';
+        setSection(activeSection, `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`, canManageDiv);
 
         document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                currentSec = btn.dataset.sec;
-                setSection(currentSec, divLabel, isAdmin);
+                activeSection = btn.dataset.sec;
+                setSection(activeSection, `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`, canManageDiv);
             });
+        });
+
+        // Toggle-Formulare
+        const bindToggle = (btnId, formId, cancelId) => {
+            const btn = document.getElementById(btnId);
+            const form = document.getElementById(formId);
+            const cancel = document.getElementById(cancelId);
+            btn?.addEventListener('click', () => form.classList.toggle('hidden'));
+            cancel?.addEventListener('click', () => { form.classList.add('hidden'); form.reset(); });
+        };
+        bindToggle('togglePollFormBtn', 'pollForm', 'cancelPollBtn');
+        bindToggle('toggleDocFormBtn', 'docForm', 'cancelDocBtn');
+        bindToggle('toggleEventFormBtn', 'eventForm', 'cancelEventBtn');
+
+        // Stammdaten speichern
+        document.getElementById('divMetaForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canManageDiv) return;
+            await update(divRef, {
+                name: document.getElementById('divNameInput').value.trim(),
+                icon: document.getElementById('divIconInput').value.trim() || '🏅',
+                description: document.getElementById('divDescInput').value.trim()
+            });
+            showToast('Spartendaten gespeichert');
+        });
+
+        // Mannschaften
+        document.getElementById('teamForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canManageDiv) return;
+            const input = document.getElementById('teamNameInput');
+            const name = input.value.trim();
+            if (!name) return;
+            await push(ref(db, `clubs/${clubId}/divisions/${divId}/teams`), { name });
+            input.value = '';
+            showToast('Mannschaft hinzugefügt');
+        });
+
+        // Trainingszeiten
+        document.getElementById('saveTrainingBtn').addEventListener('click', async () => {
+            if (!canManageDiv) return;
+            const day = document.getElementById('trDay').value;
+            const time = document.getElementById('trTime').value.trim();
+            const group = document.getElementById('trGroup').value.trim();
+            if (!time || !group) return;
+            await push(ref(db, `clubs/${clubId}/divisions/${divId}/trainings`), { day, time, group });
+            document.getElementById('trTime').value = '';
+            document.getElementById('trGroup').value = '';
+            showToast('Trainingszeit gespeichert');
+        });
+
+        // Umfragen
+        document.getElementById('pollForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canManageDiv) return;
+            const question = document.getElementById('pollQuestion').value.trim();
+            const options = ['pollOpt1', 'pollOpt2', 'pollOpt3']
+                .map(id => document.getElementById(id).value.trim())
+                .filter(Boolean)
+                .map(label => ({ label, votes: {} }));
+            await push(ref(db, `clubs/${clubId}/divisions/${divId}/polls`), {
+                question, options, createdAt: Date.now(), createdBy: user.uid
+            });
+            e.target.reset();
+            e.target.classList.add('hidden');
+            showToast('Umfrage erstellt');
+        });
+
+        // Downloads
+        document.getElementById('docForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canManageDiv) return;
+            const title = document.getElementById('docTitle').value.trim();
+            const url = document.getElementById('docUrl').value.trim();
+            await push(ref(db, `clubs/${clubId}/divisions/${divId}/documents`), { title, url });
+            e.target.reset();
+            e.target.classList.add('hidden');
+            showToast('Dokument gespeichert');
+        });
+
+        // Termine
+        document.getElementById('eventForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canManageDiv) return;
+            const editId = document.getElementById('eventEditId').value;
+            const payload = {
+                title: document.getElementById('eventTitle').value.trim(),
+                date: document.getElementById('eventDate').value,
+                time: document.getElementById('eventTime').value || '19:00',
+                type: document.getElementById('eventType').value,
+                team: document.getElementById('eventTeam').value.trim(),
+                location: document.getElementById('eventLocation').value.trim(),
+                notes: document.getElementById('eventNotes').value.trim()
+            };
+            if (editId) {
+                await update(ref(db, `clubs/${clubId}/divisions/${divId}/events/${editId}`), payload);
+                showToast('Termin aktualisiert');
+            } else {
+                await push(ref(db, `clubs/${clubId}/divisions/${divId}/events`), { ...payload, responses: {} });
+                showToast('Termin angelegt');
+            }
+            document.getElementById('eventEditId').value = '';
+            e.target.reset();
+            e.target.classList.add('hidden');
+        });
+
+        document.getElementById('eventFilterType').addEventListener('change', () => renderEvents(currentDiv.events || {}));
+
+        const renderTrainings = (trainings) => {
+            const el = document.getElementById('trainingList');
+            const entries = Object.entries(trainings || {});
+            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Noch keine Trainingszeiten hinterlegt.</p>'; return; }
+            el.innerHTML = entries.map(([id, t]) => `
+                <div class="item-box">
+                    <div class="item-head">
+                        <div><strong>${escapeHtml(t.day)} · ${escapeHtml(t.time)}</strong><div class="panel-sub">${escapeHtml(t.group)}</div></div>
+                        ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-tr="${id}">✕</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            el.querySelectorAll('[data-del-tr]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/trainings/${b.dataset.delTr}`)));
+        };
+
+        const renderBirthdays = () => {
+            const el = document.getElementById('birthdayList');
+            const now = new Date();
+            const list = Object.values(currentMembers || {})
+                .filter(m => (m.divisions?.[divId] || m.role) && m.birthday)
+                .map(m => {
+                    const [, mm, dd] = String(m.birthday).split('-').map(Number);
+                    if (!mm || !dd) return null;
+                    let next = new Date(now.getFullYear(), mm - 1, dd);
+                    if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+                        next = new Date(now.getFullYear() + 1, mm - 1, dd);
+                    }
+                    const days = Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+                    return { name: m.name || m.email || 'Mitglied', dateText: `${String(dd).padStart(2,'0')}.${String(mm).padStart(2,'0')}.`, days };
+                })
+                .filter(Boolean)
+                .sort((a, b) => a.days - b.days)
+                .slice(0, 5);
+
+            el.innerHTML = list.length
+                ? list.map(item => `<div class="item-box"><div class="item-head"><span><strong>${escapeHtml(item.name)}</strong></span><span class="badge">${item.days === 0 ? 'Heute!' : `in ${item.days} T.`} (${item.dateText})</span></div></div>`).join('')
+                : '<p class="panel-sub">Keine Geburtstage mit Zuordnung gefunden.</p>';
+        };
+
+        const renderPolls = (polls) => {
+            const el = document.getElementById('pollList');
+            const entries = Object.entries(polls || {}).reverse();
+            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Keine aktiven Umfragen.</p>'; return; }
+            el.innerHTML = entries.map(([pollId, p]) => {
+                const opts = Array.isArray(p.options) ? p.options : [];
+                const total = opts.reduce((sum, o) => sum + Object.keys(o.votes || {}).length, 0);
+                return `
+                    <div class="item-box">
+                        <div class="item-head">
+                            <strong>${escapeHtml(p.question)}</strong>
+                            ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-poll="${pollId}">Löschen</button>` : ''}
+                        </div>
+                        ${opts.map((o, idx) => {
+                            const count = Object.keys(o.votes || {}).length;
+                            const pct = total ? Math.round((count / total) * 100) : 0;
+                            const voted = Boolean(o.votes?.[user.uid]);
+                            return `
+                                <div class="poll-option">
+                                    <div class="poll-bar-wrap">
+                                        <div class="item-head"><span>${escapeHtml(o.label)}</span><span class="panel-sub">${count} (${pct}%)</span></div>
+                                        <div class="poll-bar"><div style="width:${pct}%"></div></div>
+                                    </div>
+                                    <button type="button" class="btn ${voted ? 'btn-primary' : ''}" data-vote="${pollId}:${idx}">${voted ? 'Gewählt' : 'Stimmen'}</button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }).join('');
+
+            el.querySelectorAll('[data-vote]').forEach(btn => {
+                btn.onclick = async () => {
+                    const [pollId, idxStr] = btn.dataset.vote.split(':');
+                    const idx = Number(idxStr);
+                    const opts = structuredClone(polls[pollId].options || []);
+                    opts.forEach(o => { if (o.votes) delete o.votes[user.uid]; });
+                    opts[idx].votes = opts[idx].votes || {};
+                    opts[idx].votes[user.uid] = true;
+                    await set(ref(db, `clubs/${clubId}/divisions/${divId}/polls/${pollId}/options`), opts);
+                };
+            });
+            el.querySelectorAll('[data-del-poll]').forEach(btn => {
+                btn.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/polls/${btn.dataset.delPoll}`));
+            });
+        };
+
+        const renderDocs = (docs) => {
+            const el = document.getElementById('docList');
+            const entries = Object.entries(docs || {});
+            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Keine Dokumente hinterlegt.</p>'; return; }
+            el.innerHTML = entries.map(([id, d]) => `
+                <div class="item-box">
+                    <div class="item-head">
+                        <a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="btn">📄 ${escapeHtml(d.title)}</a>
+                        ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-doc="${id}">✕</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            el.querySelectorAll('[data-del-doc]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/documents/${b.dataset.delDoc}`)));
+        };
+
+        const renderEvents = (events) => {
+            const el = document.getElementById('eventList');
+            const filter = document.getElementById('eventFilterType').value;
+            const list = Object.entries(events || {})
+                .filter(([, ev]) => filter === 'all' || ev.type === filter)
+                .sort((a, b) => `${a[1].date || ''} ${a[1].time || ''}`.localeCompare(`${b[1].date || ''} ${b[1].time || ''}`));
+
+            if (!list.length) { el.innerHTML = '<p class="panel-sub">Keine Termine für diesen Filter gefunden.</p>'; return; }
+            el.innerHTML = list.map(([id, ev]) => {
+                const [lbl, cls] = TYPE_LABELS[ev.type] || ['Termin', 'badge'];
+                const myResp = ev.responses?.[user.uid] || '';
+                const yesCount = Object.values(ev.responses || {}).filter(v => v === 'yes').length;
+                const noCount = Object.values(ev.responses || {}).filter(v => v === 'no').length;
+                return `
+                    <div class="item-box">
+                        <div class="item-head">
+                            <div>
+                                <span class="badge ${cls}">${lbl}</span>
+                                <strong style="margin-left:0.35rem;">${escapeHtml(ev.title)}</strong>
+                                <div class="panel-sub">${escapeHtml(ev.date || '')} · ${escapeHtml(ev.time || '')}${ev.team ? ` · ${escapeHtml(ev.team)}` : ''}${ev.location ? ` · ${escapeHtml(ev.location)}` : ''}</div>
+                            </div>
+                            <div class="row-gap">
+                                ${canManageDiv ? `<button type="button" class="btn" data-edit-ev="${id}">Bearbeiten</button>` : ''}
+                                ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-ev="${id}">Löschen</button>` : ''}
+                            </div>
+                        </div>
+                        ${ev.notes ? `<div class="panel-sub">${escapeHtml(ev.notes)}</div>` : ''}
+                        <div class="row-gap">
+                            <button type="button" class="btn ${myResp === 'yes' ? 'btn-primary' : ''}" data-rsvp="${id}:yes">Zusage (${yesCount})</button>
+                            <button type="button" class="btn ${myResp === 'no' ? 'btn-danger' : ''}" data-rsvp="${id}:no">Absage (${noCount})</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            el.querySelectorAll('[data-rsvp]').forEach(btn => {
+                btn.onclick = async () => {
+                    const [id, status] = btn.dataset.rsvp.split(':');
+                    await set(ref(db, `clubs/${clubId}/divisions/${divId}/events/${id}/responses/${user.uid}`), status);
+                };
+            });
+            el.querySelectorAll('[data-del-ev]').forEach(btn => {
+                btn.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/events/${btn.dataset.delEv}`));
+            });
+            el.querySelectorAll('[data-edit-ev]').forEach(btn => {
+                btn.onclick = () => {
+                    const ev = events[btn.dataset.editEv];
+                    document.getElementById('eventEditId').value = btn.dataset.editEv;
+                    document.getElementById('eventTitle').value = ev.title || '';
+                    document.getElementById('eventDate').value = ev.date || '';
+                    document.getElementById('eventTime').value = ev.time || '19:00';
+                    document.getElementById('eventType').value = ev.type || 'heim';
+                    document.getElementById('eventTeam').value = ev.team || '';
+                    document.getElementById('eventLocation').value = ev.location || '';
+                    document.getElementById('eventNotes').value = ev.notes || '';
+                    document.getElementById('eventForm').classList.remove('hidden');
+                };
+            });
+        };
+
+        const renderTeams = (teams) => {
+            const el = document.getElementById('teamList');
+            const entries = Object.entries(teams || {});
+            el.innerHTML = entries.length
+                ? entries.map(([id, t]) => `<div class="item-box"><div class="item-head"><span>${escapeHtml(t.name)}</span><button type="button" class="btn btn-danger" data-del-team="${id}">✕</button></div></div>`).join('')
+                : '<p class="panel-sub">Noch keine Mannschaften angelegt.</p>';
+            el.querySelectorAll('[data-del-team]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/teams/${b.dataset.delTeam}`)));
+        };
+
+        const renderMemberRoles = () => {
+            const tbody = document.getElementById('memberRoleRows');
+            const entries = Object.entries(currentMembers || {});
+            const divMembers = entries.filter(([, m]) => Boolean(m.divisions?.[divId]));
+            document.getElementById('divisionMemberCount').textContent = `${divMembers.length} Mitglieder`;
+
+            tbody.innerHTML = entries.map(([uid, m]) => {
+                const assigned = Boolean(m.divisions?.[divId]);
+                const divRole = m.divisions?.[divId]?.role || 'member';
+                return `
+                    <tr>
+                        <td>${escapeHtml(m.name || '–')}</td>
+                        <td>${escapeHtml(m.email || '–')}</td>
+                        <td>
+                            <select data-role-uid="${uid}" ${!assigned ? 'disabled' : ''}>
+                                <option value="member" ${divRole === 'member' ? 'selected' : ''}>Mitglied</option>
+                                <option value="captain" ${divRole === 'captain' ? 'selected' : ''}>Spartenleiter</option>
+                            </select>
+                        </td>
+                        <td>
+                            <button type="button" class="btn ${assigned ? 'btn-danger' : 'btn-primary'}" data-toggle-mem="${uid}">
+                                ${assigned ? 'Entfernen' : 'Zur Sparte hinzufügen'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tbody.querySelectorAll('[data-toggle-mem]').forEach(btn => {
+                btn.onclick = async () => {
+                    const uid = btn.dataset.toggleMem;
+                    const isAssigned = Boolean(currentMembers[uid]?.divisions?.[divId]);
+                    if (isAssigned) {
+                        await remove(ref(db, `clubs/${clubId}/members/${uid}/divisions/${divId}`));
+                    } else {
+                        await set(ref(db, `clubs/${clubId}/members/${uid}/divisions/${divId}`), { role: 'member' });
+                    }
+                    showToast('Spartenzuordnung aktualisiert');
+                };
+            });
+
+            tbody.querySelectorAll('[data-role-uid]').forEach(sel => {
+                sel.onchange = async () => {
+                    await set(ref(db, `clubs/${clubId}/members/${sel.dataset.roleUid}/divisions/${divId}/role`), sel.value);
+                    showToast('Spartenrolle gespeichert');
+                };
+            });
+        };
+
+        onValue(divRef, (snap) => {
+            currentDiv = snap.val() || { name: divId, icon: '🏅' };
+            applyDivLabels();
+            renderTrainings(currentDiv.trainings || {});
+            renderPolls(currentDiv.polls || {});
+            renderDocs(currentDiv.documents || {});
+            renderEvents(currentDiv.events || {});
+            renderTeams(currentDiv.teams || {});
+        });
+
+        onValue(clubMembersRef, (snap) => {
+            currentMembers = snap.val() || {};
+            const myDivRole = currentMembers[user.uid]?.divisions?.[divId]?.role;
+            canManageDiv = isAdmin || role === 'captain' || role === 'spartenleiter' || myDivRole === 'captain';
+            syncPermissionsUI();
+            renderBirthdays();
+            renderMemberRoles();
         });
     });
 </script>
