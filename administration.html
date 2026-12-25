@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sparten-Administration</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<nav class="subtabs-bar">
+    <div class="subtabs-inner">
+        <button type="button" class="subtab-btn active" data-tab="teams">Mannschaften</button>
+        <button type="button" class="subtab-btn" data-tab="permissions">Berechtigungen</button>
+    </div>
+</nav>
+
+<main>
+    <div class="page-stack">
+        <section id="panelTeams">
+            <div class="panel-card">
+                <h2 id="teamsHeading">Mannschaften</h2>
+                <div style="display:flex; gap:0.45rem; margin-top:0.4rem;">
+                    <input type="text" id="newTeamInput" placeholder="z. B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
+                </div>
+                <ul class="team-list" id="teamList"></ul>
+            </div>
+        </section>
+
+        <section id="panelPermissions" class="hidden">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <h2>Zugriffsberechtigungen (Sparte)</h2>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr><th>Mitglied</th><th>Rolle</th><th>Mannschaft</th><th>Aktion</th></tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-card">
+                    <h2>Offene Sparten-Freigaben</h2>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead><tr><th>Nutzer</th><th>Status</th><th>Aktion</th></tr></thead>
+                            <tbody id="pendingTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-card">
+                    <h2>Sperrliste</h2>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead><tr><th>Gesperrter Nutzer</th><th>Gesperrt am</th><th>Aktion</th></tr></thead>
+                            <tbody id="bannedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script type="module">
+    import { db, ref, set, update, remove, onValue, isDivisionAdmin, renderAppShell, initApp } from './app-core.js';
+
+    initApp((ctx) => {
+        if (!isDivisionAdmin(ctx)) { window.location.href = 'verwaltung.html'; return; }
+        const divId = ctx.activeDivisionId;
+        const divName = ctx.activeDivision?.name || divId;
+        renderAppShell(ctx, 'administration', `${divName} · Administration`);
+        document.getElementById('teamsHeading').textContent = `Mannschaften (${divName})`;
+
+        document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
+            document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('panelTeams').classList.toggle('hidden', btn.dataset.tab !== 'teams');
+            document.getElementById('panelPermissions').classList.toggle('hidden', btn.dataset.tab !== 'permissions');
+        });
+
+        let teams = [];
+        let membersMap = {};
+
+        function renderTeams() {
+            const list = document.getElementById('teamList'); list.innerHTML = '';
+            teams.forEach((team, idx) => {
+                const li = document.createElement('li'); li.className = 'team-item';
+                li.innerHTML = `<span class="team-name">${team}</span>`;
+                const del = document.createElement('button'); del.className = 'btn team-move-btn'; del.textContent = '✕';
+                del.onclick = () => set(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/teams`), teams.filter((_, i) => i !== idx));
+                li.appendChild(del); list.appendChild(li);
+            });
+            renderMembers();
+        }
+
+        function renderMembers() {
+            const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
+            Object.entries(membersMap)
+                .filter(([, m]) => m?.divisions?.[divId])
+                .forEach(([uid, m]) => {
+                    const tr = document.createElement('tr');
+                    const name = `${m.firstName || ''} ${m.lastName || ''}`.trim() || m.email || uid;
+                    const tdName = document.createElement('td'); tdName.textContent = name;
+
+                    // Rolle
+                    const tdRole = document.createElement('td');
+                    const rSel = document.createElement('select');
+                    [['admin', 'Admin'], ['captain', 'Captain'], ['reader', 'Leser']].forEach(([v, l]) => {
+                        const o = document.createElement('option'); o.value = v; o.textContent = l;
+                        if ((m.divisionRoles?.[divId] || 'reader') === v) o.selected = true;
+                        rSel.appendChild(o);
+                    });
+                    rSel.onchange = () => set(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisionRoles/${divId}`), rSel.value);
+                    tdRole.appendChild(rSel);
+
+                    // Mannschaft (zwischen Rolle und Sperren!)
+                    const tdTeam = document.createElement('td');
+                    const tSel = document.createElement('select');
+                    tSel.innerHTML = '<option value="">Keine Zuordnung</option>';
+                    teams.forEach(t => {
+                        const o = document.createElement('option'); o.value = t; o.textContent = t;
+                        if ((m.teams?.[divId] || m.team || '') === t) o.selected = true;
+                        tSel.appendChild(o);
+                    });
+                    tSel.onchange = () => set(ref(db, `clubs/${ctx.clubId}/members/${uid}/teams/${divId}`), tSel.value);
+                    tdTeam.appendChild(tSel);
+
+                    // Sperren
+                    const tdAct = document.createElement('td');
+                    const ban = document.createElement('button'); ban.className = 'btn btn-danger member-delete-btn'; ban.textContent = 'Sperren';
+                    ban.onclick = async () => {
+                        await set(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/bannedUsers/${uid}`), { ...m, uid, bannedAt: new Date().toISOString() });
+                        await remove(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisions/${divId}`));
+                    };
+                    tdAct.appendChild(ban);
+
+                    tr.append(tdName, tdRole, tdTeam, tdAct); tbody.appendChild(tr);
+                });
+        }
+
+        document.getElementById('addTeamBtn').onclick = async () => {
+            const inp = document.getElementById('newTeamInput'); const v = inp.value.trim();
+            if (v && !teams.includes(v)) {
+                await set(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/teams`), [...teams, v]);
+                inp.value = '';
+            }
+        };
+
+        onValue(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/teams`), (s) => {
+            const d = s.val(); teams = d ? (Array.isArray(d) ? d : Object.values(d)) : []; renderTeams();
+        });
+        onValue(ref(db, `clubs/${ctx.clubId}/members`), (s) => { membersMap = s.val() || {}; renderMembers(); });
+
+        onValue(ref(db, `clubs/${ctx.clubId}/divisionJoinRequests/${divId}`), (s) => {
+            const tbody = document.getElementById('pendingTableBody'); tbody.innerHTML = '';
+            const entries = Object.entries(s.val() || {});
+            if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Anfragen.</td></tr>'; return; }
+            entries.forEach(([uid, r]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${r.firstName || ''} ${r.lastName || ''} (${r.email || uid})</td><td><span class="status-pending">Ausstehend</span></td>`;
+                const tdA = document.createElement('td');
+                const ok = document.createElement('button'); ok.className = 'btn btn-success member-delete-btn'; ok.textContent = 'Freigeben';
+                ok.onclick = async () => {
+                    await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisions/${divId}`), true);
+                    await remove(ref(db, `clubs/${ctx.clubId}/divisionJoinRequests/${divId}/${uid}`));
+                };
+                const no = document.createElement('button'); no.className = 'btn btn-danger member-delete-btn'; no.textContent = 'Ablehnen';
+                no.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/divisionJoinRequests/${divId}/${uid}`));
+                tdA.append(ok, ' ', no); tr.appendChild(tdA); tbody.appendChild(tr);
+            });
+        });
+
+        onValue(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/bannedUsers`), (s) => {
+            const tbody = document.getElementById('bannedTableBody'); tbody.innerHTML = '';
+            const entries = Object.entries(s.val() || {});
+            if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine gesperrten Nutzer.</td></tr>'; return; }
+            entries.forEach(([uid, b]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${b.email || uid}</td><td>${b.bannedAt ? new Date(b.bannedAt).toLocaleDateString('de-DE') : '–'}</td>`;
+                const tdA = document.createElement('td');
+                const res = document.createElement('button'); res.className = 'btn btn-success member-delete-btn'; res.textContent = 'Entsperren';
+                res.onclick = async () => {
+                    await remove(ref(db, `clubs/${ctx.clubId}/divisions/${divId}/bannedUsers/${uid}`));
+                    await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisions/${divId}`), true);
+                };
+                tdA.appendChild(res); tr.appendChild(tdA); tbody.appendChild(tr);
+            });
+        });
+    });
+</script>
+</body>
+</html>
