@@ -107,7 +107,6 @@
             </div>
         </section>
 
-        <!-- SPORTSTÄTTEN (aus Reiter Sporthalle) -->
         <section id="tabPanelSportstaetten" class="hidden">
             <div class="panel-card">
                 <h2>Hallen verwalten</h2>
@@ -120,11 +119,14 @@
             </div>
         </section>
 
-        <!-- TRAININGSZEITEN (aus Reiter Trainingstage) -->
         <section id="tabPanelTrainingszeiten" class="hidden">
             <div class="panel-card">
                 <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
                 <form id="trainingScheduleForm" class="schedule-form-grid">
+                    <div class="field-group">
+                        <label for="scheduleDepartment">Sparte</label>
+                        <select id="scheduleDepartment"></select>
+                    </div>
                     <div class="field-group">
                         <label for="scheduleWeekday">Wochentag</label>
                         <select id="scheduleWeekday">
@@ -238,6 +240,7 @@
 
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
+    const scheduleDepartmentSelect = document.getElementById("scheduleDepartment");
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
@@ -316,15 +319,15 @@
         document.getElementById("newDeptNameInput").disabled = !isAdmin;
         document.getElementById("saveDeptBtn").disabled = !isAdmin;
 
-        // Sportstätten & Trainingszeiten
         document.getElementById("newHallInput").disabled = !isAdmin;
         document.getElementById("addHallBtn").disabled = !isAdmin;
+        scheduleDepartmentSelect.disabled = !isAdmin;
         document.getElementById("scheduleWeekday").disabled = !isAdmin;
         document.getElementById("scheduleStart").disabled = !isAdmin;
         document.getElementById("scheduleEnd").disabled = !isAdmin;
         document.getElementById("scheduleHall").disabled = !isAdmin;
-        document.getElementById("scheduleTargetMode").disabled = !isAdmin;
-        document.getElementById("scheduleTargetCustom").disabled = !isAdmin;
+        scheduleTargetMode.disabled = !isAdmin;
+        scheduleTargetCustom.disabled = !isAdmin;
         document.getElementById("addScheduleBtn").disabled = !isAdmin;
     }
 
@@ -343,6 +346,27 @@
             }
         });
     });
+
+    function syncScheduleDepartmentOptions() {
+        const prev = scheduleDepartmentSelect.value;
+        const list = departments.length
+            ? departments
+            : [{ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON }];
+
+        scheduleDepartmentSelect.innerHTML = "";
+        list.forEach((dept) => {
+            const opt = document.createElement("option");
+            opt.value = dept.id;
+            opt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+            scheduleDepartmentSelect.appendChild(opt);
+        });
+
+        if (prev && list.some(d => d.id === prev)) {
+            scheduleDepartmentSelect.value = prev;
+        } else {
+            scheduleDepartmentSelect.value = list[0].id;
+        }
+    }
 
     /* --- SPORTSTÄTTEN (Hallen) --- */
     function renderHalls() {
@@ -453,6 +477,13 @@
         scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__");
     }
 
+    function getDepartmentLabel(deptId, fallbackName) {
+        const found = departments.find(d => d.id === deptId);
+        if (found) return `${found.icon || DEFAULT_DEPARTMENT_ICON} ${found.name}`;
+        if (fallbackName) return fallbackName;
+        return deptId === DEFAULT_DEPARTMENT_ID || !deptId ? DEFAULT_DEPARTMENT_NAME : deptId;
+    }
+
     function renderTrainingSchedules() {
         const list = document.getElementById("trainingScheduleList");
         list.innerHTML = "";
@@ -466,8 +497,10 @@
             li.className = "schedule-item";
 
             const info = document.createElement("span");
+            const deptId = sch.departmentId || DEFAULT_DEPARTMENT_ID;
+            const deptLabel = getDepartmentLabel(deptId, sch.departmentName);
             const targetLabel = sch.targetGroup || "Alle";
-            info.textContent = `${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${targetLabel}`;
+            info.textContent = `[${deptLabel}] ${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${targetLabel}`;
 
             const delBtn = document.createElement("button");
             delBtn.type = "button";
@@ -495,6 +528,10 @@
             setFeedback("scheduleFeedback", "Nur Admins können Trainingstage anlegen.", true);
             return;
         }
+        const departmentId = scheduleDepartmentSelect.value || DEFAULT_DEPARTMENT_ID;
+        const deptObj = departments.find(d => d.id === departmentId);
+        const departmentName = deptObj?.name || DEFAULT_DEPARTMENT_NAME;
+
         const weekday = Number(document.getElementById("scheduleWeekday").value);
         const startTime = document.getElementById("scheduleStart").value;
         const endTime = document.getElementById("scheduleEnd").value;
@@ -512,13 +549,22 @@
             targetGroup = scheduleTargetMode.value;
         }
 
-        const id = `${weekday}_${startTime.replace(":", "")}_${endTime.replace(":", "")}_${Date.now()}`;
-        const entry = { id, weekday, startTime, endTime, hall, targetGroup };
+        const id = `${departmentId}_${weekday}_${startTime.replace(":", "")}_${endTime.replace(":", "")}_${Date.now()}`;
+        const entry = {
+            id,
+            departmentId,
+            departmentName,
+            weekday,
+            startTime,
+            endTime,
+            hall,
+            targetGroup
+        };
 
         try {
             await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), entry);
             scheduleTargetCustom.value = "";
-            setFeedback("scheduleFeedback", "Trainingstag gespeichert.");
+            setFeedback("scheduleFeedback", `Trainingstag für „${departmentName}“ gespeichert.`);
         } catch (err) {
             console.error("Schedule save error:", err);
             setFeedback("scheduleFeedback", `Speichern fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
@@ -660,6 +706,7 @@
         if (!clubId) return;
         const ordered = sortDepartmentsWithDefaultFirst(list);
         departments = ordered;
+        syncScheduleDepartmentOptions();
         renderDepartmentsManager();
         renderSidebarDepartments();
 
@@ -1004,6 +1051,7 @@
                     isDefault: true
                 }).catch(() => {});
             }
+            syncScheduleDepartmentOptions();
             renderSidebarDepartments();
             renderDepartmentsManager();
         });
