@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinskalender</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <button class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Vereinskalender</h1>
+            <div class="header-subtitle" id="headerSubtitle">Mein Verein</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+    <button type="button" class="nav-item active" id="navClub">Mein Verein</button>
+    <button type="button" class="nav-item" id="navCalendar">Termine</button>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
+    <div class="club-switcher hidden" id="clubSwitcherWrap">
+        <label for="clubSwitchSelect">Verein wechseln</label>
+        <select id="clubSwitchSelect"></select>
+    </div>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<!-- ANSICHT 0: MEIN VEREIN -->
+<div id="clubViewWrapper">
+    <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
+            <button type="button" class="subtab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
+            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
+        </div>
+    </nav>
+
+    <main>
+        <section id="clubTrainingPanel">
+            <div class="club-page-header">
+                <div>
+                    <h2>Trainingstage der nächsten 7 Tage</h2>
+                    <p class="club-page-sub" id="clubRangeLabel"></p>
+                </div>
+                <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
+            </div>
+            <div class="hall-sections" id="hallSectionsContainer"></div>
+        </section>
+
+        <section id="clubPollsPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Umfragen</h2>
+                    <p class="club-page-sub">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p>
+                </div>
+                <button type="button" class="btn btn-primary" id="openCreatePollBtn">+ Umfrage erstellen</button>
+            </div>
+            <div class="polls-stack">
+                <div id="pollsListContainer" style="display:flex; flex-direction:column; gap:0.85rem;"></div>
+            </div>
+        </section>
+
+        <section id="clubBirthdaysPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Nächste Geburtstage</h2>
+                </div>
+            </div>
+            <div class="birthday-card" id="birthdayCardContainer"></div>
+        </section>
+
+        <section id="clubDownloadsPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Downloads</h2>
+                    <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
+                </div>
+                <button type="button" class="btn btn-primary hidden" id="openUploadDownloadBtn">+ Dokument hochladen</button>
+            </div>
+            <div class="downloads-stack">
+                <div class="panel-card">
+                    <h2>Verfügbare Dokumente</h2>
+                    <div class="download-list" id="downloadsListContainer"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- ANSICHT 1: TERMINE -->
+<div id="calendarViewWrapper" class="hidden">
+    <nav class="subtabs-bar" aria-label="Bereiche Termine">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
+            <button type="button" class="subtab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
+        </div>
+    </nav>
+
+    <section id="upcomingEventsPanel">
+        <main>
+            <div class="upcoming-card">
+                <p class="upcoming-hint">Alle Termine der nächsten 7 Tage (inkl. Hallensperrungen).</p>
+                <ul class="upcoming-list" id="upcomingEventsList"></ul>
+            </div>
+        </main>
+    </section>
+
+    <section id="calendarGridPanel" class="hidden">
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
+                <button class="btn" id="exportBtn">Export</button>
+            </div>
+            <div class="toolbar-group">
+                <button class="btn" id="prevBtn">◀</button>
+                <button class="btn" id="todayBtn">Heute</button>
+                <button class="btn" id="nextBtn">▶</button>
+                <span class="nav-title" id="periodLabel"></span>
+            </div>
+            <div class="toolbar-group">
+                <button type="button" class="btn view-btn" data-view="day">Tag</button>
+                <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
+                <button type="button" class="btn view-btn" data-view="month">Monat</button>
+            </div>
+        </div>
+
+        <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
+        </div>
+
+        <main>
+            <div class="calendar-card" id="calendarExportArea">
+                <div id="calendarContainer"></div>
+            </div>
+        </main>
+    </section>
+</div>
+
+<!-- ANSICHT 2: EINSTELLUNGEN -->
+<main id="settingsViewWrapper" class="hidden">
+    <div class="page-stack">
+        <div class="panel-card">
+            <h2>Persönliche Daten</h2>
+            <form id="profileForm">
+                <div class="profile-grid">
+                    <div class="field-group">
+                        <label for="profileEmail">E-Mail-Adresse (Anmeldung)</label>
+                        <input type="email" id="profileEmail" readonly tabindex="-1">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileFirstName">Vorname</label>
+                        <input type="text" id="profileFirstName" placeholder="z. B. Max">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileLastName">Nachname</label>
+                        <input type="text" id="profileLastName" placeholder="z. B. Mustermann">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileBirthDate">Geburtsdatum</label>
+                        <input type="date" id="profileBirthDate">
+                    </div>
+                    <div class="field-group">
+                        <label for="profileTeam">Mannschaft</label>
+                        <select id="profileTeam">
+                            <option value="">Keine Zuordnung</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
+                    <span class="profile-feedback" id="profileFeedback"></span>
+                </div>
+            </form>
+        </div>
+
+        <div class="panel-card">
+            <h2>Passwort ändern</h2>
+            <form id="passwordForm">
+                <div class="profile-grid">
+                    <div class="field-group">
+                        <label for="currentPassword">Aktuelles Passwort</label>
+                        <input type="password" id="currentPassword" autocomplete="current-password" placeholder="Aktuelles Passwort" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="newPassword">Neues Passwort</label>
+                        <input type="password" id="newPassword" autocomplete="new-password" placeholder="Mind. 6 Zeichen" minlength="6" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="confirmPassword">Neues Passwort wiederholen</label>
+                        <input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Wiederholen" minlength="6" required>
+                    </div>
+                </div>
+                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="changePasswordBtn">Passwort ändern</button>
+                    <span class="profile-feedback" id="passwordFeedback"></span>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<!-- ANSICHT 3: ADMINISTRATION -->
+<div id="adminViewWrapper" class="hidden">
+    <nav class="subtabs-bar" aria-label="Bereiche Administration">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
+            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
+            <button type="button" class="subtab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
+            <button type="button" class="subtab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
+        </div>
+    </nav>
+
+    <main>
+        <div class="page-stack">
+            <section id="adminClubPanel">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Vereinslogo</h2>
+                        <p style="font-size:0.82rem; color:var(--text-muted);">Wird im Header für alle Geräte des Vereins gespeichert.</p>
+                        <div class="logo-preview-box">
+                            <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                            <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                                <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Logo hochladen</label>
+                                <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                                <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Entfernen</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2 id="teamsHeading">Mannschaften</h2>
+                        <div style="display:flex; gap:0.45rem; margin-top:0.4rem;">
+                            <input type="text" id="newTeamInput" placeholder="z.B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                            <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
+                        </div>
+                        <ul class="team-list" id="teamList"></ul>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>Vereinsfarbe (Grundansicht)</h2>
+                        <p class="admin-note">
+                            Legt den Farbverlauf (dunkel → hell) für Header und Schaltflächen sowie die sanfte Hintergrundfarbe des Vereins fest.
+                        </p>
+                        <div class="theme-picker-grid" id="clubThemePicker" role="radiogroup" aria-label="Vereinsfarbe wählen"></div>
+                        <div class="profile-feedback" id="themeFeedback"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="adminHallPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Hallen verwalten</h2>
+                    <div style="display:flex; gap:0.45rem;">
+                        <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                    </div>
+                    <div class="profile-feedback" id="hallFeedback"></div>
+                    <ul class="team-list" id="hallList"></ul>
+                </div>
+            </section>
+
+            <section id="adminSchedulesPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
+                    <form id="trainingScheduleForm" class="schedule-form-grid">
+                        <div class="field-group">
+                            <label for="scheduleWeekday">Wochentag</label>
+                            <select id="scheduleWeekday">
+                                <option value="1">Montag</option>
+                                <option value="2">Dienstag</option>
+                                <option value="3">Mittwoch</option>
+                                <option value="4">Donnerstag</option>
+                                <option value="5">Freitag</option>
+                                <option value="6">Samstag</option>
+                                <option value="0">Sonntag</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleStart">Startzeit</label>
+                            <input type="time" id="scheduleStart" value="20:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleEnd">Endzeit</label>
+                            <input type="time" id="scheduleEnd" value="22:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleHall">Halle</label>
+                            <select id="scheduleHall"></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleTargetMode">Für wen ist das Training?</label>
+                            <select id="scheduleTargetMode">
+                                <option value="__ALL__">Alle</option>
+                                <option value="__CUSTOM__">Freitext…</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
+                    </form>
+                    <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
+                        <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    </div>
+                    <div class="profile-feedback" id="scheduleFeedback"></div>
+                    <ul class="schedule-list" id="trainingScheduleList"></ul>
+                </div>
+            </section>
+
+            <section id="adminPermissionsPanel" class="hidden">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Zugriffsberechtigungen</h2>
+                        <p class="admin-note">
+                            Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt. Andere Vereine werden nicht verändert.
+                        </p>
+                        <div class="profile-feedback" id="membersFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mitglied (E-Mail)</th>
+                                        <th>Rolle</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="membersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>Offene Beitrittsanfragen</h2>
+                        <p class="admin-note">
+                            Neue Vereinsanfragen prüfen und <strong>Freigeben</strong> oder <strong>Ablehnen</strong>.
+                        </p>
+                        <div class="profile-feedback" id="pendingFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nutzer (E-Mail)</th>
+                                        <th>Status</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pendingRequestsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>Sperrliste</h2>
+                        <p class="admin-note">
+                            Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen; andere Vereine bleiben eigenständig und unverändert.
+                        </p>
+                        <div class="profile-feedback" id="bannedFeedback"></div>
+                        <div class="table-wrap">
+                            <table class="members-table">
+                                <thead>
+                                    <tr>
+                                        <th>Gesperrter Nutzer (E-Mail / UID)</th>
+                                        <th>Gesperrt am</th>
+                                        <th>Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bannedTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<!-- Dokument hochladen Modal -->
+<div class="modal-overlay" id="downloadUploadModal">
+    <div class="modal">
+        <h2>Dokument hochladen</h2>
+        <form id="downloadUploadForm">
+            <div class="form-group">
+                <label for="downloadTitle">Bezeichnung</label>
+                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="downloadExpires" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadFile">Datei (max. 2 MB)</label>
+                <input type="file" id="downloadFile" required>
+            </div>
+            <div class="profile-feedback" id="downloadFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeDownloadUploadModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="uploadDownloadBtn">Hochladen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Umfrage erstellen Modal -->
+<div class="modal-overlay" id="pollCreateModal">
+    <div class="modal">
+        <h2>Neue Umfrage erstellen</h2>
+        <form id="pollCreateForm">
+            <div class="form-group">
+                <label for="pollQuestion">Frage</label>
+                <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pollEndDate">Ende (Datum)</label>
+                    <input type="date" id="pollEndDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="pollEndTime">Ende (Uhrzeit)</label>
+                    <input type="time" id="pollEndTime" value="20:00" required>
+                </div>
+            </div>
+            <label class="poll-checkbox-row" for="pollAllowMultiple">
+                <input type="checkbox" id="pollAllowMultiple">
+                <span>Mehrfachauswahl zulassen</span>
+            </label>
+            <div class="form-group">
+                <label>Antwortmöglichkeiten</label>
+                <div class="poll-options-list" id="pollOptionsInputs"></div>
+                <div class="poll-options-toolbar">
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button>
+                        <button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button>
+                    </div>
+                    <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
+                </div>
+            </div>
+            <div class="profile-feedback" id="pollFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closePollCreateModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="createPollBtn">Umfrage veröffentlichen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Termin Modal -->
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <h2 id="eventModalTitle">Neuen Termin anlegen</h2>
+        <div id="eventCreatorInfo" style="display:none; font-size:0.8rem; color:var(--text-muted); margin-top:-0.45rem; margin-bottom:0.85rem;"></div>
+        <div class="alert-box" id="sperreWarning">
+            ⚠️ <strong>Halle gesperrt!</strong> In diesem Zeitraum ist die Halle gesperrt. Es können nur Auswärtsspiele eingetragen werden.
+        </div>
+        <form id="eventForm">
+            <input type="hidden" id="eventId">
+            <div class="form-group">
+                <label for="eventType">Art des Termins</label>
+                <select id="eventType">
+                    <option value="Heim">Heimspiel</option>
+                    <option value="Auswärts">Auswärtsspiel</option>
+                    <option value="Sperre">Halle gesperrt</option>
+                </select>
+            </div>
+            <div id="matchFields">
+                <div class="form-group">
+                    <label for="eventTeam" id="eventTeamLabel">Mannschaft</label>
+                    <select id="eventTeam"></select>
+                </div>
+                <div class="form-group">
+                    <label for="eventOpponent">Gegner (Vereinsname)</label>
+                    <input type="text" id="eventOpponent" placeholder="z.B. TTC Waddens">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="eventDate">Datum</label>
+                    <input type="date" id="eventDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="eventTime">Uhrzeit (Start)</label>
+                    <input type="time" id="eventTime" required>
+                </div>
+            </div>
+            <div class="form-group" id="endTimeGroup" style="display:none;">
+                <label for="eventEndTime">Uhrzeit (Ende der Sperrung)</label>
+                <input type="time" id="eventEndTime">
+            </div>
+            <div class="form-group">
+                <label for="eventNote">Bemerkung (Freitext)</label>
+                <textarea id="eventNote" rows="2" placeholder="Optional..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-danger" id="deleteEventBtn" style="display:none; margin-right:auto;">Löschen</button>
+                <button type="button" class="btn" id="closeEventModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveEventBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tagesübersicht Modal -->
+<div class="modal-overlay" id="dayEventsModal">
+    <div class="modal">
+        <h2 id="dayEventsModalTitle">Termine</h2>
+        <div class="attendees-modal-meta" id="dayEventsModalMeta"></div>
+        <div class="day-modal-list" id="dayEventsModalList"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn" id="closeDayEventsModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<!-- Sondertraining Modal -->
+<div class="modal-overlay" id="trainingModal">
+    <div class="modal">
+        <h2>Sondertraining anlegen</h2>
+        <form id="trainingForm">
+            <div class="form-group">
+                <label for="trainingDate">Datum</label>
+                <input type="date" id="trainingDate" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="trainingStart">Startzeit</label>
+                    <input type="time" id="trainingStart" value="20:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="trainingEnd">Endzeit</label>
+                    <input type="time" id="trainingEnd" value="22:00" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="trainingHall">Halle</label>
+                <select id="trainingHall" required></select>
+            </div>
+            <div class="form-group">
+                <label for="trainingTitle">Bezeichnung / Hinweis (optional)</label>
+                <input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik, Spielersatz">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeTrainingModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Teilnehmer-Zusatzfenster -->
+<div class="modal-overlay" id="attendeesModal">
+    <div class="modal">
+        <h2 id="attendeesModalTitle">Teilnehmer</h2>
+        <div class="attendees-modal-meta" id="attendeesModalMeta"></div>
+        <div class="attendees-modal-list" id="attendeesModalList"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn" id="closeAttendeesModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<!-- Dokument- & Export-Vorschau Modal -->
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="docPreviewTitle">Vorschau</h2>
+        <div class="preview-frame-wrap" id="docPreviewBody"></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="exportModal">
+    <div class="modal" style="max-width:400px;">
+        <h2>Exportieren</h2>
+        <div style="display:flex; flex-direction:column; gap:0.7rem;">
+            <button type="button" class="btn btn-primary" id="exportExcelAllBtn">📊 Report 1: Alle Spieltermine (Excel)</button>
+            <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
+
+            <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
+            <div class="export-hint">Öffnet die Monatsübersicht in der Vorschau mit Download-Button.</div>
+
+            <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
+            <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft in der Vorschau mit Download-Button.</div>
+
+            <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<div class="pdf-export-wrapper" id="pdfExportWrapper" aria-hidden="true">
+    <div class="pdf-export-sheet" id="pdfExportSheet"></div>
+</div>
+
+<script type="module">
+    import { onAuthStateChanged, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+        auth,
+        db,
+        getThemeCacheKey,
+        applyClubTheme,
+        renderThemePicker as renderClubThemePicker,
+        kickToLogin as kickToLoginBase,
+        createClubRefs,
+        watchClubDirectoryGuard
+    } from "./firebase-verwaltung.js";
+
+    const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+    const POLL_MIN_OPTIONS = 1;
+    const POLL_MAX_OPTIONS = 20;
+    const POLL_DEFAULT_OPTIONS = 3;
+    const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+
+    let currentUser = null;
+    let clubId = null;
+    let clubName = 'Verein';
+    const themeState = { currentClubTheme: 'blue' };
+    let currentRole = 'reader';
+    let userMemberships = {};
+    let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
+    let membersMap = {};
+    let pendingRequestsMap = {};
+    let bannedUsersMap = {};
+    let downloadsList = [];
+    let pollsList = [];
+    let pollOptionCount = POLL_DEFAULT_OPTIONS;
+    let teams = [];
+    let halls = [];
+    let trainingSchedules = [];
+    let trainingSessions = [];
+    let events = [];
+    let currentView = 'week';
+    let activeTab = 'club';
+    let activeClubSubTab = 'training';
+    let activeCalendarSubTab = 'upcoming';
+    let activeAdminSubTab = 'club';
+    let currentDate = new Date();
+    let draggedTeamIndex = null;
+    let activeAttendeesModalKey = null;
+    let activePollVotersModal = null;
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+    const guardState = { isKickingOut: false };
+    let stopClubGuardListener = null;
+
+    let teamsRef = null;
+    let hallsRef = null;
+    let schedulesRef = null;
+    let sessionsRef = null;
+    let eventsRef = null;
+    let logoRef = null;
+    let themeRef = null;
+    let downloadsRef = null;
+    let pollsRef = null;
+    let joinRequestsRef = null;
+    let bannedRef = null;
+
+    const weekdayNames = {
+        0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
+        4: 'Donnerstag', 5: 'Freitag', 6: 'Samstag'
+    };
+    const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const clubViewWrapper = document.getElementById('clubViewWrapper');
+    const calendarViewWrapper = document.getElementById('calendarViewWrapper');
+    const upcomingEventsPanel = document.getElementById('upcomingEventsPanel');
+    const calendarGridPanel = document.getElementById('calendarGridPanel');
+    const settingsViewWrapper = document.getElementById('settingsViewWrapper');
+    const adminViewWrapper = document.getElementById('adminViewWrapper');
+    const navClub = document.getElementById('navClub');
+    const navCalendar = document.getElementById('navCalendar');
+    const navSettings = document.getElementById('navSettings');
+    const navAdmin = document.getElementById('navAdmin');
+    const clubSwitcherWrap = document.getElementById('clubSwitcherWrap');
+    const clubSwitchSelect = document.getElementById('clubSwitchSelect');
+
+    const clubTrainingPanel = document.getElementById('clubTrainingPanel');
+    const clubPollsPanel = document.getElementById('clubPollsPanel');
+    const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
+    const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
+
+    const adminClubPanel = document.getElementById('adminClubPanel');
+    const adminHallPanel = document.getElementById('adminHallPanel');
+    const adminSchedulesPanel = document.getElementById('adminSchedulesPanel');
+    const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
+
+    const scheduleTargetMode = document.getElementById('scheduleTargetMode');
+    const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
+    const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
+
+    const downloadUploadModal = document.getElementById('downloadUploadModal');
+    const pollCreateModal = document.getElementById('pollCreateModal');
+    const dayEventsModal = document.getElementById('dayEventsModal');
+    const dayEventsModalTitle = document.getElementById('dayEventsModalTitle');
+    const dayEventsModalMeta = document.getElementById('dayEventsModalMeta');
+    const dayEventsModalList = document.getElementById('dayEventsModalList');
+
+    const attendeesModal = document.getElementById('attendeesModal');
+    const attendeesModalTitle = document.getElementById('attendeesModalTitle');
+    const attendeesModalMeta = document.getElementById('attendeesModalMeta');
+    const attendeesModalList = document.getElementById('attendeesModalList');
+
+    const docPreviewModal = document.getElementById('docPreviewModal');
+    const docPreviewTitle = document.getElementById('docPreviewTitle');
+    const docPreviewBody = document.getElementById('docPreviewBody');
+    const previewDownloadBtn = document.getElementById('previewDownloadBtn');
+
+    function renderThemePicker() {
+        renderClubThemePicker(document.getElementById('clubThemePicker'), {
+            currentRole,
+            currentClubTheme: themeState.currentClubTheme,
+            clubId,
+            themeRef,
+            state: themeState,
+            onApplied: renderThemePicker,
+            onFeedback: setFeedback
+        });
+    }
+
+    applyClubTheme('blue', null, themeState, renderThemePicker);
+
+    async function kickToLogin(notice) {
+        await kickToLoginBase(notice, guardState, stopClubGuardListener);
+        stopClubGuardListener = null;
+    }
+
+    function renderClubSwitcher() {
+        const entries = Object.entries(userMemberships || {});
+        if (entries.length <= 1) {
+            clubSwitcherWrap.classList.add('hidden');
+            clubSwitchSelect.innerHTML = '';
+            return;
+        }
+        clubSwitcherWrap.classList.remove('hidden');
+        clubSwitchSelect.innerHTML = '';
+        entries.forEach(([id, info]) => {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = info?.clubName || id;
+            if (id === clubId) opt.selected = true;
+            clubSwitchSelect.appendChild(opt);
+        });
+    }
+
+    clubSwitchSelect.addEventListener('change', async () => {
+        if (!currentUser) return;
+        const targetId = clubSwitchSelect.value;
+        if (!targetId || targetId === clubId) return;
+        const targetInfo = userMemberships[targetId] || {};
+        try {
+            const dirSnap = await get(ref(db, `clubDirectory/${targetId}`)).catch(() => null);
+            const targetStatus = dirSnap?.val()?.status || 'approved';
+            if (targetStatus === 'pending') {
+                alert(`Der Verein „${targetInfo.clubName || targetId}“ wartet noch auf die Freigabe.`);
+                clubSwitchSelect.value = clubId;
+                return;
+            }
+            if (targetStatus === 'rejected' || !dirSnap?.exists()) {
+                alert(`Der Verein „${targetInfo.clubName || targetId}“ ist nicht verfügbar.`);
+                clubSwitchSelect.value = clubId;
+                return;
+            }
+
+            const mSnap = await get(ref(db, `clubs/${targetId}/members/${currentUser.uid}`));
+            const mData = mSnap.val() || {};
+            const targetRole = mData.role || targetInfo.role || 'reader';
+            const targetClubName = dirSnap?.val()?.name || targetInfo.clubName || targetId;
+            await update(ref(db, `users/${currentUser.uid}`), {
+                clubId: targetId,
+                clubName: targetClubName,
+                role: targetRole,
+                [`memberships/${targetId}`]: {
+                    clubId: targetId,
+                    clubName: targetClubName,
+                    role: targetRole,
+                    team: mData.team || targetInfo.team || ''
+                },
+                bannedFromClub: null
+            });
+            window.location.reload();
+        } catch (err) {
+            console.error('Club switch error:', err);
+            clubSwitchSelect.value = clubId;
+        }
+    });
+
+    function getTrainingKindLabel(isSpecial) {
+        return isSpecial ? 'Sondertraining' : 'Regeltraining';
+    }
+
+    scheduleTargetMode.addEventListener('change', () => {
+        const isCustom = scheduleTargetMode.value === '__CUSTOM__';
+        scheduleCustomWrap.classList.toggle('hidden', !isCustom);
+        if (isCustom) scheduleTargetCustom.focus();
+    });
+
+    function syncScheduleTargetOptions() {
+        const prev = scheduleTargetMode.value;
+        scheduleTargetMode.innerHTML = '';
+
+        const optAll = document.createElement('option');
+        optAll.value = '__ALL__';
+        optAll.textContent = 'Alle';
+        scheduleTargetMode.appendChild(optAll);
+
+        teams.forEach((team) => {
+            const opt = document.createElement('option');
+            opt.value = team;
+            opt.textContent = team;
+            scheduleTargetMode.appendChild(opt);
+        });
+
+        const optCustom = document.createElement('option');
+        optCustom.value = '__CUSTOM__';
+        optCustom.textContent = 'Freitext…';
+        scheduleTargetMode.appendChild(optCustom);
+
+        const validValues = ['__ALL__', '__CUSTOM__', ...teams];
+        scheduleTargetMode.value = validValues.includes(prev) ? prev : '__ALL__';
+        scheduleCustomWrap.classList.toggle('hidden', scheduleTargetMode.value !== '__CUSTOM__');
+    }
+
+    function setFeedback(elId, message, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle('error', isError);
+        el.textContent = message;
+    }
+
+    function canEditEvents() {
+        return currentRole === 'admin' || currentRole === 'captain';
+    }
+
+    function openDayEventsModal(isoDate) {
+        const dayEvents = getEventsForDate(isoDate);
+        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
+        dayEventsModalList.innerHTML = '';
+
+        if (!dayEvents.length) {
+            const empty = document.createElement('p');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
+            dayEventsModalList.appendChild(empty);
+        } else {
+            dayEvents.forEach((ev) => {
+                const item = document.createElement('div');
+                item.className = 'day-modal-item';
+                if (ev.type === 'Heim') item.classList.add('event-heim');
+                else if (ev.type === 'Auswärts') item.classList.add('event-auswaerts');
+                else item.classList.add('event-sperre');
+
+                const top = document.createElement('div');
+                top.className = 'day-modal-item-top';
+
+                const title = document.createElement('span');
+                title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
+
+                const time = document.createElement('span');
+                time.textContent = (ev.type !== 'Sperre' && ev.time) ? `${ev.time} Uhr` : '';
+
+                top.append(title, time);
+                item.appendChild(top);
+
+                if (ev.note) {
+                    const note = document.createElement('div');
+                    note.className = 'day-modal-item-note';
+                    note.textContent = ev.note;
+                    item.appendChild(note);
+                }
+
+                dayEventsModalList.appendChild(item);
+            });
+        }
+
+        dayEventsModal.classList.add('open');
+    }
+
+    document.getElementById('closeDayEventsModal').addEventListener('click', () => {
+        dayEventsModal.classList.remove('open');
+    });
+
+    function getCurrentUserDisplayName() {
+        const full = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+        return full || profileData.email || currentUser?.email || 'Mitglied';
+    }
+
+    function getEventCreatorLabel(ev) {
+        const storedName = `${ev?.createdByName || ''}`.trim();
+        if (storedName) return storedName;
+        const storedEmail = `${ev?.createdByEmail || ''}`.trim();
+        if (storedEmail) return storedEmail;
+        return '';
+    }
+
+    function updateHeaderTitle() {
+        const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
+        let suffix = 'Vereinskalender';
+        if (activeTab === 'club') {
+            if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
+            else if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
+            else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
+            else suffix = 'Mein Verein · Training';
+        } else if (activeTab === 'calendar') {
+            suffix = activeCalendarSubTab === 'calendar'
+                ? 'Termine · Kalender'
+                : 'Termine · Anstehende Termine';
+        } else if (activeTab === 'settings') suffix = 'Einstellungen';
+        else if (activeTab === 'admin') {
+            if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthallen';
+            else if (activeAdminSubTab === 'schedules') suffix = 'Administration · Trainingstage';
+            else if (activeAdminSubTab === 'permissions') suffix = 'Administration · Berechtigungen';
+            else suffix = 'Administration · Verein';
+        }
+        document.title = `${cleanClub} – ${suffix}`;
+        document.getElementById('headerTitle').textContent = cleanClub;
+        document.getElementById('headerSubtitle').textContent = suffix;
+    }
+
+    function switchCalendarSubTab(subTab) {
+        activeCalendarSubTab = subTab === 'calendar' ? 'calendar' : 'upcoming';
+        document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.calendarTab === activeCalendarSubTab);
+        });
+        upcomingEventsPanel.classList.toggle('hidden', activeCalendarSubTab !== 'upcoming');
+        calendarGridPanel.classList.toggle('hidden', activeCalendarSubTab !== 'calendar');
+        updateHeaderTitle();
+
+        if (activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+        else render();
+    }
+
+    document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab));
+    });
+
+    function renderUpcomingEvents() {
+        const list = document.getElementById('upcomingEventsList');
+        if (!list) return;
+        list.innerHTML = '';
+
+        const now = new Date();
+        const startISO = formatDateISO(now);
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6);
+        const endISO = formatDateISO(endDate);
+
+        const upcoming = events
+            .filter(ev => ev && ev.date && ev.date >= startISO && ev.date <= endISO)
+            .slice()
+            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+
+        if (!upcoming.length) {
+            const empty = document.createElement('li');
+            empty.style.color = 'var(--text-muted)';
+            empty.style.fontSize = '0.9rem';
+            empty.textContent = 'Keine Termine in den nächsten 7 Tagen.';
+            list.appendChild(empty);
+            return;
+        }
+
+        upcoming.forEach((ev) => {
+            const li = document.createElement('li');
+            li.className = 'upcoming-item';
+            if (ev.type === 'Heim') li.classList.add('event-heim');
+            else if (ev.type === 'Auswärts') li.classList.add('event-auswaerts');
+            else li.classList.add('event-sperre');
+
+            const main = document.createElement('div');
+            main.className = 'upcoming-item-main';
+
+            const title = document.createElement('div');
+            title.className = 'upcoming-item-title';
+            title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
+            main.appendChild(title);
+
+            if (ev.note) {
+                const note = document.createElement('div');
+                note.className = 'upcoming-item-note';
+                note.textContent = ev.note;
+                main.appendChild(note);
+            }
+
+            const meta = document.createElement('div');
+            meta.className = 'upcoming-item-meta';
+            const showTime = ev.type !== 'Sperre' && ev.time;
+            meta.textContent = `${formatDateDE(ev.date)}${showTime ? ` · ${ev.time} Uhr` : ''}`;
+
+            li.append(main, meta);
+            li.style.cursor = 'pointer';
+            li.onclick = () => {
+                if (canEditEvents()) openEditModal(ev);
+                else openDayEventsModal(ev.date);
+            };
+            list.appendChild(li);
+        });
+    }
+
+    function switchClubSubTab(subTab) {
+        activeClubSubTab = subTab;
+        document.querySelectorAll('[data-club-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.clubTab === subTab);
+        });
+        clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
+        clubPollsPanel.classList.toggle('hidden', subTab !== 'polls');
+        clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
+        clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
+        updateHeaderTitle();
+
+        if (subTab === 'training') renderClubView();
+        else if (subTab === 'polls') renderPollsTab();
+        else if (subTab === 'birthdays') renderBirthdaysTab();
+        else if (subTab === 'downloads') renderDownloadsTab();
+    }
+
+    document.querySelectorAll('[data-club-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab));
+    });
+
+    function switchAdminSubTab(subTab) {
+        activeAdminSubTab = subTab;
+        document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.adminTab === subTab);
+        });
+        adminClubPanel.classList.toggle('hidden', subTab !== 'club');
+        adminHallPanel.classList.toggle('hidden', subTab !== 'hall');
+        adminSchedulesPanel.classList.toggle('hidden', subTab !== 'schedules');
+        adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
+        updateHeaderTitle();
+
+        if (subTab === 'club') renderThemePicker();
+        if (subTab === 'permissions' && currentRole === 'admin') {
+            renderMembers(membersMap);
+            renderPendingRequests();
+            renderBannedUsers(bannedUsersMap);
+        }
+    }
+
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.adminTab));
+    });
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle('open', open);
+        sidebarOverlay.style.display = open ? 'block' : 'none';
+    }
+
+    document.getElementById('openSidebar').addEventListener('click', () => toggleSidebar(true));
+    document.getElementById('closeSidebar').addEventListener('click', () => toggleSidebar(false));
+    sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
+
+    function switchTab(tab) {
+        if (tab === 'admin' && currentRole !== 'admin') tab = 'club';
+        activeTab = tab;
+
+        clubViewWrapper.classList.toggle('hidden', tab !== 'club');
+        calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
+        settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
+        adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
+
+        navClub.classList.toggle('active', tab === 'club');
+        navCalendar.classList.toggle('active', tab === 'calendar');
+        navSettings.classList.toggle('active', tab === 'settings');
+        navAdmin.classList.toggle('active', tab === 'admin');
+
+        updateHeaderTitle();
+        toggleSidebar(false);
+        if (tab === 'club') switchClubSubTab(activeClubSubTab);
+        else if (tab === 'calendar') switchCalendarSubTab(activeCalendarSubTab);
+        else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
+    }
+
+    navClub.addEventListener('click', () => switchTab('club'));
+    navCalendar.addEventListener('click', () => switchTab('calendar'));
+    navSettings.addEventListener('click', () => switchTab('settings'));
+    navAdmin.addEventListener('click', () => switchTab('admin'));
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        if (stopClubGuardListener) stopClubGuardListener();
+        await signOut(auth);
+        window.location.href = 'index.html';
+    });
+
+    /* ... restlicher Kalender-/Vereins-/Umfragen-/Export-Code unverändert ... */
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.location.href = 'index.html'; return; }
+        currentUser = user;
+        document.getElementById('sidebarUserEmail').textContent = user.email || '';
+
+        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uData = uSnap.val() || {};
+        if (!uData?.clubId) {
+            await kickToLogin('Kein Verein zugeordnet.');
+            return;
+        }
+
+        clubId = uData.clubId;
+        clubName = uData.clubName || clubId;
+
+        try {
+            const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId));
+            if (cachedTheme) applyClubTheme(cachedTheme, null, themeState, renderThemePicker);
+        } catch (_) {}
+
+        const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
+        if (!dirSnap?.exists()) {
+            await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.');
+            return;
+        }
+        const dirData = dirSnap.val() || {};
+        if (dirData.status === 'pending') {
+            await kickToLogin('Der Verein wartet noch auf die Freigabe durch den System-Admin.');
+            return;
+        }
+        if (dirData.status === 'rejected') {
+            await kickToLogin('Der Verein wurde vom System-Admin abgelehnt.');
+            return;
+        }
+        clubName = dirData.name || clubName;
+
+        const banSnap = await get(ref(db, `clubs/${clubId}/bannedUsers/${user.uid}`)).catch(() => null);
+        if (banSnap?.exists()) {
+            await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
+            return;
+        }
+
+        if (stopClubGuardListener) stopClubGuardListener();
+        stopClubGuardListener = watchClubDirectoryGuard(
+            clubId,
+            guardState,
+            kickToLogin,
+            (nextName) => {
+                if (nextName && nextName !== clubName) {
+                    clubName = nextName;
+                    document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
+                    document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
+                    document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+                    updateHeaderTitle();
+                }
+            }
+        );
+
+        const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
+        const mData = mSnap.val() || {};
+        currentRole = mData.role || uData.role || 'reader';
+
+        const clubTeam = mData.team || uData.memberships?.[clubId]?.team || '';
+        userMemberships = { ...(uData.memberships || {}) };
+        userMemberships[clubId] = {
+            clubId,
+            clubName,
+            role: currentRole,
+            team: clubTeam
+        };
+        renderClubSwitcher();
+
+        profileData = {
+            email: user.email || uData.email || '',
+            firstName: uData.firstName || mData.firstName || '',
+            lastName: uData.lastName || mData.lastName || '',
+            birthDate: uData.birthDate || mData.birthDate || '',
+            team: clubTeam
+        };
+        document.getElementById('profileEmail').value = profileData.email;
+        document.getElementById('profileFirstName').value = profileData.firstName;
+        document.getElementById('profileLastName').value = profileData.lastName;
+        document.getElementById('profileBirthDate').value = profileData.birthDate;
+        document.getElementById('profileTeam').value = profileData.team;
+
+        document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
+        document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
+        document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+        document.getElementById('roleBadge').textContent = currentRole === 'admin' ? 'Admin' : (currentRole === 'captain' ? 'Captain' : 'Leser');
+
+        document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
+        document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', currentRole !== 'admin');
+        navAdmin.classList.toggle('hidden', currentRole !== 'admin');
+        renderThemePicker();
+
+        initPollDefaults();
+
+        ({
+            teamsRef,
+            hallsRef,
+            schedulesRef,
+            sessionsRef,
+            eventsRef,
+            logoRef,
+            themeRef,
+            downloadsRef,
+            pollsRef,
+            joinRequestsRef,
+            bannedRef
+        } = createClubRefs(clubId));
+
+        onValue(themeRef, (snapshot) => {
+            applyClubTheme(snapshot.val() || 'blue', clubId, themeState, renderThemePicker);
+        });
+        onValue(teamsRef, (snapshot) => {
+            const data = snapshot.val();
+            teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
+            renderTeams();
+            syncScheduleTargetOptions();
+        });
+        onValue(hallsRef, (snapshot) => {
+            const data = snapshot.val();
+            halls = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
+            renderHalls();
+        });
+        onValue(schedulesRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSchedules = data ? Object.values(data) : [];
+            renderTrainingSchedules();
+        });
+        onValue(sessionsRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSessions = data ? Object.values(data) : [];
+            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+            renderAttendeesModal();
+        });
+        onValue(eventsRef, (snapshot) => {
+            const data = snapshot.val();
+            events = data ? Object.values(data) : [];
+            render();
+            if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+        });
+        onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
+
+        onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
+            membersMap = snap.val() || {};
+            if (currentRole === 'admin') {
+                renderMembers(membersMap);
+                renderPendingRequests();
+            }
+            if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
+            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            renderAttendeesModal();
+        });
+
+        onValue(joinRequestsRef, (snap) => {
+            pendingRequestsMap = snap.val() || {};
+            if (currentRole === 'admin') renderPendingRequests();
+        });
+
+        onValue(bannedRef, async (snap) => {
+            bannedUsersMap = snap.val() || {};
+            if (currentUser && bannedUsersMap[currentUser.uid]) {
+                await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
+                return;
+            }
+            if (currentRole === 'admin') renderBannedUsers(bannedUsersMap);
+        });
+
+        onValue(downloadsRef, async (snap) => {
+            const data = snap.val() || {};
+            downloadsList = Object.values(data);
+            await cleanupExpiredDownloads();
+            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        });
+
+        onValue(pollsRef, async (snap) => {
+            const data = snap.val() || {};
+            pollsList = Object.values(data);
+            await cleanupExpiredPolls();
+            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            renderAttendeesModal();
+        });
+
+        switchTab('club');
+        render();
+        renderUpcomingEvents();
+    });
+</script>
+</body>
+</html>
