@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spartenbereich</title>
+    <link rel="stylesheet" href="assets/teamplay.css">
+</head>
+<body>
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Verein</h1>
+            <div class="header-subtitle" id="headerSubtitle">Sparte</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="menu-section">
+        <div class="menu-section-title">Vereinsverwaltung</div>
+        <div class="club-btn-list" id="sidebarClubButtons"></div>
+    </div>
+
+    <div class="menu-section">
+        <div class="menu-section-title">Sparten</div>
+        <div id="sidebarDivisionMenus" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
+    </div>
+
+    <a href="einstellungen.html" class="nav-item">Einstellungen</a>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="subtabs-bar" aria-label="Sparten-Untermenü">
+    <div class="subtabs-inner" id="divisionSubTabs">
+        <button type="button" class="subtab-btn active" data-sec="club">Mein Verein</button>
+        <button type="button" class="subtab-btn" data-sec="calendar">Termine</button>
+        <button type="button" class="subtab-btn hidden" data-sec="admin" id="subTabAdmin">Administration</button>
+    </div>
+</nav>
+
+<main>
+    <div class="page-stack">
+        <section class="panel-card" id="sec-club">
+            <h2 id="clubSectionTitle">Mein Verein</h2>
+            <p class="panel-sub" id="clubSectionMeta">Spartenbereich (Training, Umfragen, Geburtstage, Downloads).</p>
+        </section>
+        <section class="panel-card hidden" id="sec-calendar">
+            <h2 id="calendarSectionTitle">Termine</h2>
+            <p class="panel-sub">Sparten-Kalender und anstehende Termine.</p>
+        </section>
+        <section class="panel-card hidden" id="sec-admin">
+            <h2 id="adminSectionTitle">Administration</h2>
+            <p class="panel-sub">Mannschaften, Hallen, Trainingstage und Berechtigungen dieser Sparte.</p>
+        </section>
+    </div>
+</main>
+
+<script type="module">
+    import { initMultiDivisionShell } from './assets/teamplay-core.js';
+
+    function setSection(sec, divName, isAdmin) {
+        if (sec === 'admin' && !isAdmin) sec = 'club';
+        ['club', 'calendar', 'admin'].forEach(k => document.getElementById(`sec-${k}`).classList.toggle('hidden', k !== sec));
+        document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+        const label = sec === 'calendar' ? 'Termine' : (sec === 'admin' ? 'Administration' : 'Mein Verein');
+        document.getElementById('headerSubtitle').textContent = `${divName} · ${label}`;
+    }
+
+    initMultiDivisionShell(async ({ clubName, clubData, isAdmin, params }) => {
+        const divs = clubData.divisions || {};
+        const divEntry = divs[params.divisionId] || Object.values(divs)[0] || { name: 'Hauptsparte', icon: '🏅' };
+        const divLabel = `${divEntry.icon || '🏅'} ${divEntry.name || 'Hauptsparte'}`;
+
+        document.getElementById('subTabAdmin').classList.toggle('hidden', !isAdmin);
+        document.getElementById('clubSectionTitle').textContent = `${divLabel} – Mein Verein`;
+        document.getElementById('calendarSectionTitle').textContent = `${divLabel} – Termine`;
+        document.getElementById('adminSectionTitle').textContent = `${divLabel} – Administration`;
+        document.title = `${clubName} – ${divLabel}`;
+
+        let currentSec = params.section || 'club';
+        setSection(currentSec, divLabel, isAdmin);
+
+        document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                currentSec = btn.dataset.sec;
+                setSection(currentSec, divLabel, isAdmin);
+            });
+        });
+    });
+</script>
+</body>
+</html>
