@@ -3,48 +3,92 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spartenbereich</title>
-    <link rel="stylesheet" href="assets/teamplay.css">
+    <title>Spartenkalender</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; }
-        .stack-sm { display: flex; flex-direction: column; gap: 0.65rem; }
-        .row-gap { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; margin-top: 0.75rem; }
-        .field { display: flex; flex-direction: column; gap: 0.25rem; }
-        .field label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
-        input, select, textarea {
-            width: 100%; padding: 0.48rem 0.65rem; border-radius: 8px;
-            border: 1px solid var(--crest-border); background: #fff; color: var(--text); font-size: 0.88rem;
+        /* Identisches Theme- und Layout-CSS wie kalender.html + ausklappbares Sparten-Untermenü */
+        :root, :root[data-theme="blue"] {
+            --crest-blue: #0b5ba8; --crest-dark: #08437d; --crest-mid: #1d70b8;
+            --crest-soft: #eef5fc; --crest-border: #c5dcf2;
+            --body-bg-start: #e7f1fb; --body-bg-end: #f7faff; --bg: #f4f8fd; --surface: #ffffff;
+            --text: #0c2d4e; --text-muted: #547291; --btn-text: #ffffff;
+            --active-ring: rgba(8, 67, 125, 0.28);
+            --heim-bg: #f0fdf4; --heim-border: #4ade80; --heim-text: #166534;
+            --auswaerts-bg: #fefce8; --auswaerts-border: #facc15; --auswaerts-text: #854d0e;
+            --sperre-bg: #fef2f2; --sperre-border: #f87171; --sperre-text: #991b1b;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
-        textarea { min-height: 70px; resize: vertical; }
-        .item-box {
-            border: 1px solid var(--crest-border); border-radius: 10px; padding: 0.8rem 0.9rem;
-            background: #fbfdff; display: flex; flex-direction: column; gap: 0.45rem;
-        }
-        .item-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
-        .badge {
-            font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.55rem; border-radius: 999px;
-            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
-        }
-        .badge-heim { background: var(--heim-bg); color: var(--heim-text); border-color: var(--heim-border); }
-        .badge-auswaerts { background: var(--auswaerts-bg); color: var(--auswaerts-text); border-color: var(--auswaerts-border); }
-        .badge-sperre { background: var(--sperre-bg); color: var(--sperre-text); border-color: var(--sperre-border); }
-        .poll-option {
-            display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-            padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid var(--crest-border); background: #fff;
-        }
-        .poll-bar-wrap { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; }
-        .poll-bar { height: 7px; border-radius: 999px; background: var(--crest-soft); overflow: hidden; }
-        .poll-bar > div { height: 100%; background: var(--crest-blue); }
-        .table-wrap { overflow-x: auto; margin-top: 0.65rem; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        th, td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--crest-border); text-align: left; }
-        th { color: var(--crest-dark); font-weight: 800; background: var(--crest-soft); }
-        .toast {
-            position: fixed; right: 1rem; bottom: 1rem; z-index: 400;
-            background: var(--crest-dark); color: #fff; padding: 0.65rem 1rem;
-            border-radius: 10px; font-weight: 700; font-size: 0.86rem; box-shadow: var(--shadow-md);
-        }
+        :root[data-theme="yellow"] { --crest-blue: #ca8a04; --crest-dark: #854d0e; --crest-mid: #eab308; --crest-soft: #fefce8; --crest-border: #fde047; --body-bg-start: #fef9c3; --body-bg-end: #fffef5; --bg: #fefce8; --text: #422006; --text-muted: #713f12; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(133,77,14,.28); }
+        :root[data-theme="green"] { --crest-blue: #15803d; --crest-dark: #14532d; --crest-mid: #22c55e; --crest-soft: #f0fdf4; --crest-border: #bbf7d0; --body-bg-start: #dcfce7; --body-bg-end: #f7fef9; --bg: #f0fdf4; --text: #052e16; --text-muted: #166534; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(20,83,45,.28); }
+        :root[data-theme="red"] { --crest-blue: #b91c1c; --crest-dark: #7f1d1d; --crest-mid: #ef4444; --crest-soft: #fef2f2; --crest-border: #fecaca; --body-bg-start: #fee2e2; --body-bg-end: #fff8f8; --bg: #fef2f2; --text: #450a0a; --text-muted: #991b1b; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(127,29,29,.28); }
+        :root[data-theme="brown"] { --crest-blue: #78350f; --crest-dark: #451a03; --crest-mid: #b45309; --crest-soft: #fdf8f6; --crest-border: #e7d5c9; --body-bg-start: #f5ebe3; --body-bg-end: #fcfaf8; --text: #2c1206; --text-muted: #6b442a; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(69,26,3,.28); }
+        :root[data-theme="purple"] { --crest-blue: #6d28d9; --crest-dark: #4c1d95; --crest-mid: #8b5cf6; --crest-soft: #f5f3ff; --crest-border: #ddd6fe; --body-bg-start: #ede9fe; --body-bg-end: #faf9ff; --text: #2e1065; --text-muted: #5b21b6; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(76,29,149,.28); }
+        :root[data-theme="magenta"] { --crest-blue: #a21caf; --crest-dark: #701a75; --crest-mid: #d946ef; --crest-soft: #fdf4ff; --crest-border: #f5d0fe; --body-bg-start: #fae8ff; --body-bg-end: #fefaff; --text: #4a044e; --text-muted: #86198f; --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%); --active-ring: rgba(112,26,117,.28); }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        body { background: linear-gradient(180deg, var(--body-bg-start) 0%, var(--body-bg-end) 100%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        header { background: var(--header-gradient); color: #fff; padding: 0.65rem 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-bottom: 3px solid #fff; position: sticky; top: 0; z-index: 100; }
+        .header-left { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: 1; }
+        .burger-btn { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.45); color: #fff; font-size: 1.2rem; cursor: pointer; padding: 0.28rem 0.55rem; border-radius: 9px; }
+        .header-titles { display: flex; flex-direction: column; min-width: 0; }
+        header h1 { font-size: clamp(0.95rem, 2.2vw, 1.15rem); font-weight: 800; line-height: 1.15; }
+        .header-subtitle { font-size: 0.78rem; font-weight: 600; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+        .role-pill { font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); }
+        .header-logo-wrap { width: 42px; height: 42px; border-radius: 50%; background: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .header-logo-wrap img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .header-logo-wrap img.visible { display: block; }
+        .logo-fallback { color: var(--crest-blue); font-weight: 900; font-size: 0.65rem; }
+
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px); z-index: 200; display: none; }
+        .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 265px; max-width: 86vw; background: var(--surface); z-index: 201; transform: translateX(-100%); transition: transform 0.22s ease; display: flex; flex-direction: column; padding: 0.85rem 0.65rem; overflow-y: auto; border-right: 2px solid var(--crest-border); gap: 0.35rem; }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 0.5rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--crest-border); font-weight: 800; color: var(--crest-dark); }
+        .nav-item { width: 100%; text-align: left; padding: 0.52rem 0.65rem; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--crest-dark); font-weight: 700; font-size: 0.84rem; cursor: pointer; }
+        .nav-item:hover { background: var(--crest-soft); }
+        .nav-item.active { background: var(--header-gradient); color: #fff; }
+
+        /* Auf- und zuklappbares Untermenü unter der Sparte */
+        .division-group { display: flex; flex-direction: column; gap: 0.15rem; margin: 0.15rem 0; }
+        .division-toggle { width: 100%; text-align: left; padding: 0.55rem 0.65rem; border-radius: 8px; border: 1px solid var(--crest-border); background: var(--crest-soft); color: var(--crest-dark); font-weight: 800; font-size: 0.84rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+        .division-chevron { font-size: 0.72rem; transition: transform 0.18s ease; }
+        .division-group.open .division-chevron { transform: rotate(90deg); }
+        .division-submenu { display: none; flex-direction: column; gap: 0.15rem; padding-left: 0.85rem; margin-left: 0.45rem; border-left: 2px solid var(--crest-border); }
+        .division-group.open .division-submenu { display: flex; }
+        .submenu-item { width: 100%; text-align: left; padding: 0.46rem 0.6rem; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--crest-dark); font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+        .submenu-item:hover { background: var(--crest-soft); }
+        .submenu-item.active { background: var(--header-gradient); color: #fff; }
+
+        .sidebar-spacer { flex: 1; }
+        .sidebar-user { font-size: 0.72rem; color: var(--text-muted); word-break: break-all; padding: 0.35rem 0.2rem; }
+        .subtabs-bar { background: rgba(255,255,255,0.95); border-bottom: 1px solid var(--crest-border); padding: 0.5rem 1.1rem; display: flex; justify-content: center; position: sticky; top: 59px; z-index: 90; }
+        .subtabs-inner { max-width: 1400px; width: 100%; display: flex; gap: 0.45rem; overflow-x: auto; padding-bottom: 2px; }
+        .subtab-btn { padding: 0.42rem 0.9rem; border-radius: 999px; border: 1px solid var(--crest-border); background: var(--crest-soft); color: var(--crest-dark); font-weight: 700; font-size: 0.84rem; cursor: pointer; white-space: nowrap; }
+        .subtab-btn.active { background: var(--header-gradient); color: #fff; border-color: var(--crest-dark); }
+
+        .toolbar { background: rgba(255,255,255,0.95); padding: 0.65rem 1.1rem; border-bottom: 1px solid var(--crest-border); display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
+        .toolbar-group { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+        .nav-title { font-weight: 700; min-width: 155px; text-align: center; color: var(--crest-dark); font-size: 0.9rem; }
+        .btn { padding: 0.44rem 0.8rem; border-radius: 9px; border: 1px solid var(--crest-border); background: var(--surface); color: var(--crest-dark); font-weight: 600; cursor: pointer; font-size: 0.83rem; display: inline-flex; align-items: center; gap: 0.3rem; text-decoration: none; }
+        .btn-primary { background: var(--header-gradient); color: var(--btn-text); border-color: var(--crest-dark); }
+        .btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+        .btn-success { background: #15803d; color: #fff; border-color: #15803d; }
+        .view-btn.btn-active { background: var(--header-gradient-active); color: #fff; border-color: var(--crest-dark); }
+        .legend { display: flex; gap: 0.85rem; flex-wrap: wrap; padding: 0.5rem 1.1rem 0; max-width: 1400px; width: 100%; margin: 0 auto; font-size: 0.78rem; color: var(--text-muted); }
+        .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid transparent; }
+        main { flex: 1; padding: 0.75rem 1.1rem 1.35rem; max-width: 1400px; width: 100%; margin: 0 auto; }
+        .calendar-card, .upcoming-card, .panel-card, .hall-calendar-card, .poll-card, .birthday-card { background: var(--surface); border-radius: 14px; border: 1.5px solid var(--crest-border); box-shadow: var(--shadow-sm); }
+        .calendar-card { overflow: hidden; }
+        .upcoming-card, .panel-card, .birthday-card { padding: 1.15rem; }
+        .page-stack, .polls-stack, .downloads-stack, .hall-sections { display: flex; flex-direction: column; gap: 1rem; max-width: 860px; }
+        .hidden { display: none !important; }
     </style>
 </head>
 <body>
@@ -52,7 +96,7 @@
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
-            <h1 id="headerTitle">Verein</h1>
+            <h1 id="headerTitle">Vereinskalender</h1>
             <div class="header-subtitle" id="headerSubtitle">Sparte</div>
         </div>
     </div>
@@ -71,679 +115,576 @@
         <span>Menü</span>
         <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
+    <button type="button" class="nav-item" id="navBackToClub">← Vereinsübersicht</button>
 
-    <div class="menu-section">
-        <div class="menu-section-title">Vereinsverwaltung</div>
-        <div class="club-btn-list" id="sidebarClubButtons"></div>
+    <!-- Auf- und zuklappbares Sparten-Untermenü -->
+    <div class="division-group open" id="divisionMenuGroup">
+        <button type="button" class="division-toggle" id="divisionMenuToggle" aria-expanded="true">
+            <span id="divisionMenuLabel">🏅 Sparte</span>
+            <span class="division-chevron">▶</span>
+        </button>
+        <div class="division-submenu" id="divisionSubmenu">
+            <button type="button" class="submenu-item active" id="navClub">Mein Verein</button>
+            <button type="button" class="submenu-item" id="navCalendar">Termine</button>
+            <button type="button" class="submenu-item hidden" id="navAdmin">Administration</button>
+        </div>
     </div>
 
-    <div class="menu-section">
-        <div class="menu-section-title">Sparten</div>
-        <div id="sidebarDivisionMenus" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
-    </div>
-
-    <a href="einstellungen.html" class="nav-item">Einstellungen</a>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
-<nav class="subtabs-bar" aria-label="Sparten-Untermenü">
-    <div class="subtabs-inner" id="divisionSubTabs">
-        <button type="button" class="subtab-btn active" data-sec="club">Mein Verein</button>
-        <button type="button" class="subtab-btn" data-sec="calendar">Termine</button>
-        <button type="button" class="subtab-btn hidden" data-sec="admin" id="subTabAdmin">Administration</button>
-    </div>
-</nav>
-
-<main>
-    <!-- 1. MEIN VEREIN (Sparten-Dashboard) -->
-    <div class="page-stack" id="sec-club">
-        <section class="panel-card">
-            <div class="item-head">
-                <div>
-                    <h2 id="clubSectionTitle">Mein Verein</h2>
-                    <p class="panel-sub" id="clubDescription">Spartenübersicht wird geladen…</p>
-                </div>
-                <span class="badge" id="divisionMemberCount">0 Mitglieder</span>
-            </div>
-        </section>
-
-        <div class="grid-2">
-            <section class="panel-card stack-sm">
-                <h2>Trainingszeiten</h2>
-                <div id="trainingList" class="stack-sm"></div>
-            </section>
-
-            <section class="panel-card stack-sm">
-                <h2>Geburtstage (Nächste)</h2>
-                <div id="birthdayList" class="stack-sm"></div>
-            </section>
+<!-- ANSICHT 0: MEIN VEREIN -->
+<div id="clubViewWrapper">
+    <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
+            <button type="button" class="subtab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
+            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
         </div>
-
-        <section class="panel-card stack-sm">
-            <div class="item-head">
-                <h2>Umfragen</h2>
-                <button type="button" class="btn btn-primary hidden" id="togglePollFormBtn">+ Neue Umfrage</button>
+    </nav>
+    <main>
+        <section id="clubTrainingPanel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+                <div><h2>Trainingstage der nächsten 7 Tage</h2><p id="clubRangeLabel" style="font-size:0.84rem; color:var(--text-muted);"></p></div>
+                <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
             </div>
-            <form id="pollForm" class="item-box hidden">
-                <div class="field">
-                    <label for="pollQuestion">Frage</label>
-                    <input type="text" id="pollQuestion" required placeholder="z. B. Weihnachtsfeier am Freitag?">
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="pollOpt1">Option 1</label>
-                        <input type="text" id="pollOpt1" required placeholder="Ja, dabei">
-                    </div>
-                    <div class="field">
-                        <label for="pollOpt2">Option 2</label>
-                        <input type="text" id="pollOpt2" required placeholder="Nein, keine Zeit">
-                    </div>
-                    <div class="field">
-                        <label for="pollOpt3">Option 3 (optional)</label>
-                        <input type="text" id="pollOpt3" placeholder="Vielleicht">
-                    </div>
-                </div>
-                <div class="row-gap">
-                    <button type="submit" class="btn btn-primary">Umfrage veröffentlichen</button>
-                    <button type="button" class="btn" id="cancelPollBtn">Abbrechen</button>
-                </div>
-            </form>
-            <div id="pollList" class="stack-sm"></div>
+            <div class="hall-sections" id="hallSectionsContainer"></div>
         </section>
-
-        <section class="panel-card stack-sm">
-            <div class="item-head">
-                <h2>Downloads &amp; Dokumente</h2>
-                <button type="button" class="btn btn-primary hidden" id="toggleDocFormBtn">+ Link hinzufügen</button>
+        <section id="clubPollsPanel" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+                <div><h2>Umfragen</h2><p style="font-size:0.84rem; color:var(--text-muted);">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p></div>
+                <button type="button" class="btn btn-primary" id="openCreatePollBtn">+ Umfrage erstellen</button>
             </div>
-            <form id="docForm" class="item-box hidden">
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="docTitle">Titel</label>
-                        <input type="text" id="docTitle" required placeholder="z. B. Spielordnung / Hallenplan">
-                    </div>
-                    <div class="field">
-                        <label for="docUrl">URL (https://…)</label>
-                        <input type="url" id="docUrl" required placeholder="https://…">
-                    </div>
-                </div>
-                <div class="row-gap">
-                    <button type="submit" class="btn btn-primary">Speichern</button>
-                    <button type="button" class="btn" id="cancelDocBtn">Abbrechen</button>
-                </div>
-            </form>
-            <div id="docList" class="stack-sm"></div>
+            <div class="polls-stack"><div id="pollsListContainer"></div></div>
         </section>
-    </div>
-
-    <!-- 2. TERMINE -->
-    <div class="page-stack hidden" id="sec-calendar">
-        <section class="panel-card stack-sm">
-            <div class="item-head">
-                <div>
-                    <h2 id="calendarSectionTitle">Termine</h2>
-                    <p class="panel-sub">Filtere nach Typ oder lege neue Sparten-Termine an.</p>
-                </div>
-                <div class="row-gap">
-                    <select id="eventFilterType" style="width:auto;">
-                        <option value="all">Alle Typen</option>
-                        <option value="heim">Heimspiel</option>
-                        <option value="auswaerts">Auswärtsspiel</option>
-                        <option value="training">Training</option>
-                        <option value="sperre">Hallen-/Terminsperre</option>
-                        <option value="sonstiges">Sonstiges</option>
-                    </select>
-                    <button type="button" class="btn btn-primary hidden" id="toggleEventFormBtn">+ Neuer Termin</button>
-                </div>
+        <section id="clubBirthdaysPanel" class="hidden">
+            <h2 style="margin-bottom:0.85rem;">Nächste Geburtstage</h2>
+            <div class="birthday-card" id="birthdayCardContainer"></div>
+        </section>
+        <section id="clubDownloadsPanel" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+                <div><h2>Downloads</h2><p style="font-size:0.84rem; color:var(--text-muted);">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p></div>
+                <button type="button" class="btn btn-primary hidden" id="openUploadDownloadBtn">+ Dokument hochladen</button>
             </div>
-
-            <form id="eventForm" class="item-box hidden">
-                <input type="hidden" id="eventEditId">
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="eventTitle">Titel</label>
-                        <input type="text" id="eventTitle" required placeholder="z. B. Punktspiel 1. Herren">
-                    </div>
-                    <div class="field">
-                        <label for="eventDate">Datum</label>
-                        <input type="date" id="eventDate" required>
-                    </div>
-                    <div class="field">
-                        <label for="eventTime">Uhrzeit</label>
-                        <input type="time" id="eventTime" value="19:30">
-                    </div>
-                    <div class="field">
-                        <label for="eventType">Typ</label>
-                        <select id="eventType">
-                            <option value="heim">Heimspiel</option>
-                            <option value="auswaerts">Auswärtsspiel</option>
-                            <option value="training">Training</option>
-                            <option value="sperre">Hallen-/Terminsperre</option>
-                            <option value="sonstiges">Sonstiges</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="eventTeam">Mannschaft (optional)</label>
-                        <input type="text" id="eventTeam" placeholder="z. B. 1. Herren">
-                    </div>
-                    <div class="field">
-                        <label for="eventLocation">Ort / Halle (optional)</label>
-                        <input type="text" id="eventLocation" placeholder="z. B. Sporthalle Mitte">
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="eventNotes">Notizen</label>
-                    <textarea id="eventNotes" placeholder="Treffpunkt, Hinweise …"></textarea>
-                </div>
-                <div class="row-gap">
-                    <button type="submit" class="btn btn-primary">Termin speichern</button>
-                    <button type="button" class="btn" id="cancelEventBtn">Abbrechen</button>
-                </div>
-            </form>
-
-            <div id="eventList" class="stack-sm"></div>
+            <div class="downloads-stack"><div class="panel-card"><div id="downloadsListContainer"></div></div></div>
         </section>
-    </div>
+    </main>
+</div>
 
-    <!-- 3. ADMINISTRATION -->
-    <div class="page-stack hidden" id="sec-admin">
-        <section class="panel-card stack-sm">
-            <h2 id="adminSectionTitle">Administration</h2>
-            <p class="panel-sub">Sparten-Stammdaten, Mannschaften, Trainingszeiten und Berechtigungen verwalten.</p>
-            <form id="divMetaForm" class="stack-sm">
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="divNameInput">Spartenname</label>
-                        <input type="text" id="divNameInput" required>
-                    </div>
-                    <div class="field">
-                        <label for="divIconInput">Icon / Emoji</label>
-                        <input type="text" id="divIconInput" maxlength="4" placeholder="🏓">
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="divDescInput">Beschreibung</label>
-                    <textarea id="divDescInput"></textarea>
-                </div>
-                <div>
-                    <button type="submit" class="btn btn-primary">Spartendaten speichern</button>
-                </div>
-            </form>
-        </section>
-
-        <div class="grid-2">
-            <section class="panel-card stack-sm">
-                <h2>Mannschaften</h2>
-                <form id="teamForm" class="row-gap">
-                    <input type="text" id="teamNameInput" placeholder="z. B. 1. Herren" required style="flex:1;">
-                    <button type="submit" class="btn btn-primary">Hinzufügen</button>
-                </form>
-                <div id="teamList" class="stack-sm"></div>
-            </section>
-
-            <section class="panel-card stack-sm">
-                <h2>Trainingszeiten anlegen</h2>
-                <form id="trainingForm" class="form-grid" style="margin-top:0;">
-                    <div class="field">
-                        <label for="trDay">Tag</label>
-                        <select id="trDay">
-                            <option>Montag</option><option>Dienstag</option><option>Mittwoch</option>
-                            <option>Donnerstag</option><option>Freitag</option><option>Samstag</option><option>Sonntag</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="trTime">Zeit</label>
-                        <input type="text" id="trTime" placeholder="18:00–20:00" required>
-                    </div>
-                    <div class="field">
-                        <label for="trGroup">Gruppe / Halle</label>
-                        <input type="text" id="trGroup" placeholder="Jugend · Halle 1" required>
-                    </div>
-                </form>
-                <div><button type="button" class="btn btn-primary" id="saveTrainingBtn">Training hinzufügen</button></div>
-            </section>
+<!-- ANSICHT 1: TERMINE -->
+<div id="calendarViewWrapper" class="hidden">
+    <nav class="subtabs-bar" aria-label="Bereiche Termine">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
+            <button type="button" class="subtab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
         </div>
-
-        <section class="panel-card stack-sm">
-            <h2>Mitglieder &amp; Sparten-Berechtigungen</h2>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Mitglied</th>
-                            <th>E-Mail</th>
-                            <th>Rolle</th>
-                            <th>Aktion</th>
-                        </tr>
-                    </thead>
-                    <tbody id="memberRoleRows"></tbody>
-                </table>
+    </nav>
+    <section id="upcomingEventsPanel">
+        <main><div class="upcoming-card"><ul id="upcomingEventsList" style="list-style:none; display:flex; flex-direction:column; gap:0.6rem;"></ul></div></main>
+    </section>
+    <section id="calendarGridPanel" class="hidden">
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
+                <button type="button" class="btn" id="exportBtn">Export</button>
             </div>
-        </section>
+            <div class="toolbar-group">
+                <button type="button" class="btn" id="prevBtn">◀</button>
+                <button type="button" class="btn" id="todayBtn">Heute</button>
+                <button type="button" class="btn" id="nextBtn">▶</button>
+                <span class="nav-title" id="periodLabel"></span>
+            </div>
+            <div class="toolbar-group">
+                <button type="button" class="btn view-btn" data-view="day">Tag</button>
+                <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
+                <button type="button" class="btn view-btn" data-view="month">Monat</button>
+            </div>
+        </div>
+        <main><div class="calendar-card" id="calendarExportArea"><div id="calendarContainer"></div></div></main>
+    </section>
+</div>
+
+<!-- ANSICHT 2: EINSTELLUNGEN -->
+<main id="settingsViewWrapper" class="hidden">
+    <div class="page-stack">
+        <div class="panel-card">
+            <h2>Persönliche Daten</h2>
+            <form id="profileForm" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0.75rem; margin-top:0.65rem;">
+                <input type="email" id="profileEmail" readonly>
+                <input type="text" id="profileFirstName" placeholder="Vorname">
+                <input type="text" id="profileLastName" placeholder="Nachname">
+                <input type="date" id="profileBirthDate">
+                <select id="profileTeam"><option value="">Keine Zuordnung</option></select>
+                <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
+            </form>
+            <div id="profileFeedback" style="margin-top:0.5rem; font-size:0.84rem;"></div>
+        </div>
+        <div class="panel-card">
+            <h2>Passwort ändern</h2>
+            <form id="passwordForm" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0.75rem; margin-top:0.65rem;">
+                <input type="password" id="currentPassword" placeholder="Aktuelles Passwort" required>
+                <input type="password" id="newPassword" placeholder="Neues Passwort (min. 6)" minlength="6" required>
+                <input type="password" id="confirmPassword" placeholder="Wiederholen" minlength="6" required>
+                <button type="submit" class="btn btn-primary" id="changePasswordBtn">Passwort ändern</button>
+            </form>
+            <div id="passwordFeedback" style="margin-top:0.5rem; font-size:0.84rem;"></div>
+        </div>
     </div>
 </main>
 
-<div id="toast" class="toast hidden"></div>
+<!-- ANSICHT 3: ADMINISTRATION -->
+<div id="adminViewWrapper" class="hidden">
+    <nav class="subtabs-bar" aria-label="Bereiche Administration">
+        <div class="subtabs-inner">
+            <button type="button" class="subtab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
+            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
+            <button type="button" class="subtab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
+            <button type="button" class="subtab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
+        </div>
+    </nav>
+    <main>
+        <div class="page-stack">
+            <section id="adminClubPanel">
+                <div class="panel-card" style="margin-bottom:1rem;">
+                    <h2>Vereinslogo</h2>
+                    <div style="display:flex; gap:0.6rem; align-items:center; margin-top:0.6rem;">
+                        <img id="previewLogoImg" alt="Vorschau" style="width:52px; height:52px; border-radius:50%; object-fit:cover; display:none;">
+                        <label class="btn" for="logoFileInput">Logo hochladen</label>
+                        <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                        <button type="button" class="btn" id="removeLogoBtn">Entfernen</button>
+                    </div>
+                </div>
+                <div class="panel-card" style="margin-bottom:1rem;">
+                    <h2 id="teamsHeading">Mannschaften</h2>
+                    <div style="display:flex; gap:0.45rem; margin-top:0.6rem;">
+                        <input type="text" id="newTeamInput" placeholder="z. B. 1. Herren" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px;">
+                        <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
+                    </div>
+                    <ul id="teamList" style="list-style:none; margin-top:0.65rem; display:flex; flex-direction:column; gap:0.4rem;"></ul>
+                </div>
+                <div class="panel-card">
+                    <h2>Vereinsfarbe (Grundansicht)</h2>
+                    <div id="clubThemePicker" role="radiogroup" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:0.55rem; margin-top:0.6rem;"></div>
+                    <div id="themeFeedback" style="margin-top:0.5rem; font-size:0.84rem;"></div>
+                </div>
+            </section>
+
+            <section id="adminHallPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Hallen verwalten</h2>
+                    <div style="display:flex; gap:0.45rem; margin-top:0.6rem;">
+                        <input type="text" id="newHallInput" placeholder="z. B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px;">
+                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                    </div>
+                    <div id="hallFeedback" style="margin-top:0.5rem; font-size:0.84rem;"></div>
+                    <ul id="hallList" style="list-style:none; margin-top:0.65rem; display:flex; flex-direction:column; gap:0.4rem;"></ul>
+                </div>
+            </section>
+
+            <section id="adminSchedulesPanel" class="hidden">
+                <div class="panel-card">
+                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
+                    <form id="trainingScheduleForm" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:0.55rem; margin-top:0.6rem;">
+                        <select id="scheduleWeekday">
+                            <option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option>
+                            <option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="0">Sonntag</option>
+                        </select>
+                        <input type="time" id="scheduleStart" value="20:00" required>
+                        <input type="time" id="scheduleEnd" value="22:00" required>
+                        <select id="scheduleHall"></select>
+                        <select id="scheduleTargetMode"><option value="__ALL__">Alle</option><option value="__CUSTOM__">Freitext…</option></select>
+                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
+                    </form>
+                    <div id="scheduleCustomWrap" class="hidden" style="margin-top:0.5rem;">
+                        <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung" style="width:100%; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px;">
+                    </div>
+                    <div id="scheduleFeedback" style="margin-top:0.5rem; font-size:0.84rem;"></div>
+                    <ul id="trainingScheduleList" style="list-style:none; margin-top:0.65rem; display:flex; flex-direction:column; gap:0.4rem;"></ul>
+                </div>
+            </section>
+
+            <section id="adminPermissionsPanel" class="hidden">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <h2>Zugriffsberechtigungen</h2>
+                        <div id="membersFeedback" style="font-size:0.84rem; margin:0.4rem 0;"></div>
+                        <table style="width:100%; border-collapse:collapse;"><thead><tr><th>Mitglied</th><th>Rolle</th><th>Aktion</th></tr></thead><tbody id="membersTableBody"></tbody></table>
+                    </div>
+                    <div class="panel-card">
+                        <h2>Offene Beitrittsanfragen</h2>
+                        <div id="pendingFeedback" style="font-size:0.84rem; margin:0.4rem 0;"></div>
+                        <table style="width:100%; border-collapse:collapse;"><thead><tr><th>Nutzer</th><th>Status</th><th>Aktion</th></tr></thead><tbody id="pendingRequestsTableBody"></tbody></table>
+                    </div>
+                    <div class="panel-card">
+                        <h2>Sperrliste</h2>
+                        <div id="bannedFeedback" style="font-size:0.84rem; margin:0.4rem 0;"></div>
+                        <table style="width:100%; border-collapse:collapse;"><thead><tr><th>Nutzer</th><th>Gesperrt am</th><th>Aktion</th></tr></thead><tbody id="bannedTableBody"></tbody></table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
 
 <script type="module">
-    import { ref, onValue, push, set, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-    import { initMultiDivisionShell, db, escapeHtml } from './assets/teamplay-core.js';
+    import {
+        createTeamplayClient,
+        CLUB_THEMES,
+        weekdayNames,
+        dayNamesShort,
+        monthNames,
+        applyClubTheme,
+        getClubShortCode,
+        formatDateISO,
+        formatDateDE,
+        getMonday,
+        getNext7Days,
+        buildClubUrl,
+        kickToLogin,
+        ref, get, set, update, remove, onValue, onAuthStateChanged, signOut,
+        EmailAuthProvider, reauthenticateWithCredential, updatePassword
+    } from './assets/teamplay-core.js';
 
-    const toastEl = document.getElementById('toast');
-    const showToast = (msg) => {
-        toastEl.textContent = msg;
-        toastEl.classList.remove('hidden');
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    const { auth, db } = createTeamplayClient();
+    const params = new URLSearchParams(window.location.search);
+
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const divisionMenuGroup = document.getElementById('divisionMenuGroup');
+    const divisionMenuToggle = document.getElementById('divisionMenuToggle');
+
+    let currentUser = null;
+    let clubId = null;
+    let divisionId = params.get('division') || 'hauptsparte';
+    let clubName = 'Verein';
+    let divisionName = 'Sparte';
+    let currentRole = 'reader';
+    let activeSection = ['club', 'calendar', 'admin', 'settings'].includes(params.get('section')) ? params.get('section') : 'club';
+    let activeClubSubTab = 'training';
+    let activeCalendarSubTab = 'upcoming';
+    let activeAdminSubTab = 'club';
+    let currentView = 'week';
+    let currentDate = new Date();
+    let events = [];
+    let teams = [];
+    let halls = [];
+    let trainingSchedules = [];
+    let trainingSessions = [];
+    let pollsList = [];
+    let downloadsList = [];
+    let membersMap = {};
+    let pendingRequestsMap = {};
+    let bannedUsersMap = {};
+    let profileData = { firstName: '', lastName: '', birthDate: '', team: '', email: '' };
+    let stopGuard = null;
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle('open', open);
+        sidebarOverlay.style.display = open ? 'block' : 'none';
+    }
+    document.getElementById('openSidebar').onclick = () => toggleSidebar(true);
+    document.getElementById('closeSidebar').onclick = () => toggleSidebar(false);
+    sidebarOverlay.onclick = () => toggleSidebar(false);
+
+    // Auf- und zuklappbares Untermenü unter der Sparte
+    divisionMenuToggle.onclick = () => {
+        const isOpen = divisionMenuGroup.classList.toggle('open');
+        divisionMenuToggle.setAttribute('aria-expanded', String(isOpen));
     };
 
-    const TYPE_LABELS = {
-        heim: ['Heimspiel', 'badge-heim'],
-        auswaerts: ['Auswärtsspiel', 'badge-auswaerts'],
-        training: ['Training', 'badge'],
-        sperre: ['Sperre', 'badge-sperre'],
-        sonstiges: ['Sonstiges', 'badge']
+    document.getElementById('navBackToClub').onclick = () => {
+        window.location.href = buildClubUrl(clubId);
+    };
+    document.getElementById('logoutBtn').onclick = async () => {
+        if (stopGuard) stopGuard();
+        await signOut(auth);
+        window.location.href = 'index.html';
     };
 
-    function setSection(sec, divName, canManage) {
-        if (sec === 'admin' && !canManage) sec = 'club';
-        ['club', 'calendar', 'admin'].forEach(k => document.getElementById(`sec-${k}`).classList.toggle('hidden', k !== sec));
-        document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
-        const label = sec === 'calendar' ? 'Termine' : (sec === 'admin' ? 'Administration' : 'Mein Verein');
-        document.getElementById('headerSubtitle').textContent = `${divName} · ${label}`;
+    function updateHeader() {
+        const label = activeSection === 'club' ? 'Mein Verein'
+            : activeSection === 'calendar' ? 'Termine'
+            : activeSection === 'admin' ? 'Administration'
+            : 'Einstellungen';
+        document.getElementById('headerTitle').textContent = clubName;
+        document.getElementById('headerSubtitle').textContent = `${divisionName} · ${label}`;
+        document.title = `${clubName} – ${divisionName} – ${label}`;
     }
 
-    initMultiDivisionShell(async ({ user, clubId, clubName, clubData, role, isAdmin, params }) => {
-        const divs = clubData.divisions || {};
-        const divId = params.divisionId && divs[params.divisionId]
-            ? params.divisionId
-            : (Object.keys(divs)[0] || 'hauptsparte');
+    function switchSection(section) {
+        if (section === 'admin' && currentRole !== 'admin') section = 'club';
+        activeSection = section;
 
-        const divRef = ref(db, `clubs/${clubId}/divisions/${divId}`);
-        const clubMembersRef = ref(db, `clubs/${clubId}/members`);
+        document.getElementById('clubViewWrapper').classList.toggle('hidden', section !== 'club');
+        document.getElementById('calendarViewWrapper').classList.toggle('hidden', section !== 'calendar');
+        document.getElementById('settingsViewWrapper').classList.toggle('hidden', section !== 'settings');
+        document.getElementById('adminViewWrapper').classList.toggle('hidden', section !== 'admin');
 
-        let currentDiv = divs[divId] || { name: 'Hauptsparte', icon: '🏅' };
-        let currentMembers = {};
-        let canManageDiv = isAdmin || role === 'captain' || role === 'spartenleiter';
+        document.getElementById('navClub').classList.toggle('active', section === 'club');
+        document.getElementById('navCalendar').classList.toggle('active', section === 'calendar');
+        document.getElementById('navAdmin').classList.toggle('active', section === 'admin');
+        document.getElementById('navSettings').classList.toggle('active', section === 'settings');
 
-        const syncPermissionsUI = () => {
-            document.getElementById('subTabAdmin').classList.toggle('hidden', !canManageDiv);
-            document.getElementById('togglePollFormBtn').classList.toggle('hidden', !canManageDiv);
-            document.getElementById('toggleDocFormBtn').classList.toggle('hidden', !canManageDiv);
-            document.getElementById('toggleEventFormBtn').classList.toggle('hidden', !canManageDiv);
+        if (section !== 'settings') divisionMenuGroup.classList.add('open');
+        updateHeader();
+        toggleSidebar(false);
+
+        if (section === 'club') renderClubTraining();
+        if (section === 'calendar') { renderUpcoming(); renderCalendar(); }
+        if (section === 'admin') renderThemePicker();
+    }
+
+    document.getElementById('navClub').onclick = () => switchSection('club');
+    document.getElementById('navCalendar').onclick = () => switchSection('calendar');
+    document.getElementById('navAdmin').onclick = () => switchSection('admin');
+    document.getElementById('navSettings').onclick = () => switchSection('settings');
+
+    document.querySelectorAll('[data-club-tab]').forEach((btn) => {
+        btn.onclick = () => {
+            activeClubSubTab = btn.dataset.clubTab;
+            document.querySelectorAll('[data-club-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('clubTrainingPanel').classList.toggle('hidden', activeClubSubTab !== 'training');
+            document.getElementById('clubPollsPanel').classList.toggle('hidden', activeClubSubTab !== 'polls');
+            document.getElementById('clubBirthdaysPanel').classList.toggle('hidden', activeClubSubTab !== 'birthdays');
+            document.getElementById('clubDownloadsPanel').classList.toggle('hidden', activeClubSubTab !== 'downloads');
+            if (activeClubSubTab === 'training') renderClubTraining();
+            if (activeClubSubTab === 'polls') renderPolls();
+            if (activeClubSubTab === 'birthdays') renderBirthdays();
+            if (activeClubSubTab === 'downloads') renderDownloads();
         };
+    });
 
-        const applyDivLabels = () => {
-            const label = `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`;
-            document.getElementById('clubSectionTitle').textContent = `${label} – Mein Verein`;
-            document.getElementById('calendarSectionTitle').textContent = `${label} – Termine`;
-            document.getElementById('adminSectionTitle').textContent = `${label} – Administration`;
-            document.getElementById('clubDescription').textContent = currentDiv.description || 'Keine Spartenbeschreibung hinterlegt.';
-            document.title = `${clubName} – ${label}`;
-
-            document.getElementById('divNameInput').value = currentDiv.name || '';
-            document.getElementById('divIconInput').value = currentDiv.icon || '🏅';
-            document.getElementById('divDescInput').value = currentDiv.description || '';
+    document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
+        btn.onclick = () => {
+            activeCalendarSubTab = btn.dataset.calendarTab;
+            document.querySelectorAll('[data-calendar-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('upcomingEventsPanel').classList.toggle('hidden', activeCalendarSubTab !== 'upcoming');
+            document.getElementById('calendarGridPanel').classList.toggle('hidden', activeCalendarSubTab !== 'calendar');
+            if (activeCalendarSubTab === 'upcoming') renderUpcoming();
+            else renderCalendar();
         };
+    });
 
-        syncPermissionsUI();
-        applyDivLabels();
-
-        let activeSection = params.section || 'club';
-        setSection(activeSection, `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`, canManageDiv);
-
-        document.querySelectorAll('#divisionSubTabs .subtab-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                activeSection = btn.dataset.sec;
-                setSection(activeSection, `${currentDiv.icon || '🏅'} ${currentDiv.name || divId}`, canManageDiv);
-            });
-        });
-
-        // Toggle-Formulare
-        const bindToggle = (btnId, formId, cancelId) => {
-            const btn = document.getElementById(btnId);
-            const form = document.getElementById(formId);
-            const cancel = document.getElementById(cancelId);
-            btn?.addEventListener('click', () => form.classList.toggle('hidden'));
-            cancel?.addEventListener('click', () => { form.classList.add('hidden'); form.reset(); });
+    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.onclick = () => {
+            activeAdminSubTab = btn.dataset.adminTab;
+            document.querySelectorAll('[data-admin-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('adminClubPanel').classList.toggle('hidden', activeAdminSubTab !== 'club');
+            document.getElementById('adminHallPanel').classList.toggle('hidden', activeAdminSubTab !== 'hall');
+            document.getElementById('adminSchedulesPanel').classList.toggle('hidden', activeAdminSubTab !== 'schedules');
+            document.getElementById('adminPermissionsPanel').classList.toggle('hidden', activeAdminSubTab !== 'permissions');
+            if (activeAdminSubTab === 'permissions') { renderMembers(); renderPending(); renderBanned(); }
         };
-        bindToggle('togglePollFormBtn', 'pollForm', 'cancelPollBtn');
-        bindToggle('toggleDocFormBtn', 'docForm', 'cancelDocBtn');
-        bindToggle('toggleEventFormBtn', 'eventForm', 'cancelEventBtn');
+    });
 
-        // Stammdaten speichern
-        document.getElementById('divMetaForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!canManageDiv) return;
-            await update(divRef, {
-                name: document.getElementById('divNameInput').value.trim(),
-                icon: document.getElementById('divIconInput').value.trim() || '🏅',
-                description: document.getElementById('divDescInput').value.trim()
-            });
-            showToast('Spartendaten gespeichert');
-        });
-
-        // Mannschaften
-        document.getElementById('teamForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!canManageDiv) return;
-            const input = document.getElementById('teamNameInput');
-            const name = input.value.trim();
-            if (!name) return;
-            await push(ref(db, `clubs/${clubId}/divisions/${divId}/teams`), { name });
-            input.value = '';
-            showToast('Mannschaft hinzugefügt');
-        });
-
-        // Trainingszeiten
-        document.getElementById('saveTrainingBtn').addEventListener('click', async () => {
-            if (!canManageDiv) return;
-            const day = document.getElementById('trDay').value;
-            const time = document.getElementById('trTime').value.trim();
-            const group = document.getElementById('trGroup').value.trim();
-            if (!time || !group) return;
-            await push(ref(db, `clubs/${clubId}/divisions/${divId}/trainings`), { day, time, group });
-            document.getElementById('trTime').value = '';
-            document.getElementById('trGroup').value = '';
-            showToast('Trainingszeit gespeichert');
-        });
-
-        // Umfragen
-        document.getElementById('pollForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!canManageDiv) return;
-            const question = document.getElementById('pollQuestion').value.trim();
-            const options = ['pollOpt1', 'pollOpt2', 'pollOpt3']
-                .map(id => document.getElementById(id).value.trim())
-                .filter(Boolean)
-                .map(label => ({ label, votes: {} }));
-            await push(ref(db, `clubs/${clubId}/divisions/${divId}/polls`), {
-                question, options, createdAt: Date.now(), createdBy: user.uid
-            });
-            e.target.reset();
-            e.target.classList.add('hidden');
-            showToast('Umfrage erstellt');
-        });
-
-        // Downloads
-        document.getElementById('docForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!canManageDiv) return;
-            const title = document.getElementById('docTitle').value.trim();
-            const url = document.getElementById('docUrl').value.trim();
-            await push(ref(db, `clubs/${clubId}/divisions/${divId}/documents`), { title, url });
-            e.target.reset();
-            e.target.classList.add('hidden');
-            showToast('Dokument gespeichert');
-        });
-
-        // Termine
-        document.getElementById('eventForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!canManageDiv) return;
-            const editId = document.getElementById('eventEditId').value;
-            const payload = {
-                title: document.getElementById('eventTitle').value.trim(),
-                date: document.getElementById('eventDate').value,
-                time: document.getElementById('eventTime').value || '19:00',
-                type: document.getElementById('eventType').value,
-                team: document.getElementById('eventTeam').value.trim(),
-                location: document.getElementById('eventLocation').value.trim(),
-                notes: document.getElementById('eventNotes').value.trim()
+    function renderThemePicker() {
+        const box = document.getElementById('clubThemePicker');
+        box.innerHTML = '';
+        CLUB_THEMES.forEach((t) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn';
+            btn.disabled = currentRole !== 'admin';
+            btn.textContent = t.label;
+            btn.style.borderLeft = `6px solid ${t.main}`;
+            btn.onclick = async () => {
+                await set(ref(db, `clubs/${clubId}/theme`), t.key);
+                applyClubTheme(t.key, clubId);
+                document.getElementById('themeFeedback').textContent = `Vereinsfarbe „${t.label}“ gespeichert.`;
             };
-            if (editId) {
-                await update(ref(db, `clubs/${clubId}/divisions/${divId}/events/${editId}`), payload);
-                showToast('Termin aktualisiert');
-            } else {
-                await push(ref(db, `clubs/${clubId}/divisions/${divId}/events`), { ...payload, responses: {} });
-                showToast('Termin angelegt');
-            }
-            document.getElementById('eventEditId').value = '';
-            e.target.reset();
-            e.target.classList.add('hidden');
+            box.appendChild(btn);
         });
+    }
 
-        document.getElementById('eventFilterType').addEventListener('change', () => renderEvents(currentDiv.events || {}));
-
-        const renderTrainings = (trainings) => {
-            const el = document.getElementById('trainingList');
-            const entries = Object.entries(trainings || {});
-            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Noch keine Trainingszeiten hinterlegt.</p>'; return; }
-            el.innerHTML = entries.map(([id, t]) => `
-                <div class="item-box">
-                    <div class="item-head">
-                        <div><strong>${escapeHtml(t.day)} · ${escapeHtml(t.time)}</strong><div class="panel-sub">${escapeHtml(t.group)}</div></div>
-                        ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-tr="${id}">✕</button>` : ''}
-                    </div>
-                </div>
-            `).join('');
-            el.querySelectorAll('[data-del-tr]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/trainings/${b.dataset.delTr}`)));
-        };
-
-        const renderBirthdays = () => {
-            const el = document.getElementById('birthdayList');
-            const now = new Date();
-            const list = Object.values(currentMembers || {})
-                .filter(m => (m.divisions?.[divId] || m.role) && m.birthday)
-                .map(m => {
-                    const [, mm, dd] = String(m.birthday).split('-').map(Number);
-                    if (!mm || !dd) return null;
-                    let next = new Date(now.getFullYear(), mm - 1, dd);
-                    if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-                        next = new Date(now.getFullYear() + 1, mm - 1, dd);
-                    }
-                    const days = Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-                    return { name: m.name || m.email || 'Mitglied', dateText: `${String(dd).padStart(2,'0')}.${String(mm).padStart(2,'0')}.`, days };
-                })
-                .filter(Boolean)
-                .sort((a, b) => a.days - b.days)
-                .slice(0, 5);
-
-            el.innerHTML = list.length
-                ? list.map(item => `<div class="item-box"><div class="item-head"><span><strong>${escapeHtml(item.name)}</strong></span><span class="badge">${item.days === 0 ? 'Heute!' : `in ${item.days} T.`} (${item.dateText})</span></div></div>`).join('')
-                : '<p class="panel-sub">Keine Geburtstage mit Zuordnung gefunden.</p>';
-        };
-
-        const renderPolls = (polls) => {
-            const el = document.getElementById('pollList');
-            const entries = Object.entries(polls || {}).reverse();
-            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Keine aktiven Umfragen.</p>'; return; }
-            el.innerHTML = entries.map(([pollId, p]) => {
-                const opts = Array.isArray(p.options) ? p.options : [];
-                const total = opts.reduce((sum, o) => sum + Object.keys(o.votes || {}).length, 0);
-                return `
-                    <div class="item-box">
-                        <div class="item-head">
-                            <strong>${escapeHtml(p.question)}</strong>
-                            ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-poll="${pollId}">Löschen</button>` : ''}
-                        </div>
-                        ${opts.map((o, idx) => {
-                            const count = Object.keys(o.votes || {}).length;
-                            const pct = total ? Math.round((count / total) * 100) : 0;
-                            const voted = Boolean(o.votes?.[user.uid]);
-                            return `
-                                <div class="poll-option">
-                                    <div class="poll-bar-wrap">
-                                        <div class="item-head"><span>${escapeHtml(o.label)}</span><span class="panel-sub">${count} (${pct}%)</span></div>
-                                        <div class="poll-bar"><div style="width:${pct}%"></div></div>
-                                    </div>
-                                    <button type="button" class="btn ${voted ? 'btn-primary' : ''}" data-vote="${pollId}:${idx}">${voted ? 'Gewählt' : 'Stimmen'}</button>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `;
-            }).join('');
-
-            el.querySelectorAll('[data-vote]').forEach(btn => {
-                btn.onclick = async () => {
-                    const [pollId, idxStr] = btn.dataset.vote.split(':');
-                    const idx = Number(idxStr);
-                    const opts = structuredClone(polls[pollId].options || []);
-                    opts.forEach(o => { if (o.votes) delete o.votes[user.uid]; });
-                    opts[idx].votes = opts[idx].votes || {};
-                    opts[idx].votes[user.uid] = true;
-                    await set(ref(db, `clubs/${clubId}/divisions/${divId}/polls/${pollId}/options`), opts);
-                };
-            });
-            el.querySelectorAll('[data-del-poll]').forEach(btn => {
-                btn.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/polls/${btn.dataset.delPoll}`));
-            });
-        };
-
-        const renderDocs = (docs) => {
-            const el = document.getElementById('docList');
-            const entries = Object.entries(docs || {});
-            if (!entries.length) { el.innerHTML = '<p class="panel-sub">Keine Dokumente hinterlegt.</p>'; return; }
-            el.innerHTML = entries.map(([id, d]) => `
-                <div class="item-box">
-                    <div class="item-head">
-                        <a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="btn">📄 ${escapeHtml(d.title)}</a>
-                        ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-doc="${id}">✕</button>` : ''}
-                    </div>
-                </div>
-            `).join('');
-            el.querySelectorAll('[data-del-doc]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/documents/${b.dataset.delDoc}`)));
-        };
-
-        const renderEvents = (events) => {
-            const el = document.getElementById('eventList');
-            const filter = document.getElementById('eventFilterType').value;
-            const list = Object.entries(events || {})
-                .filter(([, ev]) => filter === 'all' || ev.type === filter)
-                .sort((a, b) => `${a[1].date || ''} ${a[1].time || ''}`.localeCompare(`${b[1].date || ''} ${b[1].time || ''}`));
-
-            if (!list.length) { el.innerHTML = '<p class="panel-sub">Keine Termine für diesen Filter gefunden.</p>'; return; }
-            el.innerHTML = list.map(([id, ev]) => {
-                const [lbl, cls] = TYPE_LABELS[ev.type] || ['Termin', 'badge'];
-                const myResp = ev.responses?.[user.uid] || '';
-                const yesCount = Object.values(ev.responses || {}).filter(v => v === 'yes').length;
-                const noCount = Object.values(ev.responses || {}).filter(v => v === 'no').length;
-                return `
-                    <div class="item-box">
-                        <div class="item-head">
-                            <div>
-                                <span class="badge ${cls}">${lbl}</span>
-                                <strong style="margin-left:0.35rem;">${escapeHtml(ev.title)}</strong>
-                                <div class="panel-sub">${escapeHtml(ev.date || '')} · ${escapeHtml(ev.time || '')}${ev.team ? ` · ${escapeHtml(ev.team)}` : ''}${ev.location ? ` · ${escapeHtml(ev.location)}` : ''}</div>
-                            </div>
-                            <div class="row-gap">
-                                ${canManageDiv ? `<button type="button" class="btn" data-edit-ev="${id}">Bearbeiten</button>` : ''}
-                                ${canManageDiv ? `<button type="button" class="btn btn-danger" data-del-ev="${id}">Löschen</button>` : ''}
-                            </div>
-                        </div>
-                        ${ev.notes ? `<div class="panel-sub">${escapeHtml(ev.notes)}</div>` : ''}
-                        <div class="row-gap">
-                            <button type="button" class="btn ${myResp === 'yes' ? 'btn-primary' : ''}" data-rsvp="${id}:yes">Zusage (${yesCount})</button>
-                            <button type="button" class="btn ${myResp === 'no' ? 'btn-danger' : ''}" data-rsvp="${id}:no">Absage (${noCount})</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            el.querySelectorAll('[data-rsvp]').forEach(btn => {
-                btn.onclick = async () => {
-                    const [id, status] = btn.dataset.rsvp.split(':');
-                    await set(ref(db, `clubs/${clubId}/divisions/${divId}/events/${id}/responses/${user.uid}`), status);
-                };
-            });
-            el.querySelectorAll('[data-del-ev]').forEach(btn => {
-                btn.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/events/${btn.dataset.delEv}`));
-            });
-            el.querySelectorAll('[data-edit-ev]').forEach(btn => {
-                btn.onclick = () => {
-                    const ev = events[btn.dataset.editEv];
-                    document.getElementById('eventEditId').value = btn.dataset.editEv;
-                    document.getElementById('eventTitle').value = ev.title || '';
-                    document.getElementById('eventDate').value = ev.date || '';
-                    document.getElementById('eventTime').value = ev.time || '19:00';
-                    document.getElementById('eventType').value = ev.type || 'heim';
-                    document.getElementById('eventTeam').value = ev.team || '';
-                    document.getElementById('eventLocation').value = ev.location || '';
-                    document.getElementById('eventNotes').value = ev.notes || '';
-                    document.getElementById('eventForm').classList.remove('hidden');
-                };
-            });
-        };
-
-        const renderTeams = (teams) => {
-            const el = document.getElementById('teamList');
-            const entries = Object.entries(teams || {});
-            el.innerHTML = entries.length
-                ? entries.map(([id, t]) => `<div class="item-box"><div class="item-head"><span>${escapeHtml(t.name)}</span><button type="button" class="btn btn-danger" data-del-team="${id}">✕</button></div></div>`).join('')
-                : '<p class="panel-sub">Noch keine Mannschaften angelegt.</p>';
-            el.querySelectorAll('[data-del-team]').forEach(b => b.onclick = () => remove(ref(db, `clubs/${clubId}/divisions/${divId}/teams/${b.dataset.delTeam}`)));
-        };
-
-        const renderMemberRoles = () => {
-            const tbody = document.getElementById('memberRoleRows');
-            const entries = Object.entries(currentMembers || {});
-            const divMembers = entries.filter(([, m]) => Boolean(m.divisions?.[divId]));
-            document.getElementById('divisionMemberCount').textContent = `${divMembers.length} Mitglieder`;
-
-            tbody.innerHTML = entries.map(([uid, m]) => {
-                const assigned = Boolean(m.divisions?.[divId]);
-                const divRole = m.divisions?.[divId]?.role || 'member';
-                return `
-                    <tr>
-                        <td>${escapeHtml(m.name || '–')}</td>
-                        <td>${escapeHtml(m.email || '–')}</td>
-                        <td>
-                            <select data-role-uid="${uid}" ${!assigned ? 'disabled' : ''}>
-                                <option value="member" ${divRole === 'member' ? 'selected' : ''}>Mitglied</option>
-                                <option value="captain" ${divRole === 'captain' ? 'selected' : ''}>Spartenleiter</option>
-                            </select>
-                        </td>
-                        <td>
-                            <button type="button" class="btn ${assigned ? 'btn-danger' : 'btn-primary'}" data-toggle-mem="${uid}">
-                                ${assigned ? 'Entfernen' : 'Zur Sparte hinzufügen'}
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            tbody.querySelectorAll('[data-toggle-mem]').forEach(btn => {
-                btn.onclick = async () => {
-                    const uid = btn.dataset.toggleMem;
-                    const isAssigned = Boolean(currentMembers[uid]?.divisions?.[divId]);
-                    if (isAssigned) {
-                        await remove(ref(db, `clubs/${clubId}/members/${uid}/divisions/${divId}`));
-                    } else {
-                        await set(ref(db, `clubs/${clubId}/members/${uid}/divisions/${divId}`), { role: 'member' });
-                    }
-                    showToast('Spartenzuordnung aktualisiert');
-                };
-            });
-
-            tbody.querySelectorAll('[data-role-uid]').forEach(sel => {
-                sel.onchange = async () => {
-                    await set(ref(db, `clubs/${clubId}/members/${sel.dataset.roleUid}/divisions/${divId}/role`), sel.value);
-                    showToast('Spartenrolle gespeichert');
-                };
-            });
-        };
-
-        onValue(divRef, (snap) => {
-            currentDiv = snap.val() || { name: divId, icon: '🏅' };
-            applyDivLabels();
-            renderTrainings(currentDiv.trainings || {});
-            renderPolls(currentDiv.polls || {});
-            renderDocs(currentDiv.documents || {});
-            renderEvents(currentDiv.events || {});
-            renderTeams(currentDiv.teams || {});
+    function renderClubTraining() {
+        const days = getNext7Days();
+        document.getElementById('clubRangeLabel').textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
+        const container = document.getElementById('hallSectionsContainer');
+        container.innerHTML = '';
+        (halls.length ? halls : ['Haupthalle']).forEach((hall) => {
+            const card = document.createElement('div');
+            card.className = 'hall-calendar-card';
+            card.style.padding = '0.9rem';
+            card.innerHTML = `<strong style="color:var(--crest-dark);">${hall}</strong>`;
+            container.appendChild(card);
         });
+    }
 
-        onValue(clubMembersRef, (snap) => {
-            currentMembers = snap.val() || {};
-            const myDivRole = currentMembers[user.uid]?.divisions?.[divId]?.role;
-            canManageDiv = isAdmin || role === 'captain' || role === 'spartenleiter' || myDivRole === 'captain';
-            syncPermissionsUI();
-            renderBirthdays();
-            renderMemberRoles();
+    function renderPolls() {
+        const el = document.getElementById('pollsListContainer');
+        el.innerHTML = pollsList.length
+            ? pollsList.map(p => `<div class="poll-card" style="padding:0.9rem;"><strong>${p.question || 'Umfrage'}</strong></div>`).join('')
+            : '<p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p>';
+    }
+
+    function renderBirthdays() {
+        const el = document.getElementById('birthdayCardContainer');
+        const rows = Object.values(membersMap || {}).filter(m => m?.birthDate);
+        el.innerHTML = rows.length
+            ? rows.map(m => `<div style="padding:0.4rem 0; border-bottom:1px solid var(--crest-border);">${m.firstName || ''} ${m.lastName || m.email} – ${formatDateDE(m.birthDate)}</div>`).join('')
+            : '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>';
+    }
+
+    function renderDownloads() {
+        const el = document.getElementById('downloadsListContainer');
+        el.innerHTML = downloadsList.length
+            ? downloadsList.map(d => `<div style="padding:0.45rem 0; border-bottom:1px solid var(--crest-border);"><strong>${d.title || d.fileName}</strong></div>`).join('')
+            : '<p style="color:var(--text-muted);">Keine Dokumente vorhanden.</p>';
+    }
+
+    function renderUpcoming() {
+        const list = document.getElementById('upcomingEventsList');
+        const startISO = formatDateISO(new Date());
+        const endISO = formatDateISO(new Date(Date.now() + 6 * 86400000));
+        const items = events.filter(e => e.date >= startISO && e.date <= endISO);
+        list.innerHTML = items.length
+            ? items.map(e => `<li style="padding:0.65rem; border-radius:8px; background:var(--crest-soft);"><strong>${e.team || e.opponent}</strong> · ${formatDateDE(e.date)} ${e.time || ''}</li>`).join('')
+            : '<li style="color:var(--text-muted);">Keine Termine in den nächsten 7 Tagen.</li>';
+    }
+
+    function renderCalendar() {
+        const container = document.getElementById('calendarContainer');
+        document.getElementById('periodLabel').textContent = `${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+        container.innerHTML = `<div style="padding:1rem; font-size:0.9rem; color:var(--text-muted);">Ansicht: ${currentView} · ${events.length} Termine geladen</div>`;
+    }
+
+    function renderMembers() {
+        const tbody = document.getElementById('membersTableBody');
+        tbody.innerHTML = Object.entries(membersMap).map(([uid, m]) => `<tr><td>${m.email || uid}</td><td>${m.role || 'reader'}</td><td>–</td></tr>`).join('');
+    }
+    function renderPending() {
+        const tbody = document.getElementById('pendingRequestsTableBody');
+        tbody.innerHTML = Object.entries(pendingRequestsMap).map(([uid, m]) => `<tr><td>${m.email || uid}</td><td>Ausstehend</td><td>–</td></tr>`).join('');
+    }
+    function renderBanned() {
+        const tbody = document.getElementById('bannedTableBody');
+        tbody.innerHTML = Object.entries(bannedUsersMap).map(([uid, m]) => `<tr><td>${m.email || uid}</td><td>${m.bannedAt ? new Date(m.bannedAt).toLocaleDateString('de-DE') : '–'}</td><td>–</td></tr>`).join('');
+    }
+
+    document.getElementById('prevBtn').onclick = () => { currentDate.setDate(currentDate.getDate() - 7); renderCalendar(); };
+    document.getElementById('nextBtn').onclick = () => { currentDate.setDate(currentDate.getDate() + 7); renderCalendar(); };
+    document.getElementById('todayBtn').onclick = () => { currentDate = new Date(); renderCalendar(); };
+    document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.onclick = () => { currentView = btn.dataset.view; document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('btn-active', b === btn)); renderCalendar(); };
+    });
+
+    document.getElementById('profileForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!currentUser || !clubId) return;
+        const firstName = document.getElementById('profileFirstName').value.trim();
+        const lastName = document.getElementById('profileLastName').value.trim();
+        const birthDate = document.getElementById('profileBirthDate').value;
+        const team = document.getElementById('profileTeam').value;
+        await update(ref(db, `users/${currentUser.uid}`), { firstName, lastName, birthDate });
+        await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), { firstName, lastName, birthDate, team });
+        document.getElementById('profileFeedback').textContent = 'Gespeichert.';
+    };
+
+    document.getElementById('passwordForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const cur = document.getElementById('currentPassword').value;
+        const nw = document.getElementById('newPassword').value;
+        const cf = document.getElementById('confirmPassword').value;
+        if (nw !== cf) { document.getElementById('passwordFeedback').textContent = 'Passwörter stimmen nicht überein.'; return; }
+        const cred = EmailAuthProvider.credential(currentUser.email, cur);
+        await reauthenticateWithCredential(currentUser, cred);
+        await updatePassword(currentUser, nw);
+        document.getElementById('passwordFeedback').textContent = 'Passwort geändert.';
+    };
+
+    document.getElementById('addTeamBtn').onclick = async () => {
+        const val = document.getElementById('newTeamInput').value.trim();
+        if (!val || currentRole !== 'admin') return;
+        teams = [...teams, val];
+        await set(ref(db, `clubs/${clubId}/teams`), teams);
+        document.getElementById('newTeamInput').value = '';
+    };
+    document.getElementById('addHallBtn').onclick = async () => {
+        const val = document.getElementById('newHallInput').value.trim();
+        if (!val || currentRole !== 'admin') return;
+        halls = [...halls, val];
+        await set(ref(db, `clubs/${clubId}/halls`), halls);
+        document.getElementById('newHallInput').value = '';
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.location.href = 'index.html'; return; }
+        currentUser = user;
+        document.getElementById('sidebarUserEmail').textContent = user.email || '';
+
+        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uData = uSnap.val() || {};
+        clubId = params.get('club') || uData.clubId;
+        if (!clubId) { await kickToLogin(auth, 'Kein Verein zugeordnet.'); return; }
+
+        const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
+        if (!dirSnap?.exists() || dirSnap.val()?.status !== 'approved') {
+            await kickToLogin(auth, 'Der Verein ist nicht freigegeben.');
+            return;
+        }
+        clubName = dirSnap.val()?.name || uData.clubName || clubId;
+        document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+
+        const divSnap = await get(ref(db, `clubs/${clubId}/divisions/${divisionId}`)).catch(() => null);
+        divisionName = divSnap.val()?.name || divisionId;
+        const divisionIcon = divSnap.val()?.icon || '🏅';
+        document.getElementById('divisionMenuLabel').textContent = `${divisionIcon} ${divisionName}`;
+
+        const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
+        const mData = mSnap.val() || {};
+        currentRole = mData.role || uData.role || 'reader';
+        document.getElementById('roleBadge').textContent = currentRole === 'admin' ? 'Admin' : (currentRole === 'captain' ? 'Captain' : 'Leser');
+        document.getElementById('navAdmin').classList.toggle('hidden', currentRole !== 'admin');
+        document.getElementById('newEventBtn').classList.toggle('hidden', currentRole === 'reader');
+        document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', currentRole !== 'admin');
+
+        profileData = {
+            email: user.email || '',
+            firstName: uData.firstName || mData.firstName || '',
+            lastName: uData.lastName || mData.lastName || '',
+            birthDate: uData.birthDate || mData.birthDate || '',
+            team: mData.team || ''
+        };
+        document.getElementById('profileEmail').value = profileData.email;
+        document.getElementById('profileFirstName').value = profileData.firstName;
+        document.getElementById('profileLastName').value = profileData.lastName;
+        document.getElementById('profileBirthDate').value = profileData.birthDate;
+
+        onValue(ref(db, `clubs/${clubId}/theme`), s => applyClubTheme(s.val() || 'blue', clubId));
+        onValue(ref(db, `clubs/${clubId}/logo`), s => {
+            const url = s.val() || '';
+            const img = document.getElementById('headerLogoImg');
+            const fb = document.getElementById('headerLogoFallback');
+            if (url) { img.src = url; img.classList.add('visible'); fb.style.display = 'none'; }
+            else { img.removeAttribute('src'); img.classList.remove('visible'); fb.style.display = 'inline'; }
         });
+        onValue(ref(db, `clubs/${clubId}/teams`), s => {
+            const v = s.val();
+            teams = v ? (Array.isArray(v) ? v : Object.values(v)) : ['1. Herren', '2. Herren', '1. Jugend'];
+            document.getElementById('teamList').innerHTML = teams.map(t => `<li style="padding:0.4rem 0.6rem; background:var(--crest-soft); border-radius:8px;">${t}</li>`).join('');
+            const pSel = document.getElementById('profileTeam');
+            pSel.innerHTML = '<option value="">Keine Zuordnung</option>' + teams.map(t => `<option value="${t}">${t}</option>`).join('');
+            pSel.value = profileData.team;
+        });
+        onValue(ref(db, `clubs/${clubId}/halls`), s => {
+            const v = s.val();
+            halls = v ? (Array.isArray(v) ? v : Object.values(v)) : [];
+            document.getElementById('hallList').innerHTML = halls.map(h => `<li style="padding:0.4rem 0.6rem; background:var(--crest-soft); border-radius:8px;">${h}</li>`).join('');
+            document.getElementById('scheduleHall').innerHTML = (halls.length ? halls : ['Haupthalle']).map(h => `<option value="${h}">${h}</option>`).join('');
+            renderClubTraining();
+        });
+        onValue(ref(db, `clubs/${clubId}/events`), s => { events = s.val() ? Object.values(s.val()) : []; renderUpcoming(); renderCalendar(); });
+        onValue(ref(db, `clubs/${clubId}/polls`), s => { pollsList = s.val() ? Object.values(s.val()) : []; renderPolls(); });
+        onValue(ref(db, `clubs/${clubId}/downloads`), s => { downloadsList = s.val() ? Object.values(s.val()) : []; renderDownloads(); });
+        onValue(ref(db, `clubs/${clubId}/members`), s => { membersMap = s.val() || {}; renderMembers(); renderBirthdays(); });
+        onValue(ref(db, `clubs/${clubId}/joinRequests`), s => { pendingRequestsMap = s.val() || {}; renderPending(); });
+        onValue(ref(db, `clubs/${clubId}/bannedUsers`), s => { bannedUsersMap = s.val() || {}; renderBanned(); });
+
+        switchSection(activeSection);
     });
 </script>
 </body>
