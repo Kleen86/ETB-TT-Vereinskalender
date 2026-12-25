@@ -16,7 +16,7 @@
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
             <h1 id="headerTitle">Vereinskalender</h1>
-            <div class="header-subtitle" id="headerSubtitle">Mein Verein</div>
+            <div class="header-subtitle" id="headerSubtitle">Training</div>
         </div>
     </div>
     <div class="header-right">
@@ -42,19 +42,19 @@
     <div id="sidebarDepartmentsContainer"></div>
 
     <div class="sidebar-spacer"></div>
-    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <button type="button" class="settings-nav-btn" id="navSettings">Einstellungen</button>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
 <!-- ANSICHT 0: MEIN VEREIN -->
 <div id="clubViewWrapper">
-    <nav class="subtabs-bar" aria-label="Bereiche Mein Verein">
-        <div class="subtabs-inner">
-            <button type="button" class="subtab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
-            <button type="button" class="subtab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
-            <button type="button" class="subtab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
-            <button type="button" class="subtab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
+    <nav class="mgmt-tabs-bar" aria-label="Bereiche Mein Verein">
+        <div class="mgmt-tabs-scroll">
+            <button type="button" class="mgmt-tab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
+            <button type="button" class="mgmt-tab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
+            <button type="button" class="mgmt-tab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+            <button type="button" class="mgmt-tab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
         </div>
     </nav>
 
@@ -112,10 +112,10 @@
 
 <!-- ANSICHT 1: TERMINE -->
 <div id="calendarViewWrapper" class="hidden">
-    <nav class="subtabs-bar" aria-label="Bereiche Termine">
-        <div class="subtabs-inner">
-            <button type="button" class="subtab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
-            <button type="button" class="subtab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
+    <nav class="mgmt-tabs-bar" aria-label="Bereiche Termine">
+        <div class="mgmt-tabs-scroll">
+            <button type="button" class="mgmt-tab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
+            <button type="button" class="mgmt-tab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
         </div>
     </nav>
 
@@ -226,12 +226,12 @@
 
 <!-- ANSICHT 3: ADMINISTRATION -->
 <div id="adminViewWrapper" class="hidden">
-    <nav class="subtabs-bar" aria-label="Bereiche Administration">
-        <div class="subtabs-inner">
-            <button type="button" class="subtab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
-            <button type="button" class="subtab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
-            <button type="button" class="subtab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
-            <button type="button" class="subtab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
+    <nav class="mgmt-tabs-bar" aria-label="Bereiche Administration">
+        <div class="mgmt-tabs-scroll">
+            <button type="button" class="mgmt-tab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
+            <button type="button" class="mgmt-tab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
+            <button type="button" class="mgmt-tab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
+            <button type="button" class="mgmt-tab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
     </nav>
 
@@ -638,6 +638,7 @@
     let activeDepartmentId = DEFAULT_DEPARTMENT_ID;
     let departments = [];
     const collapsedDepartments = new Set();
+    const knownDepartmentIds = new Set();
     const deptListeners = [];
 
     const themeState = { currentClubTheme: 'blue' };
@@ -794,6 +795,26 @@
         };
     }
 
+    function getActiveTabLabel() {
+        if (activeTab === 'settings') return 'Einstellungen';
+        if (activeTab === 'club') {
+            if (activeClubSubTab === 'polls') return 'Umfragen';
+            if (activeClubSubTab === 'birthdays') return 'Geburtstage';
+            if (activeClubSubTab === 'downloads') return 'Downloads';
+            return 'Training';
+        }
+        if (activeTab === 'calendar') {
+            return activeCalendarSubTab === 'calendar' ? 'Kalender' : 'Anstehende Termine';
+        }
+        if (activeTab === 'admin') {
+            if (activeAdminSubTab === 'hall') return 'Sporthallen';
+            if (activeAdminSubTab === 'schedules') return 'Trainingstage';
+            if (activeAdminSubTab === 'permissions') return 'Berechtigungen';
+            return 'Verein';
+        }
+        return 'Training';
+    }
+
     function renderThemePicker() {
         renderClubThemePicker(document.getElementById('clubThemePicker'), {
             currentRole,
@@ -839,13 +860,19 @@
         wrap.innerHTML = '';
 
         departments.forEach((dept) => {
+            if (!knownDepartmentIds.has(dept.id)) {
+                knownDepartmentIds.add(dept.id);
+                collapsedDepartments.add(dept.id);
+            }
             const isCollapsed = collapsedDepartments.has(dept.id);
+            const isCurrentDept = activeTab !== 'settings' && dept.id === activeDepartmentId;
+
             const group = document.createElement('div');
             group.className = 'dept-group' + (isCollapsed ? ' collapsed' : '');
 
             const toggleBtn = document.createElement('button');
             toggleBtn.type = 'button';
-            toggleBtn.className = 'dept-toggle-btn';
+            toggleBtn.className = 'dept-toggle-btn' + (isCurrentDept ? ' active-dept' : '');
             toggleBtn.innerHTML = `
                 <span class="dept-toggle-left">
                     <span class="dept-icon">${escapeHtml(dept.icon || DEFAULT_DEPARTMENT_ICON)}</span>
@@ -874,7 +901,7 @@
                 if (adminOnly && currentRole !== 'admin') return null;
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'nav-item' + (dept.id === activeDepartmentId && activeTab === tab ? ' active' : '');
+                b.className = 'nav-item' + (isCurrentDept && activeTab === tab ? ' active' : '');
                 b.textContent = label;
                 b.onclick = () => goDeptTab(tab);
                 return b;
@@ -979,26 +1006,13 @@
     function updateHeaderTitle() {
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         const dept = getActiveDepartmentObj();
-        let suffix = 'Vereinskalender';
-        if (activeTab === 'club') {
-            if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
-            else if (activeClubSubTab === 'birthdays') suffix = 'Mein Verein · Geburtstage';
-            else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
-            else suffix = 'Mein Verein · Training';
-        } else if (activeTab === 'calendar') {
-            suffix = activeCalendarSubTab === 'calendar' ? 'Termine · Kalender' : 'Termine · Anstehende Termine';
-        } else if (activeTab === 'settings') {
-            suffix = 'Einstellungen';
-        } else if (activeTab === 'admin') {
-            if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthallen';
-            else if (activeAdminSubTab === 'schedules') suffix = 'Administration · Trainingstage';
-            else if (activeAdminSubTab === 'permissions') suffix = 'Administration · Berechtigungen';
-            else suffix = 'Administration · Verein';
-        }
-        const deptPrefix = activeTab === 'settings' ? '' : `${dept.icon || ''} ${dept.name} · `;
-        document.title = `${cleanClub} – ${deptPrefix}${suffix}`;
+        const tabLabel = getActiveTabLabel();
+        const subtitle = activeTab === 'settings'
+            ? tabLabel
+            : `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${tabLabel}`.trim();
+        document.title = `${cleanClub} – ${tabLabel}`;
         document.getElementById('headerTitle').textContent = cleanClub;
-        document.getElementById('headerSubtitle').textContent = `${deptPrefix}${suffix}`;
+        document.getElementById('headerSubtitle').textContent = subtitle;
     }
 
     function toggleSidebar(open) {
