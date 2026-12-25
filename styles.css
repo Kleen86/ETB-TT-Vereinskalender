@@ -569,7 +569,40 @@ main { flex: 1; padding: 1rem 1.25rem 2rem; max-width: 1400px; width: 100%; marg
 .team-actions { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
 .team-move-btn { padding: 0.22rem 0.48rem; font-size: 0.8rem; line-height: 1.2; }
 
-.schedule-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; align-items: end; }
+.schedule-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.65rem;
+    align-items: end;
+}
+.schedule-form-grid .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+}
+.schedule-form-grid .field-group label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+}
+.schedule-form-grid .field-group input,
+.schedule-form-grid .field-group select {
+    width: 100%;
+    min-width: 0;
+    padding: 0.54rem 0.68rem;
+    border: 1px solid var(--crest-border);
+    border-radius: 8px;
+    font-size: 0.92rem;
+    background: var(--crest-soft);
+    color: var(--text);
+}
+.schedule-form-grid .btn {
+    height: 42px;
+    justify-content: center;
+    white-space: nowrap;
+}
 .schedule-custom-wrap { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.55rem; flex-wrap: wrap; }
 .schedule-item {
     display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
@@ -732,4 +765,5 @@ main { flex: 1; padding: 1rem 1.25rem 2rem; max-width: 1400px; width: 100%; marg
     .mgmt-tab-btn { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
     .mgmt-scroll-body { padding: 0.75rem 0.75rem 1.75rem; }
     .team-item { flex-wrap: wrap; }
+    .schedule-form-grid { grid-template-columns: 1fr; align-items: stretch; }
 }
