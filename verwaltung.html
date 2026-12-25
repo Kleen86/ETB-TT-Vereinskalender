@@ -59,11 +59,6 @@
     <div class="page-stack">
         <section id="tabPanelVerwaltung">
             <div class="panel-card">
-                <h2>Verwaltung des Vereins</h2>
-                <p id="clubOverviewText" style="color:var(--text-muted); font-size:0.9rem; margin-top:0.35rem;"></p>
-            </div>
-
-            <div class="panel-card" style="margin-top:0.85rem;">
                 <h2>Vereinslogo</h2>
                 <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht (nur Admin).</p>
                 <div class="logo-preview-box" style="margin-top:0.65rem;">
@@ -177,6 +172,15 @@
     const collapsedDepts = new Set();
     const knownDeptIds = new Set();
 
+    const VALID_MGMT_TABS = new Set([
+        "verwaltung",
+        "sparten",
+        "sportstaetten",
+        "trainingszeiten",
+        "berechtigungen",
+        "kassenbuch"
+    ]);
+
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
@@ -205,9 +209,10 @@
     });
 
     function switchMgmtTab(tabKey) {
-        activeMgmtTab = tabKey;
+        const safeTab = VALID_MGMT_TABS.has(tabKey) ? tabKey : "verwaltung";
+        activeMgmtTab = safeTab;
         document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.dataset.mgmtTab === tabKey);
+            btn.classList.toggle("active", btn.dataset.mgmtTab === safeTab);
         });
         const map = {
             verwaltung: "tabPanelVerwaltung",
@@ -218,9 +223,9 @@
             kassenbuch: "tabPanelKassenbuch"
         };
         Object.values(map).forEach(id => {
-            document.getElementById(id)?.classList.toggle("hidden", id !== map[tabKey]);
+            document.getElementById(id)?.classList.toggle("hidden", id !== map[safeTab]);
         });
-        const label = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${tabKey}"]`)?.textContent || "Verwaltung";
+        const label = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
         document.getElementById("headerSubtitle").textContent = label;
     }
 
@@ -276,7 +281,7 @@
             btn.className = "club-nav-btn" + (id === clubId ? " active-club" : "");
             btn.innerHTML = `<span>${info?.clubName || id}</span><span>›</span>`;
             btn.onclick = () => {
-                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}`;
+                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}&tab=${encodeURIComponent(activeMgmtTab)}`;
             };
             wrap.appendChild(btn);
         });
@@ -395,6 +400,7 @@
     }
 
     async function persistDepartmentOrder(list) {
+        if (!clubId) return;
         const ordered = sortDepartmentsWithDefaultFirst(list);
         departments = ordered;
         renderDepartmentsManager();
@@ -475,10 +481,14 @@
                     editingIconDeptId = dept.id;
                     editDeptIconPopover.classList.remove("hidden");
                     buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, async (chosen) => {
-                        await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
-                        editingIconDeptId = null;
-                        editDeptIconPopover.classList.add("hidden");
-                        document.getElementById("deptFeedback").textContent = `Icon für „${dept.name}“ aktualisiert.`;
+                        try {
+                            await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
+                            editingIconDeptId = null;
+                            editDeptIconPopover.classList.add("hidden");
+                            document.getElementById("deptFeedback").textContent = `Icon für „${dept.name}“ aktualisiert.`;
+                        } catch (err) {
+                            document.getElementById("deptFeedback").textContent = `Fehler beim Speichern: ${err?.message || err}`;
+                        }
                     });
                 };
 
@@ -492,8 +502,12 @@
                     if (nextName === null) return;
                     const trimmed = nextName.trim();
                     if (!trimmed || trimmed === dept.name) return;
-                    await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { name: trimmed });
-                    document.getElementById("deptFeedback").textContent = `Sparte umbenannt in „${trimmed}“.`;
+                    try {
+                        await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { name: trimmed });
+                        document.getElementById("deptFeedback").textContent = `Sparte umbenannt in „${trimmed}“.`;
+                    } catch (err) {
+                        document.getElementById("deptFeedback").textContent = `Fehler beim Umbenennen: ${err?.message || err}`;
+                    }
                 };
 
                 const upBtn = document.createElement("button");
@@ -523,8 +537,12 @@
                     delBtn.title = "Sparte löschen";
                     delBtn.onclick = async () => {
                         if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
-                        await remove(ref(db, `clubs/${clubId}/departments/${dept.id}`));
-                        document.getElementById("deptFeedback").textContent = `Sparte „${dept.name}“ gelöscht.`;
+                        try {
+                            await remove(ref(db, `clubs/${clubId}/departments/${dept.id}`));
+                            document.getElementById("deptFeedback").textContent = `Sparte „${dept.name}“ gelöscht.`;
+                        } catch (err) {
+                            document.getElementById("deptFeedback").textContent = `Fehler beim Löschen: ${err?.message || err}`;
+                        }
                     };
                     actions.appendChild(delBtn);
                 }
@@ -574,20 +592,24 @@
             .replace(/^-+|-+$/g, "") || "sparte";
         const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
 
-        await set(ref(db, `clubs/${clubId}/departments/${id}`), {
-            id,
-            name,
-            icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
-            order: departments.length,
-            isDefault: false,
-            createdAt: new Date().toISOString()
-        });
+        try {
+            await set(ref(db, `clubs/${clubId}/departments/${id}`), {
+                id,
+                name,
+                icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
+                order: departments.length,
+                isDefault: false,
+                createdAt: new Date().toISOString()
+            });
 
-        input.value = "";
-        selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
-        newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
-        newDeptIconPopover.classList.add("hidden");
-        document.getElementById("deptFeedback").textContent = `Sparte „${name}“ angelegt.`;
+            input.value = "";
+            selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+            newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
+            newDeptIconPopover.classList.add("hidden");
+            document.getElementById("deptFeedback").textContent = `Sparte „${name}“ angelegt.`;
+        } catch (err) {
+            document.getElementById("deptFeedback").textContent = `Fehler beim Anlegen: ${err?.message || err}`;
+        }
     });
 
     function applyLogo(dataUrl) {
@@ -616,8 +638,12 @@
                 const scale = Math.max(160 / img.width, 160 / img.height);
                 const w = img.width * scale, h = img.height * scale;
                 ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
-                await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL("image/png", 0.9));
-                document.getElementById("logoFeedback").textContent = "Vereinslogo gespeichert.";
+                try {
+                    await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL("image/png", 0.9));
+                    document.getElementById("logoFeedback").textContent = "Vereinslogo gespeichert.";
+                } catch (err) {
+                    document.getElementById("logoFeedback").textContent = `Fehler beim Speichern: ${err?.message || err}`;
+                }
             };
             img.src = reader.result;
         };
@@ -627,8 +653,12 @@
 
     document.getElementById("removeLogoBtn").addEventListener("click", async () => {
         if (currentRole !== "admin" || !clubId) return;
-        await remove(ref(db, `clubs/${clubId}/logo`));
-        document.getElementById("logoFeedback").textContent = "Vereinslogo entfernt.";
+        try {
+            await remove(ref(db, `clubs/${clubId}/logo`));
+            document.getElementById("logoFeedback").textContent = "Vereinslogo entfernt.";
+        } catch (err) {
+            document.getElementById("logoFeedback").textContent = `Fehler beim Entfernen: ${err?.message || err}`;
+        }
     });
 
     onAuthStateChanged(auth, async (user) => {
@@ -654,7 +684,6 @@
         }
         clubName = dirSnap.val()?.name || uData.clubName || clubId;
         document.getElementById("headerTitle").textContent = clubName;
-        document.getElementById("clubOverviewText").textContent = `Allgemeine Verwaltung und Einstellungen für ${clubName}.`;
 
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         currentRole = mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader";
@@ -701,7 +730,7 @@
             renderDepartmentsManager();
         });
 
-        switchMgmtTab("verwaltung");
+        switchMgmtTab(params.get("tab") || "verwaltung");
     });
 </script>
 </body>
