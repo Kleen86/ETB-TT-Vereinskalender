@@ -348,7 +348,7 @@
                 Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> wurde erfolgreich eingereicht und wartet nun auf die Prüfung.
             </p>
             <p>
-                Ein Admin des Vereins muss deinen Zugang erst freigeben, bevor du den Kalender nutzen kannst. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
+                Ein Admin des Vereins muss deinen Zugang erst freigeben, bevor du den Bereich nutzen kannst. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromMemberInfoBtn">Zurück zu Anmelden</button>
@@ -501,6 +501,7 @@
     };
 
     const ADMIN_DASH_FLAG = 'openAdminDash';
+    const TARGET_PAGE = 'sparte.html';
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -1230,7 +1231,7 @@
             bannedFromClub: null
         });
 
-        window.location.href = 'kalender.html';
+        window.location.href = TARGET_PAGE;
     }
 
     onAuthStateChanged(auth, async (user) => {
