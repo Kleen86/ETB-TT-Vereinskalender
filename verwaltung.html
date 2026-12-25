@@ -39,7 +39,7 @@
     <div id="sidebarDepartmentsContainer"></div>
 
     <div class="sidebar-spacer"></div>
-    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <button type="button" class="settings-nav-btn" id="navSettings">Einstellungen</button>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
@@ -57,7 +57,6 @@
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
-        <!-- Reiter 1: Verwaltung -->
         <section id="tabPanelVerwaltung">
             <div class="panel-card">
                 <h2>Gesamtverein – Übersicht</h2>
@@ -73,12 +72,11 @@
             </div>
         </section>
 
-        <!-- Reiter 2: Sparten -->
         <section id="tabPanelSparten" class="hidden">
             <div class="panel-card">
                 <h2>Sparten verwalten</h2>
                 <p class="admin-note">
-                    Die Standard-Sparte <strong>Allgemein</strong> kann nicht gelöscht, aber umbenannt werden. Weitere Sparten lassen sich sortieren, umbenennen und löschen.
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht, aber umbenannt werden. Weitere Sparten lassen sich sortieren, umbenennen und löschen.
                 </p>
 
                 <form id="createDeptForm" class="dept-create-row" style="margin-top:0.75rem;">
@@ -94,7 +92,6 @@
             </div>
         </section>
 
-        <!-- Reiter 3: Sportstätten (Platzhalter für später) -->
         <section id="tabPanelSportstaetten" class="hidden">
             <div class="panel-card">
                 <h2>Sportstätten</h2>
@@ -102,7 +99,6 @@
             </div>
         </section>
 
-        <!-- Reiter 4: Trainingszeiten (Platzhalter für später) -->
         <section id="tabPanelTrainingszeiten" class="hidden">
             <div class="panel-card">
                 <h2>Trainingszeiten</h2>
@@ -110,7 +106,6 @@
             </div>
         </section>
 
-        <!-- Reiter 5: Berechtigungen (Platzhalter für später) -->
         <section id="tabPanelBerechtigungen" class="hidden">
             <div class="panel-card">
                 <h2>Berechtigungen</h2>
@@ -118,7 +113,6 @@
             </div>
         </section>
 
-        <!-- Reiter 6: Kassenbuch (Platzhalter für später) -->
         <section id="tabPanelKassenbuch" class="hidden">
             <div class="panel-card">
                 <h2>Kassenbuch</h2>
@@ -157,6 +151,7 @@
     let stopGuard = null;
     const guardState = { isKickingOut: false };
     const collapsedDepts = new Set();
+    const knownDeptIds = new Set();
 
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -201,7 +196,8 @@
         Object.values(map).forEach(id => {
             document.getElementById(id)?.classList.toggle("hidden", id !== map[tabKey]);
         });
-        document.getElementById("headerSubtitle").textContent = `Verwaltung · ${document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${tabKey}"]`)?.textContent || ""}`;
+        const label = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${tabKey}"]`)?.textContent || "Verwaltung";
+        document.getElementById("headerSubtitle").textContent = label;
     }
 
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
@@ -231,6 +227,10 @@
         const wrap = document.getElementById("sidebarDepartmentsContainer");
         wrap.innerHTML = "";
         departments.forEach(dept => {
+            if (!knownDeptIds.has(dept.id)) {
+                knownDeptIds.add(dept.id);
+                collapsedDepts.add(dept.id);
+            }
             const group = document.createElement("div");
             group.className = "dept-group" + (collapsedDepts.has(dept.id) ? " collapsed" : "");
 
@@ -348,13 +348,6 @@
             nameInput.style.cssText = "flex:1; padding:0.42rem 0.6rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);";
 
             left.append(iconBtn, nameInput);
-
-            if (dept.id === DEFAULT_DEPARTMENT_ID || dept.isDefault) {
-                const badge = document.createElement("span");
-                badge.className = "dept-manage-badge";
-                badge.textContent = "Standard";
-                left.appendChild(badge);
-            }
 
             const actions = document.createElement("div");
             actions.className = "dept-manage-actions";
