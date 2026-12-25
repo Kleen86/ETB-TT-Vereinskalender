@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinsverwaltung</title>
+    <link rel="stylesheet" href="assets/teamplay.css">
+</head>
+<body>
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Vereinsverwaltung</h1>
+            <div class="header-subtitle" id="headerSubtitle">Vereinsverwaltung</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="menu-section">
+        <div class="menu-section-title">Vereinsverwaltung</div>
+        <div class="club-btn-list" id="sidebarClubButtons"></div>
+    </div>
+
+    <div class="menu-section">
+        <div class="menu-section-title">Sparten</div>
+        <div id="sidebarDivisionMenus" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
+    </div>
+
+    <a href="einstellungen.html" class="nav-item">Einstellungen</a>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="subtabs-bar" aria-label="Vereinsverwaltung Reiter">
+    <div class="subtabs-inner" id="clubAdminTabs">
+        <button type="button" class="subtab-btn active" data-tab="verwaltung">Verwaltung</button>
+        <button type="button" class="subtab-btn" data-tab="sparten">Sparten</button>
+        <button type="button" class="subtab-btn" data-tab="sportstaetten">Sportstätten</button>
+        <button type="button" class="subtab-btn" data-tab="training">Training</button>
+        <button type="button" class="subtab-btn" data-tab="berechtigungen">Berechtigungen</button>
+        <button type="button" class="subtab-btn" data-tab="kassenbuch">Kassenbuch</button>
+    </div>
+</nav>
+
+<main>
+    <div class="page-stack">
+        <section class="panel-card" id="panel-verwaltung">
+            <h2>Verwaltung</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+        <section class="panel-card hidden" id="panel-sparten">
+            <h2>Sparten</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+        <section class="panel-card hidden" id="panel-sportstaetten">
+            <h2>Sportstätten</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+        <section class="panel-card hidden" id="panel-training">
+            <h2>Training</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+        <section class="panel-card hidden" id="panel-berechtigungen">
+            <h2>Berechtigungen</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+        <section class="panel-card hidden" id="panel-kassenbuch">
+            <h2>Kassenbuch</h2>
+            <p class="panel-sub">Dieser Bereich ist aktuell leer und wird im nächsten Schritt aufgebaut.</p>
+        </section>
+    </div>
+</main>
+
+<script type="module">
+    import { initMultiDivisionShell } from './assets/teamplay-core.js';
+
+    const tabs = ['verwaltung', 'sparten', 'sportstaetten', 'training', 'berechtigungen', 'kassenbuch'];
+    document.querySelectorAll('#clubAdminTabs .subtab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('#clubAdminTabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
+            tabs.forEach(t => document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== target));
+            document.getElementById('headerSubtitle').textContent = `Vereinsverwaltung · ${btn.textContent}`;
+        });
+    });
+
+    initMultiDivisionShell(async ({ clubName }) => {
+        document.title = `${clubName} – Vereinsverwaltung`;
+    });
+</script>
+</body>
+</html>
