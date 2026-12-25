@@ -3,709 +3,750 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vereinsverwaltung</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link rel="stylesheet" href="styles.css">
+    <title>Teamplay – Verwaltung</title>
+    <style>
+        :root {
+            --crest-blue: #0b5ba8;
+            --crest-dark: #08437d;
+            --crest-mid: #1d70b8;
+            --crest-soft: #eef5fc;
+            --crest-border: #c5dcf2;
+            --text: #0c2d4e;
+            --text-muted: #547291;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 4px 14px rgba(8, 67, 125, 0.08);
+            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.14);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        body { background: #f4f8fc; color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+        header {
+            background: var(--header-gradient); color: #fff; padding: 0.85rem 1.25rem;
+            box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100;
+        }
+        .header-inner {
+            max-width: 1160px; margin: 0 auto; display: flex; align-items: center;
+            justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+        }
+        .brand { display: flex; align-items: center; gap: 0.75rem; }
+        .crest {
+            width: 42px; height: 42px; border-radius: 50%; background: #fff; color: var(--crest-dark);
+            display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.9rem;
+            overflow: hidden; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.8);
+        }
+        .crest img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .crest img.visible { display: block; }
+        .brand h1 { font-size: 1.15rem; font-weight: 800; line-height: 1.15; }
+        .brand .sub { font-size: 0.78rem; opacity: 0.92; font-weight: 600; }
+
+        nav { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+        .nav-link, .btn-logout {
+            padding: 0.45rem 0.85rem; border-radius: 999px; text-decoration: none;
+            font-size: 0.84rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.35);
+            color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; transition: 0.15s;
+        }
+        .nav-link:hover, .btn-logout:hover { background: rgba(255,255,255,0.24); }
+        .nav-link.active { background: #fff; color: var(--crest-dark); border-color: #fff; }
+
+        main { max-width: 1160px; width: 100%; margin: 1.25rem auto; padding: 0 1rem 2.5rem; display: grid; gap: 1rem; }
+
+        .tab-bar {
+            display: flex; gap: 0.4rem; flex-wrap: wrap;
+            background: #fff; border: 1px solid var(--crest-border); border-radius: 14px;
+            padding: 0.45rem; box-shadow: var(--shadow-sm);
+        }
+        .tab-btn {
+            padding: 0.55rem 0.95rem; border-radius: 10px; border: none;
+            background: transparent; color: var(--crest-dark); font-weight: 700; font-size: 0.88rem;
+            cursor: pointer; transition: 0.15s;
+        }
+        .tab-btn:hover { background: var(--crest-soft); }
+        .tab-btn.active { background: var(--header-gradient); color: #fff; }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: grid; gap: 1rem; }
+
+        .card {
+            background: #fff; border: 1px solid var(--crest-border); border-radius: 16px;
+            padding: 1.25rem; box-shadow: var(--shadow-sm);
+        }
+        .card h2 { font-size: 1.08rem; color: var(--crest-dark); font-weight: 800; margin-bottom: 0.3rem; }
+        .card-desc { font-size: 0.86rem; color: var(--text-muted); margin-bottom: 1rem; }
+
+        .form-row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: flex-end; }
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 160px; }
+        label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
+        input, select, textarea {
+            padding: 0.6rem 0.72rem; border: 1px solid var(--crest-border); border-radius: 9px;
+            font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
+        }
+        input:focus, select:focus, textarea:focus { outline: 2px solid var(--crest-blue); background: #fff; }
+
+        .btn {
+            padding: 0.6rem 1rem; border-radius: 9px; border: none; font-weight: 700;
+            font-size: 0.88rem; cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 0.35rem;
+        }
+        .btn-primary { background: var(--header-gradient); color: #fff; }
+        .btn-primary:hover { background: var(--header-gradient-hover); }
+        .btn-secondary { background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border); }
+        .btn-secondary:hover { background: var(--crest-border); }
+        .btn-danger { background: #dc2626; color: #fff; padding: 0.36rem 0.68rem; font-size: 0.8rem; }
+        .btn-danger:hover { background: #b91c1c; }
+
+        .icon-picker-btn {
+            min-width: 96px; height: 40px; justify-content: center; font-size: 1.05rem;
+            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
+        }
+        .icon-picker-btn:hover { background: var(--crest-border); }
+
+        .msg { padding: 0.65rem 0.85rem; border-radius: 9px; font-size: 0.86rem; display: none; }
+        .msg.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        /* Sportanlagen & Sportplätze */
+        .hall-list { display: grid; gap: 0.9rem; }
+        .hall-card {
+            border: 1px solid var(--crest-border); border-radius: 14px; padding: 1rem;
+            background: #fbfdff; display: grid; gap: 0.75rem;
+        }
+        .hall-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .hall-title { font-size: 1rem; font-weight: 800; color: var(--crest-dark); }
+        .hall-meta { font-size: 0.82rem; color: var(--text-muted); }
+        .pitch-list { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+        .pitch-chip {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            background: var(--crest-soft); border: 1px solid var(--crest-border);
+            color: var(--crest-dark); border-radius: 999px; padding: 0.28rem 0.65rem; font-size: 0.82rem; font-weight: 700;
+        }
+        .pitch-chip button {
+            border: none; background: transparent; color: #b91c1c; font-weight: 900; cursor: pointer; padding: 0 0.1rem;
+        }
+
+        /* Sparten */
+        .division-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.85rem; }
+        .division-tile {
+            border: 1px solid var(--crest-border); background: var(--crest-soft); border-radius: 12px;
+            padding: 0.8rem 0.9rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+        }
+        .division-tile strong { color: var(--crest-dark); font-size: 0.94rem; }
+
+        /* Tabellen */
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--crest-border); border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 540px; font-size: 0.86rem; }
+        th, td { padding: 0.58rem 0.72rem; border-bottom: 1px solid var(--crest-border); text-align: left; vertical-align: middle; }
+        th { background: var(--crest-soft); color: var(--crest-dark); font-weight: 800; }
+        .empty { color: var(--text-muted); font-size: 0.88rem; padding: 0.5rem 0; }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(8, 67, 125, 0.56); backdrop-filter: blur(2px);
+            display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 250;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-card {
+            background: #fff; width: 100%; max-width: 390px; border-radius: 16px;
+            padding: 1.25rem; box-shadow: var(--shadow-md); border: 1px solid var(--crest-border);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; }
+        .modal-header h2 { font-size: 1.05rem; color: var(--crest-dark); font-weight: 800; }
+        .close-btn {
+            width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--crest-border);
+            background: var(--crest-soft); color: var(--crest-dark); font-weight: 700; cursor: pointer;
+        }
+        .icon-grid-5x4 {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.5rem;
+        }
+        .icon-choice {
+            height: 48px; border-radius: 10px; border: 1px solid var(--crest-border);
+            background: var(--crest-soft); font-size: 1.35rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: 0.12s;
+        }
+        .icon-choice:hover, .icon-choice.selected {
+            background: var(--header-gradient); color: #fff; border-color: var(--crest-dark); transform: scale(1.04);
+        }
+    </style>
 </head>
 <body>
-
-<nav class="subtabs-bar" aria-label="Bereiche Vereinsverwaltung">
-    <div class="subtabs-inner">
-        <button type="button" class="subtab-btn hidden" data-tab="verwaltung" id="tabVerwaltung">Verwaltung</button>
-        <button type="button" class="subtab-btn hidden" data-tab="berechtigungen" id="tabBerechtigungen">Berechtigungen</button>
-        <button type="button" class="subtab-btn active" data-tab="sparten" id="tabSparten">Sparten</button>
-        <button type="button" class="subtab-btn" data-tab="dokumente" id="tabDokumente">Dokumente</button>
-        <button type="button" class="subtab-btn hidden" data-tab="kassenbuch" id="tabKassenbuch">Kassenbuch</button>
+<header>
+    <div class="header-inner">
+        <div class="brand">
+            <div class="crest">
+                <img id="headerLogoImg" alt="Vereinslogo">
+                <span id="headerCrestText">TP</span>
+            </div>
+            <div>
+                <h1 id="headerClubName">Teamplay</h1>
+                <div class="sub" id="headerUserMeta">Lade Verwaltung …</div>
+            </div>
+        </div>
+        <nav>
+            <a href="verwaltung.html" class="nav-link active">Übersicht</a>
+            <a href="termine.html" class="nav-link">Termine</a>
+            <a href="verein.html" class="nav-link">Verein</a>
+            <button type="button" class="btn-logout" id="logoutBtn">Abmelden</button>
+        </nav>
     </div>
-</nav>
+</header>
 
 <main>
-    <div class="page-stack">
-        <!-- REITER 1: VERWALTUNG (Vereinsadmin) -->
-        <section id="panelVerwaltung" class="hidden">
-            <div class="page-stack">
-                <div class="panel-card">
-                    <h2>Vereinslogo</h2>
-                    <div class="logo-preview-box">
-                        <img id="previewLogoImg" alt="Vorschau Vereinslogo">
-                        <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
-                            <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Logo hochladen</label>
-                            <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
-                            <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Entfernen</button>
-                        </div>
-                    </div>
-                </div>
+    <div id="globalMsg" class="msg"></div>
 
-                <div class="panel-card">
-                    <h2>Vereinsfarbe (Grundansicht)</h2>
-                    <div class="theme-picker-grid" id="clubThemePicker"></div>
-                    <div class="profile-feedback" id="themeFeedback"></div>
-                </div>
-
-                <div class="panel-card">
-                    <h2>Sparten verwalten</h2>
-                    <div class="schedule-form-grid">
-                        <div class="field-group">
-                            <label for="newDivName">Name der Sparte</label>
-                            <input type="text" id="newDivName" placeholder="z. B. Tischtennis, Fußball">
-                        </div>
-                        <div class="field-group">
-                            <label for="newDivIcon">Sportart-Icon</label>
-                            <select id="newDivIcon"></select>
-                        </div>
-                        <button type="button" class="btn btn-primary" id="addDivisionBtn">Sparte anlegen</button>
-                    </div>
-                    <div class="profile-feedback" id="divisionFeedback"></div>
-                    <ul class="team-list" id="adminDivisionList"></ul>
-                </div>
-
-                <div class="panel-card">
-                    <h2>Sporthallen verwalten</h2>
-                    <div style="display:flex; gap:0.45rem;">
-                        <input type="text" id="newHallInput" placeholder="z. B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
-                    </div>
-                    <div class="profile-feedback" id="hallFeedback"></div>
-                    <ul class="team-list" id="hallList"></ul>
-                </div>
-
-                <div class="panel-card">
-                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
-                    <form id="trainingScheduleForm" class="schedule-form-grid">
-                        <div class="field-group">
-                            <label for="scheduleDivision">Sparte</label>
-                            <select id="scheduleDivision" required></select>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleWeekday">Wochentag</label>
-                            <select id="scheduleWeekday">
-                                <option value="1">Montag</option><option value="2">Dienstag</option>
-                                <option value="3">Mittwoch</option><option value="4">Donnerstag</option>
-                                <option value="5">Freitag</option><option value="6">Samstag</option>
-                                <option value="0">Sonntag</option>
-                            </select>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleStart">Startzeit</label>
-                            <input type="time" id="scheduleStart" value="20:00" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleEnd">Endzeit</label>
-                            <input type="time" id="scheduleEnd" value="22:00" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleHall">Halle</label>
-                            <select id="scheduleHall"></select>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleTarget">Für wen?</label>
-                            <input type="text" id="scheduleTarget" placeholder="Alle / Freitext">
-                        </div>
-                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
-                    </form>
-                    <div class="profile-feedback" id="scheduleFeedback"></div>
-                    <ul class="schedule-list" id="trainingScheduleList"></ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- REITER 2: BERECHTIGUNGEN (Vereinsadmin) -->
-        <section id="panelBerechtigungen" class="hidden">
-            <div class="page-stack">
-                <div class="panel-card">
-                    <h2>Mitglieder &amp; Spartenzuteilung</h2>
-                    <p class="admin-note">Rollen <strong>Vereinsadmin</strong> und <strong>Kassenwart</strong> können nur von einem Vereinsadmin vergeben werden.</p>
-                    <div class="profile-feedback" id="membersFeedback"></div>
-                    <div class="table-wrap">
-                        <table class="members-table">
-                            <thead>
-                                <tr><th>Mitglied</th><th>Vereinsrolle</th><th>Sparten</th><th>Aktion</th></tr>
-                            </thead>
-                            <tbody id="membersTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="panel-card">
-                    <h2>Offene Freigaben (Sparte Verwaltung)</h2>
-                    <p class="admin-note">Hier erscheinen nur Nutzer, die sich für die Sparte <strong>Verwaltung</strong> registriert haben. Sparten-Freigaben erfolgen direkt in der jeweiligen Sparte.</p>
-                    <div class="profile-feedback" id="pendingFeedback"></div>
-                    <div class="table-wrap">
-                        <table class="members-table">
-                            <thead><tr><th>Nutzer</th><th>Status</th><th>Aktion</th></tr></thead>
-                            <tbody id="pendingRequestsTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="panel-card">
-                    <h2>Sperrliste</h2>
-                    <div class="profile-feedback" id="bannedFeedback"></div>
-                    <div class="table-wrap">
-                        <table class="members-table">
-                            <thead><tr><th>Gesperrter Nutzer</th><th>Gesperrt am</th><th>Aktion</th></tr></thead>
-                            <tbody id="bannedTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- REITER 3: SPARTEN (für alle Mitglieder sichtbar) -->
-        <section id="panelSparten">
-            <div class="panel-card">
-                <h2>Sparten des Vereins</h2>
-                <p class="admin-note">Hier kannst du dich für weitere Sparten des Vereins registrieren lassen. Deine Anfrage erscheint in der Freigabeliste der jeweiligen Sparte.</p>
-                <div class="profile-feedback" id="selfRegFeedback"></div>
-                <div class="divisions-grid" id="publicDivisionsGrid"></div>
-            </div>
-        </section>
-
-        <!-- REITER 4: DOKUMENTE (für alle Mitglieder sichtbar) -->
-        <section id="panelDokumente" class="hidden">
-            <div class="club-page-header">
-                <div>
-                    <h2>Vereinsdokumente</h2>
-                    <p class="club-page-sub">Dokumente werden nach Ablauf des Gültigkeitsdatums automatisch entfernt.</p>
-                </div>
-                <button type="button" class="btn btn-primary hidden" id="openUploadDocBtn">+ Dokument hochladen</button>
-            </div>
-            <div class="panel-card">
-                <div class="download-list" id="clubDocsListContainer"></div>
-            </div>
-        </section>
-
-        <!-- REITER 5: KASSENBUCH (nur Kassenwart) -->
-        <section id="panelKassenbuch" class="hidden">
-            <div class="club-page-header">
-                <div>
-                    <h2>Kassenbuch</h2>
-                    <p class="club-page-sub">Nur für den Kassenwart sichtbar.</p>
-                </div>
-                <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
-                    <span class="cash-total-box" id="cashTotalBox">Summe: 0,00 €</span>
-                    <button type="button" class="btn btn-primary" id="openCashModalBtn">+ Kassenbuchung anlegen</button>
-                </div>
-            </div>
-            <div class="panel-card">
-                <div class="table-wrap">
-                    <table class="members-table">
-                        <thead>
-                            <tr><th>Bezeichnung</th><th>Rechnungsdatum</th><th>Wert (€)</th><th>Beleg</th><th>Aktion</th></tr>
-                        </thead>
-                        <tbody id="cashTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
+    <!-- Exakte Reiterreihenfolge -->
+    <div class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="verwaltung">Verwaltung</button>
+        <button type="button" class="tab-btn" data-tab="sportanlagen">Sportanlagen</button>
+        <button type="button" class="tab-btn" data-tab="trainingstage">Trainingstage</button>
+        <button type="button" class="tab-btn" data-tab="sparten">Sparten</button>
+        <button type="button" class="tab-btn" data-tab="dokumente">Dokumente</button>
+        <button type="button" class="tab-btn" data-tab="berechtigungen">Berechtigungen</button>
     </div>
+
+    <!-- 1. Verwaltung -->
+    <section class="tab-panel active" id="panel-verwaltung">
+        <div class="card">
+            <h2>Vereinsübersicht</h2>
+            <p class="card-desc">Zentraler Status deines Vereins und Schnellzugriff auf die Verwaltungsbereiche.</p>
+            <div class="form-row">
+                <div class="card" style="flex:1; min-width:180px; background:var(--crest-soft);">
+                    <div class="hall-meta">Sportanlagen</div>
+                    <div class="hall-title" id="statFacilities">0</div>
+                </div>
+                <div class="card" style="flex:1; min-width:180px; background:var(--crest-soft);">
+                    <div class="hall-meta">Trainingstage</div>
+                    <div class="hall-title" id="statTrainingDays">0</div>
+                </div>
+                <div class="card" style="flex:1; min-width:180px; background:var(--crest-soft);">
+                    <div class="hall-meta">Sparten</div>
+                    <div class="hall-title" id="statDivisions">0</div>
+                </div>
+                <div class="card" style="flex:1; min-width:180px; background:var(--crest-soft);">
+                    <div class="hall-meta">Mitglieder</div>
+                    <div class="hall-title" id="statMembers">0</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. Sportanlagen (Sporthallen + darunter Sportplätze) -->
+    <section class="tab-panel" id="panel-sportanlagen">
+        <div class="card">
+            <h2>Sporthalle anlegen</h2>
+            <p class="card-desc">Lege Sporthallen oder Anlagen an und ordne ihnen darunter einzelne Sportplätze zu.</p>
+            <form id="addHallForm" class="form-row">
+                <div class="form-group">
+                    <label for="hallNameInput">Name der Sporthalle</label>
+                    <input type="text" id="hallNameInput" required placeholder="z. B. Sporthalle am Markt">
+                </div>
+                <div class="form-group">
+                    <label for="hallAddressInput">Adresse / Ort</label>
+                    <input type="text" id="hallAddressInput" placeholder="z. B. Schulstraße 12">
+                </div>
+                <button type="submit" class="btn btn-primary">Halle anlegen</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Sporthallen &amp; Sportplätze</h2>
+            <div id="hallsContainer" class="hall-list"></div>
+        </div>
+    </section>
+
+    <!-- 3. Trainingstage -->
+    <section class="tab-panel" id="panel-trainingstage">
+        <div class="card">
+            <h2>Trainingstag anlegen</h2>
+            <p class="card-desc">Plane wiederkehrende Trainingszeiten für Sparten, Hallen und Sportplätze.</p>
+            <form id="addTrainingForm" class="form-row">
+                <div class="form-group">
+                    <label for="trainDayInput">Wochentag</label>
+                    <select id="trainDayInput">
+                        <option>Montag</option><option>Dienstag</option><option>Mittwoch</option>
+                        <option>Donnerstag</option><option>Freitag</option><option>Samstag</option><option>Sonntag</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="trainTimeInput">Zeitraum</label>
+                    <input type="text" id="trainTimeInput" required placeholder="z. B. 18:00 – 20:00">
+                </div>
+                <div class="form-group">
+                    <label for="trainDivisionSelect">Sparte</label>
+                    <select id="trainDivisionSelect"></select>
+                </div>
+                <div class="form-group">
+                    <label for="trainHallSelect">Halle / Platz</label>
+                    <select id="trainHallSelect"></select>
+                </div>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Übersicht Trainingstage</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Tag</th><th>Zeit</th><th>Sparte</th><th>Anlage / Platz</th><th>Aktion</th></tr></thead>
+                    <tbody id="trainingBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Sparten (inkl. Icon-Button -> 5x4 Modal ohne Beschreibung) -->
+    <section class="tab-panel" id="panel-sparten">
+        <div class="card">
+            <h2>Sparte erstellen</h2>
+            <p class="card-desc">Neue Sparten anlegen und über den Icon-Button ein Symbol auswählen.</p>
+            <form id="addDivisionForm" class="form-row">
+                <div class="form-group" style="max-width:120px; min-width:105px;">
+                    <label>Icon</label>
+                    <input type="hidden" id="divisionIconInput" value="🏅">
+                    <button type="button" class="btn icon-picker-btn" id="openIconModalBtn">🏅 Icon</button>
+                </div>
+                <div class="form-group">
+                    <label for="divisionNameInput">Name der Sparte</label>
+                    <input type="text" id="divisionNameInput" required placeholder="z. B. Tischtennis">
+                </div>
+                <button type="submit" class="btn btn-primary">Sparte anlegen</button>
+            </form>
+            <div id="divisionGrid" class="division-grid"></div>
+        </div>
+    </section>
+
+    <!-- 5. Dokumente -->
+    <section class="tab-panel" id="panel-dokumente">
+        <div class="card">
+            <h2>Dokument / Link hinzufügen</h2>
+            <p class="card-desc">Satzungen, Hallenordnungen oder Formulare für den Verein hinterlegen.</p>
+            <form id="addDocForm" class="form-row">
+                <div class="form-group">
+                    <label for="docTitleInput">Titel</label>
+                    <input type="text" id="docTitleInput" required placeholder="z. B. Hallenordnung">
+                </div>
+                <div class="form-group">
+                    <label for="docUrlInput">Link / URL</label>
+                    <input type="url" id="docUrlInput" required placeholder="https://...">
+                </div>
+                <button type="submit" class="btn btn-primary">Hinzufügen</button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Dokumente</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Titel</th><th>Link</th><th>Aktion</th></tr></thead>
+                    <tbody id="docsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Berechtigungen -->
+    <section class="tab-panel" id="panel-berechtigungen">
+        <div class="card">
+            <h2>Rollen &amp; Berechtigungen</h2>
+            <p class="card-desc">Mitgliederrollen verwalten (Mitglied, Spartenleiter, Vereinsadmin).</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>E-Mail</th><th>Status</th><th>Rolle</th></tr></thead>
+                    <tbody id="permsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 </main>
 
-<!-- Dokument hochladen Modal -->
-<div class="modal-overlay" id="docUploadModal">
-    <div class="modal">
-        <h2>Dokument hochladen</h2>
-        <form id="docUploadForm">
-            <div class="form-group">
-                <label for="docTitle">Bezeichnung</label>
-                <input type="text" id="docTitle" required>
-            </div>
-            <div class="form-group">
-                <label for="docExpires">Gültig bis</label>
-                <input type="date" id="docExpires" required>
-            </div>
-            <div class="form-group">
-                <label for="docFile">Datei (max. 2 MB)</label>
-                <input type="file" id="docFile" required>
-            </div>
-            <div class="profile-feedback" id="docFeedback"></div>
-            <div class="modal-actions">
-                <button type="button" class="btn" id="closeDocUploadModal">Abbrechen</button>
-                <button type="submit" class="btn btn-primary" id="uploadDocSubmitBtn">Hochladen</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Kassenbuchung Modal -->
-<div class="modal-overlay" id="cashModal">
-    <div class="modal">
-        <h2>Kassenbuchung anlegen</h2>
-        <form id="cashForm">
-            <div class="form-group">
-                <label for="cashLabel">Bezeichnung der Buchung</label>
-                <input type="text" id="cashLabel" placeholder="z. B. Hallenmiete Januar" required>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="cashDate">Datum der Rechnung</label>
-                    <input type="date" id="cashDate" required>
-                </div>
-                <div class="form-group">
-                    <label for="cashAmount">Rechnungsbetrag in €</label>
-                    <input type="number" id="cashAmount" step="0.01" placeholder="z. B. 125.50 oder -49.90" required>
-                </div>
-            </div>
-            <div class="form-group">
-                <label for="cashFile">Dokumentenablage (PDF / Bild, max. 2 MB)</label>
-                <input type="file" id="cashFile" accept="application/pdf,image/*">
-            </div>
-            <div class="profile-feedback" id="cashFeedback"></div>
-            <div class="modal-actions">
-                <button type="button" class="btn" id="closeCashModal">Abbrechen</button>
-                <button type="submit" class="btn btn-primary" id="saveCashBtn">Speichern</button>
-            </div>
-        </form>
+<!-- Icon-Auswahl Modal (5x4, nur Icons ohne Beschreibung) -->
+<div class="modal-overlay" id="iconModal" role="dialog" aria-modal="true" aria-label="Icon auswählen">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Icon</h2>
+            <button type="button" class="close-btn" id="closeIconModalBtn">&times;</button>
+        </div>
+        <div class="icon-grid-5x4" id="iconGrid5x4"></div>
     </div>
 </div>
 
 <script type="module">
-    import {
-        db, ref, get, set, update, remove, onValue,
-        CLUB_THEMES, SPORT_ICONS, MAX_DOWNLOAD_BYTES, weekdayNames,
-        applyClubTheme, formatDateDE, formatDateISO, formatFileSize,
-        setFeedback, slugifyDivisionId, isClubAdmin, isTreasurer,
-        openDocumentPreview, renderAppShell, initApp
-    } from './app-core.js';
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    initApp((ctx) => {
-        const clubAdmin = isClubAdmin(ctx);
-        const treasurer = isTreasurer(ctx);
-        const canUploadClubDocs = clubAdmin || treasurer;
+    const firebaseConfig = {
+        apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
+        authDomain: "etb---tt-vereinskalender-2ba3f.firebaseapp.com",
+        databaseURL: "https://etb---tt-vereinskalender-2ba3f-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "etb---tt-vereinskalender-2ba3f",
+        storageBucket: "etb---tt-vereinskalender-2ba3f.firebasestorage.app",
+        messagingSenderId: "661167104896",
+        appId: "1:661167104896:web:2811bc38be441467115765"
+    };
 
-        renderAppShell(ctx, 'verwaltung', 'Vereinsverwaltung');
+    const ICONS_5X4 = [
+        '🏅', '⚽', '🏀', '🏐', '🎾',
+        '🏓', '🏸', '🏊', '🏃', '🚴',
+        '🤸', '🤾', '🥊', '🥋', '⛳',
+        '🏹', '⛷️', '🏒', '🧗', '🎯'
+    ];
 
-        const tabVerwaltung = document.getElementById('tabVerwaltung');
-        const tabBerechtigungen = document.getElementById('tabBerechtigungen');
-        const tabSparten = document.getElementById('tabSparten');
-        const tabDokumente = document.getElementById('tabDokumente');
-        const tabKassenbuch = document.getElementById('tabKassenbuch');
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
-        tabVerwaltung.classList.toggle('hidden', !clubAdmin);
-        tabBerechtigungen.classList.toggle('hidden', !clubAdmin);
-        // Kassenbuch nur für Kassenwart sichtbar (nicht für Vereinsadmin!)
-        tabKassenbuch.classList.toggle('hidden', !treasurer);
-        document.getElementById('openUploadDocBtn').classList.toggle('hidden', !canUploadClubDocs);
+    let currentUser = null;
+    let clubId = '';
+    let clubData = {};
+    let selectedIcon = '🏅';
 
-        const panels = {
-            verwaltung: document.getElementById('panelVerwaltung'),
-            berechtigungen: document.getElementById('panelBerechtigungen'),
-            sparten: document.getElementById('panelSparten'),
-            dokumente: document.getElementById('panelDokumente'),
-            kassenbuch: document.getElementById('panelKassenbuch')
-        };
+    const globalMsg = document.getElementById('globalMsg');
+    const iconModal = document.getElementById('iconModal');
+    const iconGrid = document.getElementById('iconGrid5x4');
+    const openIconModalBtn = document.getElementById('openIconModalBtn');
+    const divisionIconInput = document.getElementById('divisionIconInput');
 
-        function switchTab(name) {
-            Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
-            document.querySelectorAll('[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === name));
-        }
-        document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
-        // Start-Reiter nach Rolle
-        if (treasurer && !clubAdmin) switchTab('kassenbuch');
-        else if (clubAdmin) switchTab('verwaltung');
-        else switchTab('sparten');
+    function showMsg(text, type = 'success') {
+        globalMsg.textContent = text;
+        globalMsg.className = `msg ${type}`;
+        setTimeout(() => { if (globalMsg.textContent === text) globalMsg.className = 'msg'; }, 4000);
+    }
 
-        // Icon-Auswahl füllen
-        const iconSel = document.getElementById('newDivIcon');
-        SPORT_ICONS.forEach(ic => {
-            const opt = document.createElement('option');
-            opt.value = ic.key; opt.textContent = `${ic.key} ${ic.label}`;
-            iconSel.appendChild(opt);
+    function slugify(name) {
+        return (name || '').toLowerCase()
+            .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'item';
+    }
+
+    /* Tabs */
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
         });
+    });
 
-        // Theme-Picker
-        function renderThemes(activeKey) {
-            const box = document.getElementById('clubThemePicker');
-            box.innerHTML = '';
-            CLUB_THEMES.forEach(t => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'theme-choice-btn' + (t.key === activeKey ? ' active' : '');
-                btn.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg,${t.dark},${t.main},${t.soft})"></span><span>${t.label}</span>`;
-                btn.onclick = async () => {
-                    applyClubTheme(t.key, ctx.clubId);
-                    await set(ref(db, `clubs/${ctx.clubId}/theme`), t.key);
-                    setFeedback('themeFeedback', `Vereinsfarbe „${t.label}“ gespeichert.`);
-                };
-                box.appendChild(btn);
+    /* Icon Modal 5x4 */
+    function buildIconGrid() {
+        iconGrid.innerHTML = '';
+        ICONS_5X4.forEach((icon) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `icon-choice ${icon === selectedIcon ? 'selected' : ''}`;
+            btn.textContent = icon;
+            btn.addEventListener('click', () => {
+                selectedIcon = icon;
+                divisionIconInput.value = icon;
+                openIconModalBtn.textContent = `${icon} Icon`;
+                iconModal.classList.remove('open');
             });
-        }
-        onValue(ref(db, `clubs/${ctx.clubId}/theme`), (s) => renderThemes(s.val() || 'blue'));
-
-        // Logo
-        onValue(ref(db, `clubs/${ctx.clubId}/logo`), (s) => {
-            const p = document.getElementById('previewLogoImg');
-            if (s.val()) { p.src = s.val(); p.classList.add('visible'); }
-            else { p.removeAttribute('src'); p.classList.remove('visible'); }
+            iconGrid.appendChild(btn);
         });
-        document.getElementById('logoFileInput').onchange = (e) => {
-            if (!clubAdmin) return;
-            const file = e.target.files?.[0]; if (!file) return;
-            const r = new FileReader();
-            r.onload = () => {
-                const img = new Image();
-                img.onload = async () => {
-                    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-                    const g = c.getContext('2d');
-                    const sc = Math.min(256 / img.width, 256 / img.height);
-                    g.drawImage(img, (256 - img.width * sc) / 2, (256 - img.height * sc) / 2, img.width * sc, img.height * sc);
-                    const url = c.toDataURL('image/png', 0.9);
-                    await set(ref(db, `clubs/${ctx.clubId}/logo`), url);
-                    await set(ref(db, `clubDirectory/${ctx.clubId}/logo`), url).catch(() => {});
-                };
-                img.src = r.result;
+    }
+    openIconModalBtn.addEventListener('click', () => { buildIconGrid(); iconModal.classList.add('open'); });
+    document.getElementById('closeIconModalBtn').addEventListener('click', () => iconModal.classList.remove('open'));
+    iconModal.addEventListener('click', (e) => { if (e.target === iconModal) iconModal.classList.remove('open'); });
+
+    /* Render Funktionen */
+    function renderAll() {
+        const facilities = clubData.facilities || {};
+        const trainingDays = clubData.trainingDays || {};
+        const divisions = clubData.divisions || {};
+        const documents = clubData.documents || {};
+        const members = clubData.members || {};
+
+        document.getElementById('headerClubName').textContent = clubData.name || 'Teamplay';
+        const initials = (clubData.name || 'TP').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        document.getElementById('headerCrestText').textContent = initials || 'TP';
+        const img = document.getElementById('headerLogoImg');
+        const txt = document.getElementById('headerCrestText');
+        if (clubData.logo) { img.src = clubData.logo; img.classList.add('visible'); txt.style.display = 'none'; }
+        else { img.removeAttribute('src'); img.classList.remove('visible'); txt.style.display = 'inline'; }
+
+        document.getElementById('statFacilities').textContent = Object.keys(facilities).length;
+        document.getElementById('statTrainingDays').textContent = Object.keys(trainingDays).length;
+        document.getElementById('statDivisions').textContent = Object.keys(divisions).length;
+        document.getElementById('statMembers').textContent = Object.keys(members).length;
+
+        renderFacilities(facilities);
+        renderDivisions(divisions);
+        renderTraining(trainingDays, divisions, facilities);
+        renderDocs(documents);
+        renderPermissions(members);
+    }
+
+    function renderFacilities(facilities) {
+        const container = document.getElementById('hallsContainer');
+        const hallSelect = document.getElementById('trainHallSelect');
+        container.innerHTML = '';
+        hallSelect.innerHTML = '<option value="Allgemein">Allgemein</option>';
+
+        const entries = Object.entries(facilities);
+        if (!entries.length) {
+            container.innerHTML = '<div class="empty">Noch keine Sporthallen angelegt.</div>';
+            return;
+        }
+
+        entries.forEach(([hallId, hall]) => {
+            const pitches = hall.pitches || {};
+            const card = document.createElement('div');
+            card.className = 'hall-card';
+            card.innerHTML = `
+                <div class="hall-head">
+                    <div>
+                        <div class="hall-title">🏟️ ${escapeHtml(hall.name)}</div>
+                        <div class="hall-meta">${escapeHtml(hall.address || 'Keine Adresse hinterlegt')}</div>
+                    </div>
+                    <button type="button" class="btn btn-danger">Halle löschen</button>
+                </div>
+                <div class="pitch-list"></div>
+                <form class="form-row add-pitch-form">
+                    <div class="form-group">
+                        <label>Neuer Sportplatz unter dieser Halle</label>
+                        <input type="text" class="pitch-input" required placeholder="z. B. Feld 1 / Tisch 1-4">
+                    </div>
+                    <button type="submit" class="btn btn-secondary">+ Sportplatz</button>
+                </form>
+            `;
+
+            card.querySelector('.btn-danger').onclick = async () => {
+                if (!window.confirm(`Sporthalle „${hall.name}“ löschen?`)) return;
+                await remove(ref(db, `clubs/${clubId}/facilities/${hallId}`));
+                showMsg('Sporthalle gelöscht.');
             };
-            r.readAsDataURL(file); e.target.value = '';
-        };
-        document.getElementById('removeLogoBtn').onclick = async () => {
-            if (!clubAdmin) return;
-            await remove(ref(db, `clubs/${ctx.clubId}/logo`));
-            await remove(ref(db, `clubDirectory/${ctx.clubId}/logo`)).catch(() => {});
-        };
 
-        // Sparten live
-        let liveDivs = ctx.divisions;
-        let halls = [];
-        let membersMap = {};
-        let joinRequestsMap = {};
-
-        function renderDivisionsUI() {
-            const adminList = document.getElementById('adminDivisionList');
-            const schedDivSel = document.getElementById('scheduleDivision');
-            const pubGrid = document.getElementById('publicDivisionsGrid');
-            adminList.innerHTML = ''; schedDivSel.innerHTML = ''; pubGrid.innerHTML = '';
-
-            liveDivs.forEach(div => {
-                const opt = document.createElement('option');
-                opt.value = div.id; opt.textContent = `${div.icon || '🏅'} ${div.name}`;
-                schedDivSel.appendChild(opt);
-
-                const li = document.createElement('li');
-                li.className = 'team-item';
-                li.innerHTML = `<span class="team-name">${div.icon || '🏅'} ${div.name}</span>`;
-                if (clubAdmin) {
-                    const del = document.createElement('button');
-                    del.className = 'btn team-move-btn'; del.textContent = '✕';
-                    del.onclick = async () => {
-                        if (!confirm(`Sparte „${div.name}“ wirklich löschen?`)) return;
-                        await remove(ref(db, `clubs/${ctx.clubId}/divisions/${div.id}`));
+            const pitchList = card.querySelector('.pitch-list');
+            const pitchEntries = Object.entries(pitches);
+            if (!pitchEntries.length) {
+                pitchList.innerHTML = '<span class="hall-meta">Noch keine Sportplätze angelegt.</span>';
+            } else {
+                pitchEntries.forEach(([pitchId, pitch]) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'pitch-chip';
+                    chip.innerHTML = `${escapeHtml(pitch.name)} <button type="button" title="Entfernen">&times;</button>`;
+                    chip.querySelector('button').onclick = async () => {
+                        await remove(ref(db, `clubs/${clubId}/facilities/${hallId}/pitches/${pitchId}`));
+                        showMsg('Sportplatz entfernt.');
                     };
-                    li.appendChild(del);
-                }
-                adminList.appendChild(li);
+                    pitchList.appendChild(chip);
 
-                // Öffentliche Sparten-Karte inkl. Selbst-Registrierung
-                const card = document.createElement('div');
-                card.className = 'division-card';
-                const isMember = ctx.userDivisionIds.includes(div.id);
-                const isPending = Boolean(joinRequestsMap[ctx.user.uid]?.divisionId === div.id || false);
-
-                const title = document.createElement('div');
-                title.className = 'division-card-title';
-                title.textContent = `${div.icon || '🏅'} ${div.name}`;
-
-                const footer = document.createElement('div');
-                if (isMember) {
-                    const openBtn = document.createElement('a');
-                    openBtn.className = 'btn btn-primary';
-                    openBtn.href = `verein.html?div=${encodeURIComponent(div.id)}`;
-                    openBtn.textContent = 'Öffnen';
-                    footer.appendChild(openBtn);
-                } else if (isPending) {
-                    footer.innerHTML = '<span class="status-pending">Anfrage offen</span>';
-                } else {
-                    const reqBtn = document.createElement('button');
-                    reqBtn.className = 'btn';
-                    reqBtn.textContent = 'Für Sparte anmelden';
-                    reqBtn.onclick = async () => {
-                        const reqId = `${ctx.user.uid}_${div.id}`;
-                        await set(ref(db, `clubs/${ctx.clubId}/divisionJoinRequests/${div.id}/${ctx.user.uid}`), {
-                            uid: ctx.user.uid,
-                            email: ctx.profileData.email,
-                            firstName: ctx.profileData.firstName,
-                            lastName: ctx.profileData.lastName,
-                            divisionId: div.id,
-                            divisionName: div.name,
-                            status: 'pending',
-                            createdAt: new Date().toISOString()
-                        });
-                        setFeedback('selfRegFeedback', `Anfrage für „${div.name}“ wurde an die Sparte gesendet.`);
-                    };
-                    footer.appendChild(reqBtn);
-                }
-                card.append(title, footer);
-                pubGrid.appendChild(card);
-            });
-            if (clubAdmin) renderMembersTable();
-        }
-
-        document.getElementById('addDivisionBtn').onclick = async () => {
-            if (!clubAdmin) return;
-            const name = document.getElementById('newDivName').value.trim();
-            const icon = document.getElementById('newDivIcon').value || '🏅';
-            if (!name) return;
-            const id = slugifyDivisionId(name);
-            await set(ref(db, `clubs/${ctx.clubId}/divisions/${id}`), { id, name, icon, createdAt: Date.now() });
-            document.getElementById('newDivName').value = '';
-            setFeedback('divisionFeedback', `Sparte „${name}“ angelegt.`);
-        };
-
-        onValue(ref(db, `clubs/${ctx.clubId}/divisions`), (s) => {
-            const raw = s.val() || {};
-            liveDivs = Object.entries(raw).map(([id, v]) => ({ id, name: v?.name || id, icon: v?.icon || '🏅' }))
-                .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-            renderDivisionsUI();
-        });
-
-        // Sporthallen
-        function renderHalls() {
-            const list = document.getElementById('hallList');
-            const sel = document.getElementById('scheduleHall');
-            list.innerHTML = ''; sel.innerHTML = '';
-            const eff = halls.length ? halls : ['Haupthalle'];
-            halls.forEach((h, i) => {
-                const li = document.createElement('li'); li.className = 'team-item';
-                li.innerHTML = `<span class="team-name">${h}</span>`;
-                const del = document.createElement('button'); del.className = 'btn team-move-btn'; del.textContent = '✕';
-                del.onclick = () => set(ref(db, `clubs/${ctx.clubId}/halls`), halls.filter((_, idx) => idx !== i));
-                li.appendChild(del); list.appendChild(li);
-            });
-            eff.forEach(h => {
-                const o = document.createElement('option'); o.value = h; o.textContent = h; sel.appendChild(o);
-            });
-        }
-        onValue(ref(db, `clubs/${ctx.clubId}/halls`), (s) => {
-            const d = s.val(); halls = d ? (Array.isArray(d) ? d : Object.values(d)) : []; renderHalls();
-        });
-        document.getElementById('addHallBtn').onclick = async () => {
-            if (!clubAdmin) return;
-            const inp = document.getElementById('newHallInput'); const v = inp.value.trim();
-            if (!v || halls.includes(v)) return;
-            await set(ref(db, `clubs/${ctx.clubId}/halls`), [...halls, v]);
-            inp.value = ''; setFeedback('hallFeedback', 'Halle gespeichert.');
-        };
-
-        // Trainingstage mit Sparten-Dropdown
-        onValue(ref(db, `clubs/${ctx.clubId}/trainingSchedules`), (s) => {
-            const list = document.getElementById('trainingScheduleList'); list.innerHTML = '';
-            Object.values(s.val() || {}).forEach(sch => {
-                if (!sch) return;
-                const dName = liveDivs.find(d => d.id === sch.divisionId)?.name || sch.divisionId || 'Alle Sparten';
-                const li = document.createElement('li'); li.className = 'schedule-item';
-                li.innerHTML = `<span><strong>${dName}</strong> · ${weekdayNames[Number(sch.weekday)]} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${sch.targetGroup || 'Alle'}</span>`;
-                const del = document.createElement('button'); del.className = 'btn team-move-btn'; del.textContent = '✕';
-                del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/trainingSchedules/${sch.id}`));
-                li.appendChild(del); list.appendChild(li);
-            });
-        });
-        document.getElementById('trainingScheduleForm').onsubmit = async (e) => {
-            e.preventDefault(); if (!clubAdmin) return;
-            const divisionId = document.getElementById('scheduleDivision').value;
-            const weekday = Number(document.getElementById('scheduleWeekday').value);
-            const startTime = document.getElementById('scheduleStart').value;
-            const endTime = document.getElementById('scheduleEnd').value;
-            const hall = document.getElementById('scheduleHall').value || 'Haupthalle';
-            const targetGroup = document.getElementById('scheduleTarget').value.trim() || 'Alle';
-            const id = `${divisionId}_${weekday}_${startTime.replace(':', '')}_${Date.now()}`;
-            await set(ref(db, `clubs/${ctx.clubId}/trainingSchedules/${id}`), { id, divisionId, weekday, startTime, endTime, hall, targetGroup });
-            document.getElementById('scheduleTarget').value = '';
-            setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
-        };
-
-        // Berechtigungen (Vereinsadmin)
-        function renderMembersTable() {
-            const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
-            Object.entries(membersMap).forEach(([uid, m]) => {
-                if (m?.status === 'pending' || m?.pending === true) return;
-                const tr = document.createElement('tr');
-                const fullName = `${m.firstName || ''} ${m.lastName || ''}`.trim();
-                const tdUser = document.createElement('td');
-                tdUser.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
-
-                const tdRole = document.createElement('td');
-                const sel = document.createElement('select');
-                [['reader', 'Mitglied'], ['vereinsadmin', 'Vereinsadmin'], ['kassenwart', 'Kassenwart']].forEach(([val, label]) => {
-                    const o = document.createElement('option'); o.value = val; o.textContent = label;
-                    if ((m.role || 'reader') === val) o.selected = true;
-                    sel.appendChild(o);
+                    const opt = document.createElement('option');
+                    opt.value = `${hall.name} – ${pitch.name}`;
+                    opt.textContent = `${hall.name} – ${pitch.name}`;
+                    hallSelect.appendChild(opt);
                 });
-                sel.onchange = async () => {
-                    await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/role`), sel.value);
-                    await update(ref(db, `users/${uid}/memberships/${ctx.clubId}`), { role: sel.value });
-                    if (uid === ctx.user.uid) await set(ref(db, `users/${uid}/role`), sel.value);
-                };
-                tdRole.appendChild(sel);
-
-                const tdDivs = document.createElement('td');
-                const wrap = document.createElement('div'); wrap.className = 'div-chips-wrap';
-                liveDivs.forEach(div => {
-                    const lbl = document.createElement('label'); lbl.className = 'div-chip-label';
-                    const cb = document.createElement('input'); cb.type = 'checkbox';
-                    cb.checked = Boolean(m.divisions?.[div.id]);
-                    cb.onchange = async () => {
-                        await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisions/${div.id}`), cb.checked ? true : null);
-                    };
-                    lbl.append(cb, ` ${div.icon || ''} ${div.name}`);
-                    wrap.appendChild(lbl);
-                });
-                tdDivs.appendChild(wrap);
-
-                const tdAct = document.createElement('td');
-                const banBtn = document.createElement('button'); banBtn.className = 'btn btn-danger member-delete-btn';
-                banBtn.textContent = 'Sperren';
-                banBtn.onclick = async () => {
-                    if (!confirm(`${m.email || uid} wirklich sperren?`)) return;
-                    await set(ref(db, `clubs/${ctx.clubId}/bannedUsers/${uid}`), { ...m, uid, bannedAt: new Date().toISOString() });
-                    await remove(ref(db, `clubs/${ctx.clubId}/members/${uid}`));
-                };
-                tdAct.appendChild(banBtn);
-
-                tr.append(tdUser, tdRole, tdDivs, tdAct);
-                tbody.appendChild(tr);
-            });
-        }
-
-        function renderPendingAdminRequests() {
-            const tbody = document.getElementById('pendingRequestsTableBody'); tbody.innerHTML = '';
-            // Nur Anfragen für Sparte "Verwaltung"
-            const entries = Object.entries(joinRequestsMap).filter(([, r]) =>
-                String(r?.division || r?.divisionId || '').toLowerCase() === 'verwaltung'
-            );
-            if (!entries.length) {
-                tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Verwaltungs-Anfragen.</td></tr>';
-                return;
             }
-            entries.forEach(([uid, r]) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${r.firstName || ''} ${r.lastName || ''} (${r.email || uid})</td><td><span class="status-pending">Ausstehend</span></td>`;
-                const tdA = document.createElement('td');
-                const ok = document.createElement('button'); ok.className = 'btn btn-success member-delete-btn'; ok.textContent = 'Freigeben';
-                ok.onclick = async () => {
-                    await update(ref(db, `clubs/${ctx.clubId}/members/${uid}`), { uid, email: r.email || '', firstName: r.firstName || '', lastName: r.lastName || '', role: 'reader', status: 'approved', approved: true });
-                    await set(ref(db, `users/${uid}/memberships/${ctx.clubId}`), { clubId: ctx.clubId, clubName: ctx.clubName, role: 'reader' });
-                    await remove(ref(db, `clubs/${ctx.clubId}/joinRequests/${uid}`));
-                };
-                const no = document.createElement('button'); no.className = 'btn btn-danger member-delete-btn'; no.textContent = 'Ablehnen';
-                no.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/joinRequests/${uid}`));
-                tdA.append(ok, ' ', no); tr.appendChild(tdA); tbody.appendChild(tr);
-            });
-        }
 
-        if (clubAdmin) {
-            onValue(ref(db, `clubs/${ctx.clubId}/members`), (s) => { membersMap = s.val() || {}; renderMembersTable(); });
-            onValue(ref(db, `clubs/${ctx.clubId}/joinRequests`), (s) => { joinRequestsMap = s.val() || {}; renderPendingAdminRequests(); renderDivisionsUI(); });
-            onValue(ref(db, `clubs/${ctx.clubId}/bannedUsers`), (s) => {
-                const tbody = document.getElementById('bannedTableBody'); tbody.innerHTML = '';
-                const entries = Object.entries(s.val() || {});
-                if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine gesperrten Nutzer.</td></tr>'; return; }
-                entries.forEach(([uid, b]) => {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `<td>${b.email || uid}</td><td>${b.bannedAt ? new Date(b.bannedAt).toLocaleDateString('de-DE') : '–'}</td>`;
-                    const tdA = document.createElement('td');
-                    const res = document.createElement('button'); res.className = 'btn btn-success member-delete-btn'; res.textContent = 'Entsperren';
-                    res.onclick = async () => {
-                        await remove(ref(db, `clubs/${ctx.clubId}/bannedUsers/${uid}`));
-                        await set(ref(db, `clubs/${ctx.clubId}/members/${uid}`), { ...b, uid, role: b.role || 'reader', status: 'approved' });
-                    };
-                    tdA.appendChild(res); tr.appendChild(tdA); tbody.appendChild(tr);
-                });
-            });
-        }
+            const optHall = document.createElement('option');
+            optHall.value = hall.name;
+            optHall.textContent = hall.name;
+            hallSelect.appendChild(optHall);
 
-        // Vereinsdokumente
-        const docModal = document.getElementById('docUploadModal');
-        document.getElementById('openUploadDocBtn').onclick = () => docModal.classList.add('open');
-        document.getElementById('closeDocUploadModal').onclick = () => docModal.classList.remove('open');
-
-        onValue(ref(db, `clubs/${ctx.clubId}/documents`), (s) => {
-            const box = document.getElementById('clubDocsListContainer'); box.innerHTML = '';
-            const today = formatDateISO(new Date());
-            const docs = Object.values(s.val() || {}).filter(d => !d.expiresAt || d.expiresAt >= today)
-                .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
-            if (!docs.length) { box.innerHTML = '<p style="color:var(--text-muted);">Keine Vereinsdokumente vorhanden.</p>'; return; }
-            docs.forEach(doc => {
-                const row = document.createElement('div'); row.className = 'download-item';
-                row.innerHTML = `<div><div class="download-title">${doc.title || doc.fileName}</div><div class="download-meta">${doc.fileName || ''} · ${formatFileSize(doc.size)} · Gültig bis ${formatDateDE(doc.expiresAt)}</div></div>`;
-                const act = document.createElement('div'); act.className = 'download-actions';
-                const view = document.createElement('button'); view.className = 'btn btn-primary'; view.textContent = 'Ansehen';
-                view.onclick = () => openDocumentPreview(doc);
-                act.appendChild(view);
-                if (canUploadClubDocs) {
-                    const del = document.createElement('button'); del.className = 'btn btn-danger'; del.textContent = 'Löschen';
-                    del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/documents/${doc.id}`));
-                    act.appendChild(del);
-                }
-                row.appendChild(act); box.appendChild(row);
-            });
-        });
-
-        document.getElementById('docUploadForm').onsubmit = async (e) => {
-            e.preventDefault(); if (!canUploadClubDocs) return;
-            const title = document.getElementById('docTitle').value.trim();
-            const expiresAt = document.getElementById('docExpires').value;
-            const file = document.getElementById('docFile').files?.[0];
-            if (!file || file.size > MAX_DOWNLOAD_BYTES) { setFeedback('docFeedback', 'Datei fehlt oder größer als 2 MB.', true); return; }
-            const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-            const id = `doc_${Date.now()}`;
-            await set(ref(db, `clubs/${ctx.clubId}/documents/${id}`), { id, title, fileName: file.name, mimeType: file.type, size: file.size, expiresAt, dataUrl, uploadedAt: Date.now() });
-            document.getElementById('docUploadForm').reset(); docModal.classList.remove('open');
-        };
-
-        // Kassenbuch (nur Kassenwart)
-        if (treasurer) {
-            const cashModal = document.getElementById('cashModal');
-            document.getElementById('openCashModalBtn').onclick = () => {
-                document.getElementById('cashDate').value = formatDateISO(new Date());
-                cashModal.classList.add('open');
-            };
-            document.getElementById('closeCashModal').onclick = () => cashModal.classList.remove('open');
-
-            onValue(ref(db, `clubs/${ctx.clubId}/cashbook`), (s) => {
-                const tbody = document.getElementById('cashTableBody'); tbody.innerHTML = '';
-                const entries = Object.values(s.val() || {}).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-                let sum = 0;
-                entries.forEach(item => {
-                    sum += Number(item.amount || 0);
-                    const tr = document.createElement('tr');
-                    const amountStr = Number(item.amount || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    tr.innerHTML = `<td><strong>${item.label || ''}</strong></td><td>${formatDateDE(item.date)}</td><td>${amountStr} €</td>`;
-                    const tdDoc = document.createElement('td');
-                    if (item.dataUrl) {
-                        const pdfBtn = document.createElement('button');
-                        pdfBtn.className = 'pdf-icon-btn';
-                        pdfBtn.textContent = '📄 PDF';
-                        pdfBtn.onclick = () => openDocumentPreview({ title: item.label, fileName: item.fileName || 'beleg.pdf', mimeType: item.mimeType || 'application/pdf', dataUrl: item.dataUrl });
-                        tdDoc.appendChild(pdfBtn);
-                    } else tdDoc.textContent = '–';
-
-                    const tdDel = document.createElement('td');
-                    const del = document.createElement('button'); del.className = 'btn btn-danger member-delete-btn'; del.textContent = 'Löschen';
-                    del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/cashbook/${item.id}`));
-                    tdDel.appendChild(del);
-
-                    tr.append(tdDoc, tdDel); tbody.appendChild(tr);
-                });
-                document.getElementById('cashTotalBox').textContent = `Summe: ${sum.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-            });
-
-            document.getElementById('cashForm').onsubmit = async (e) => {
+            card.querySelector('.add-pitch-form').onsubmit = async (e) => {
                 e.preventDefault();
-                const label = document.getElementById('cashLabel').value.trim();
-                const date = document.getElementById('cashDate').value;
-                const amount = Number(document.getElementById('cashAmount').value);
-                const file = document.getElementById('cashFile').files?.[0];
-                let fileObj = {};
-                if (file) {
-                    if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback('cashFeedback', 'Datei ist größer als 2 MB.', true); return; }
-                    const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-                    fileObj = { dataUrl, fileName: file.name, mimeType: file.type || 'application/pdf' };
-                }
-                const id = `cash_${Date.now()}`;
-                await set(ref(db, `clubs/${ctx.clubId}/cashbook/${id}`), { id, label, date, amount, ...fileObj, createdAt: Date.now() });
-                document.getElementById('cashForm').reset(); cashModal.classList.remove('open');
+                const input = card.querySelector('.pitch-input');
+                const pName = input.value.trim();
+                if (!pName) return;
+                const pId = `${slugify(pName)}-${Date.now().toString(36).slice(-4)}`;
+                await set(ref(db, `clubs/${clubId}/facilities/${hallId}/pitches/${pId}`), { name: pName });
+                input.value = '';
+                showMsg('Sportplatz angelegt.');
             };
+
+            container.appendChild(card);
+        });
+    }
+
+    function renderDivisions(divisions) {
+        const grid = document.getElementById('divisionGrid');
+        const sel = document.getElementById('trainDivisionSelect');
+        grid.innerHTML = '';
+        sel.innerHTML = '<option value="Gesamtverein">Gesamtverein</option>';
+
+        const entries = Object.entries(divisions)
+            .map(([id, d]) => ({ id, name: d?.name || id, icon: d?.icon || '🏅' }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+
+        if (!entries.length) {
+            grid.innerHTML = '<div class="empty">Noch keine Sparten angelegt.</div>';
+            return;
         }
+
+        entries.forEach((d) => {
+            const tile = document.createElement('div');
+            tile.className = 'division-tile';
+            tile.innerHTML = `<strong>${escapeHtml(d.icon)} ${escapeHtml(d.name)}</strong>`;
+            const del = document.createElement('button');
+            del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen';
+            del.onclick = async () => {
+                if (!window.confirm(`Sparte „${d.name}“ löschen?`)) return;
+                await remove(ref(db, `clubs/${clubId}/divisions/${d.id}`));
+                showMsg('Sparte gelöscht.');
+            };
+            tile.appendChild(del);
+            grid.appendChild(tile);
+
+            const opt = document.createElement('option');
+            opt.value = d.name; opt.textContent = `${d.icon} ${d.name}`;
+            sel.appendChild(opt);
+        });
+    }
+
+    function renderTraining(trainingDays) {
+        const body = document.getElementById('trainingBody');
+        body.innerHTML = '';
+        const entries = Object.entries(trainingDays);
+        if (!entries.length) {
+            body.innerHTML = '<tr><td colspan="5" class="empty">Keine Trainingstage hinterlegt.</td></tr>';
+            return;
+        }
+        entries.forEach(([id, t]) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${escapeHtml(t.day)}</strong></td>
+                <td>${escapeHtml(t.time)}</td>
+                <td>${escapeHtml(t.division)}</td>
+                <td>${escapeHtml(t.location)}</td>
+                <td><button type="button" class="btn btn-danger">Löschen</button></td>
+            `;
+            tr.querySelector('button').onclick = async () => {
+                await remove(ref(db, `clubs/${clubId}/trainingDays/${id}`));
+                showMsg('Trainingstag gelöscht.');
+            };
+            body.appendChild(tr);
+        });
+    }
+
+    function renderDocs(documents) {
+        const body = document.getElementById('docsBody');
+        body.innerHTML = '';
+        const entries = Object.entries(documents);
+        if (!entries.length) {
+            body.innerHTML = '<tr><td colspan="3" class="empty">Keine Dokumente vorhanden.</td></tr>';
+            return;
+        }
+        entries.forEach(([id, d]) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${escapeHtml(d.title)}</strong></td>
+                <td><a href="${escapeHtml(d.url)}" target="_blank" rel="noopener">Öffnen</a></td>
+                <td><button type="button" class="btn btn-danger">Löschen</button></td>
+            `;
+            tr.querySelector('button').onclick = async () => {
+                await remove(ref(db, `clubs/${clubId}/documents/${id}`));
+                showMsg('Dokument entfernt.');
+            };
+            body.appendChild(tr);
+        });
+    }
+
+    function renderPermissions(members) {
+        const body = document.getElementById('permsBody');
+        body.innerHTML = '';
+        const entries = Object.entries(members);
+        if (!entries.length) {
+            body.innerHTML = '<tr><td colspan="3" class="empty">Keine Mitglieder gefunden.</td></tr>';
+            return;
+        }
+        entries.forEach(([uid, m]) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(m.email || uid)}</td>
+                <td>${escapeHtml(m.status || 'approved')}</td>
+                <td></td>
+            `;
+            const sel = document.createElement('select');
+            [['reader', 'Mitglied'], ['spartenleiter', 'Spartenleiter'], ['vereinsadmin', 'Vereinsadmin']].forEach(([val, lbl]) => {
+                const opt = document.createElement('option'); opt.value = val; opt.textContent = lbl;
+                if ((m.role || 'reader') === val || (val === 'vereinsadmin' && m.role === 'admin')) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            sel.onchange = async () => {
+                await update(ref(db), {
+                    [`clubs/${clubId}/members/${uid}/role`]: sel.value,
+                    [`users/${uid}/memberships/${clubId}/role`]: sel.value
+                });
+                showMsg('Rolle aktualisiert.');
+            };
+            tr.children[2].appendChild(sel);
+            body.appendChild(tr);
+        });
+    }
+
+    /* Formulare */
+    document.getElementById('addHallForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('hallNameInput').value.trim();
+        const address = document.getElementById('hallAddressInput').value.trim();
+        if (!name) return;
+        const hallId = `${slugify(name)}-${Date.now().toString(36).slice(-4)}`;
+        await set(ref(db, `clubs/${clubId}/facilities/${hallId}`), { name, address, pitches: {} });
+        e.target.reset();
+        showMsg('Sporthalle angelegt.');
+    });
+
+    document.getElementById('addTrainingForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = `tr-${Date.now()}`;
+        await set(ref(db, `clubs/${clubId}/trainingDays/${id}`), {
+            day: document.getElementById('trainDayInput').value,
+            time: document.getElementById('trainTimeInput').value.trim(),
+            division: document.getElementById('trainDivisionSelect').value,
+            location: document.getElementById('trainHallSelect').value
+        });
+        document.getElementById('trainTimeInput').value = '';
+        showMsg('Trainingstag gespeichert.');
+    });
+
+    document.getElementById('addDivisionForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('divisionNameInput').value.trim();
+        if (!name) return;
+        const divId = `${slugify(name)}-${Math.random().toString(36).slice(2, 5)}`;
+        await set(ref(db, `clubs/${clubId}/divisions/${divId}`), {
+            name, icon: selectedIcon || '🏅', createdAt: new Date().toISOString()
+        });
+        document.getElementById('divisionNameInput').value = '';
+        showMsg(`Sparte „${name}“ angelegt.`);
+    });
+
+    document.getElementById('addDocForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = `doc-${Date.now()}`;
+        await set(ref(db, `clubs/${clubId}/documents/${id}`), {
+            title: document.getElementById('docTitleInput').value.trim(),
+            url: document.getElementById('docUrlInput').value.trim()
+        });
+        e.target.reset();
+        showMsg('Dokument hinzugefügt.');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await signOut(auth);
+        window.location.href = 'index.html';
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.location.href = 'index.html'; return; }
+        currentUser = user;
+        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uData = uSnap.val() || {};
+        clubId = uData.clubId || '';
+        if (!clubId) { window.location.href = 'index.html'; return; }
+        document.getElementById('headerUserMeta').textContent = user.email;
+
+        onValue(ref(db, `clubs/${clubId}`), (snap) => {
+            clubData = snap.val() || {};
+            renderAll();
+        });
     });
 </script>
 </body>
