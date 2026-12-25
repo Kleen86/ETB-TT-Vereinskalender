@@ -83,6 +83,19 @@ export const CLUB_THEMES = {
         headerGradientHover: "linear-gradient(135deg, #5e1313 0%, #7f1d1d 60%, #b91c1c 100%)",
         headerGradientActive: "linear-gradient(135deg, #420c0c 0%, #7f1d1d 60%, #b91c1c 100%)"
     },
+    amber: {
+        label: "Amber",
+        crestBlue: "#b45309",
+        crestDark: "#78350f",
+        crestMid: "#f59e0b",
+        crestSoft: "#fffbeb",
+        crestBorder: "#fde68a",
+        text: "#451a03",
+        textMuted: "#92400e",
+        headerGradient: "linear-gradient(135deg, #78350f 0%, #b45309 60%, #f59e0b 100%)",
+        headerGradientHover: "linear-gradient(135deg, #5c270a 0%, #78350f 60%, #b45309 100%)",
+        headerGradientActive: "linear-gradient(135deg, #401a06 0%, #78350f 60%, #b45309 100%)"
+    },
     slate: {
         label: "Schiefer",
         crestBlue: "#334155",
