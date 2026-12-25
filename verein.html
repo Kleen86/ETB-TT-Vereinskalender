@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teamplay – Vereinsverwaltung</title>
+    <title>Teamplay – Mein Verein</title>
     <style>
         :root {
             --crest-blue: #0b5ba8;
@@ -16,7 +16,6 @@
             --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
             --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
             --shadow-sm: 0 4px 14px rgba(8, 67, 125, 0.08);
-            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.14);
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
         body { background: #f4f8fc; color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
@@ -26,7 +25,7 @@
             box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100;
         }
         .header-inner {
-            max-width: 1120px; margin: 0 auto; display: flex; align-items: center;
+            max-width: 1160px; margin: 0 auto; display: flex; align-items: center;
             justify-content: space-between; gap: 1rem; flex-wrap: wrap;
         }
         .brand { display: flex; align-items: center; gap: 0.75rem; }
@@ -38,7 +37,7 @@
         .crest img { width: 100%; height: 100%; object-fit: cover; display: none; }
         .crest img.visible { display: block; }
         .brand h1 { font-size: 1.15rem; font-weight: 800; line-height: 1.15; }
-        .brand .sub { font-size: 0.78rem; opacity: 0.9; font-weight: 600; }
+        .brand .sub { font-size: 0.78rem; opacity: 0.92; font-weight: 600; }
 
         nav { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
         .nav-link, .btn-logout {
@@ -49,76 +48,42 @@
         .nav-link:hover, .btn-logout:hover { background: rgba(255,255,255,0.24); }
         .nav-link.active { background: #fff; color: var(--crest-dark); border-color: #fff; }
 
-        main { max-width: 1120px; width: 100%; margin: 1.25rem auto; padding: 0 1rem 2rem; display: grid; gap: 1.15rem; }
-
+        main { max-width: 1160px; width: 100%; margin: 1.25rem auto; padding: 0 1rem 2.5rem; display: grid; gap: 1.1rem; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.1rem; }
         .card {
             background: #fff; border: 1px solid var(--crest-border); border-radius: 16px;
             padding: 1.25rem; box-shadow: var(--shadow-sm);
         }
-        .card h2 { font-size: 1.08rem; color: var(--crest-dark); font-weight: 800; margin-bottom: 0.35rem; }
+        .card h2 { font-size: 1.08rem; color: var(--crest-dark); font-weight: 800; margin-bottom: 0.3rem; }
         .card-desc { font-size: 0.86rem; color: var(--text-muted); margin-bottom: 1rem; }
-
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.15rem; }
-        .form-row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: flex-end; }
-        .form-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 160px; }
-        label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
-        input, select, textarea {
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.8rem; }
+        label { font-size: 0.82rem; font-weight: 700; }
+        input {
             padding: 0.6rem 0.72rem; border: 1px solid var(--crest-border); border-radius: 9px;
             font-size: 0.92rem; background: var(--crest-soft); color: var(--text);
         }
-        input:focus, select:focus, textarea:focus { outline: 2px solid var(--crest-blue); background: #fff; }
-
+        input:focus { outline: 2px solid var(--crest-blue); background: #fff; }
         .btn {
             padding: 0.6rem 1rem; border-radius: 9px; border: none; font-weight: 700;
-            font-size: 0.88rem; cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 0.35rem;
+            font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;
         }
         .btn-primary { background: var(--header-gradient); color: #fff; }
-        .btn-primary:hover { background: var(--header-gradient-hover); }
         .btn-secondary { background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border); }
-        .btn-secondary:hover { background: var(--crest-border); }
-        .btn-approve { background: #15803d; color: #fff; padding: 0.36rem 0.68rem; font-size: 0.8rem; }
-        .btn-approve:hover { background: #166534; }
-        .btn-reject { background: #d97706; color: #fff; padding: 0.36rem 0.68rem; font-size: 0.8rem; }
-        .btn-reject:hover { background: #b45309; }
-        .btn-danger { background: #dc2626; color: #fff; padding: 0.36rem 0.68rem; font-size: 0.8rem; }
-        .btn-danger:hover { background: #b91c1c; }
-
-        .msg { margin-top: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 9px; font-size: 0.86rem; display: none; }
-        .msg.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-        .msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-
-        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--crest-border); border-radius: 10px; }
-        table { width: 100%; border-collapse: collapse; min-width: 540px; font-size: 0.86rem; }
-        th, td { padding: 0.6rem 0.72rem; border-bottom: 1px solid var(--crest-border); text-align: left; vertical-align: middle; }
-        th { background: var(--crest-soft); color: var(--crest-dark); font-weight: 800; }
-        tr:last-child td { border-bottom: none; }
-
-        .pill {
-            display: inline-block; padding: 0.16rem 0.52rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
-        }
-        .pill-approved { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-        .pill-pending { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-        .pill-suspended { background: #ffedd5; color: #7c2d12; border: 1px solid #fb923c; }
-        .pill-role { background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border); }
-
-        .actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-        .logo-box { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+        .logo-box { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .logo-preview {
             width: 64px; height: 64px; border-radius: 50%; background: var(--crest-soft);
             border: 2px solid var(--crest-border); display: flex; align-items: center; justify-content: center;
-            overflow: hidden; font-weight: 900; color: var(--crest-dark); flex-shrink: 0;
+            overflow: hidden; font-weight: 900; color: var(--crest-dark);
         }
         .logo-preview img { width: 100%; height: 100%; object-fit: cover; display: none; }
         .logo-preview img.visible { display: block; }
-        .division-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.85rem; }
-        .division-item {
-            background: var(--crest-soft); border: 1px solid var(--crest-border); border-radius: 12px;
-            padding: 0.75rem 0.85rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-        }
-        .division-info { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--crest-dark); }
-        .empty { color: var(--text-muted); font-size: 0.88rem; padding: 0.5rem 0; }
-        .admin-only { display: none; }
-        .is-admin .admin-only { display: block; }
+        .msg { padding: 0.65rem 0.85rem; border-radius: 9px; font-size: 0.86rem; display: none; }
+        .msg.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--crest-border); border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 480px; font-size: 0.86rem; }
+        th, td { padding: 0.58rem 0.72rem; border-bottom: 1px solid var(--crest-border); text-align: left; }
+        th { background: var(--crest-soft); color: var(--crest-dark); font-weight: 800; }
     </style>
 </head>
 <body>
@@ -131,7 +96,7 @@
             </div>
             <div>
                 <h1 id="headerClubName">Teamplay</h1>
-                <div class="sub" id="headerUserMeta">Lade Vereinsdaten …</div>
+                <div class="sub" id="headerUserMeta">Mein Verein</div>
             </div>
         </div>
         <nav>
@@ -143,100 +108,52 @@
     </div>
 </header>
 
-<main id="mainContent">
-    <div id="globalMsg" class="msg" style="margin-top:0;"></div>
+<main>
+    <div id="globalMsg" class="msg"></div>
 
     <div class="grid-2">
-        <!-- Stammdaten -->
         <section class="card">
-            <h2>Vereinsprofil &amp; Logo</h2>
-            <p class="card-desc">Grunddaten deines Vereins. Änderungen sind für Vereinsadmins freigeschaltet.</p>
-            <div class="logo-box" style="margin-bottom:1rem;">
+            <h2>Mein Verein – Stammdaten &amp; Logo</h2>
+            <p class="card-desc">Grunddaten und Wappen deines Vereins.</p>
+            <div class="logo-box">
                 <div class="logo-preview">
                     <img id="clubLogoPreview" alt="Vereinslogo Vorschau">
                     <span id="clubLogoFallback">TP</span>
                 </div>
-                <div class="admin-only" style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
                     <label class="btn btn-secondary" for="clubLogoInput" style="cursor:pointer;">Logo hochladen</label>
                     <input type="file" id="clubLogoInput" accept="image/*" style="display:none;">
-                    <button type="button" class="btn btn-secondary" id="removeClubLogoBtn">Entfernen</button>
+                    <button type="button" class="btn btn-secondary" id="removeLogoBtn">Entfernen</button>
                 </div>
             </div>
-            <form id="clubInfoForm">
-                <div class="form-group" style="margin-bottom:0.75rem;">
+            <form id="clubForm">
+                <div class="form-group">
                     <label for="clubNameInput">Vereinsname</label>
-                    <input type="text" id="clubNameInput" required disabled>
+                    <input type="text" id="clubNameInput" required>
                 </div>
-                <div class="form-group" style="margin-bottom:0.75rem;">
+                <div class="form-group">
                     <label for="clubCityInput">Ort / Anschrift</label>
-                    <input type="text" id="clubCityInput" placeholder="z. B. 26939 Ovelgönne" disabled>
+                    <input type="text" id="clubCityInput" placeholder="z. B. 26939 Ovelgönne">
                 </div>
-                <div class="form-group" style="margin-bottom:0.75rem;">
+                <div class="form-group">
                     <label for="clubEmailInput">Kontakt-E-Mail</label>
-                    <input type="email" id="clubEmailInput" placeholder="vorstand@verein.de" disabled>
+                    <input type="email" id="clubEmailInput" placeholder="vorstand@verein.de">
                 </div>
-                <button type="submit" class="btn btn-primary admin-only" id="saveClubInfoBtn">Daten speichern</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
             </form>
         </section>
 
-        <!-- Sparten -->
         <section class="card">
-            <h2>Sparten / Abteilungen</h2>
-            <p class="card-desc">Lege hier alle Sparten deines Vereins an. Sie erscheinen anschließend bei der Registrierung und in den Terminen.</p>
-            <form id="addDivisionForm" class="admin-only" style="margin-bottom:0.75rem;">
-                <div class="form-row">
-                    <div class="form-group" style="max-width:90px; min-width:75px;">
-                        <label for="divIconInput">Icon</label>
-                        <input type="text" id="divIconInput" value="🏅" maxlength="4">
-                    </div>
-                    <div class="form-group">
-                        <label for="divNameInput">Spartenname</label>
-                        <input type="text" id="divNameInput" placeholder="z. B. Tischtennis" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Hinzufügen</button>
-                </div>
-            </form>
-            <div id="divisionList" class="division-list"></div>
+            <h2>Mitgliederübersicht</h2>
+            <p class="card-desc">Alle registrierten Konten im Verein.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead>
+                    <tbody id="membersBody"></tbody>
+                </table>
+            </div>
         </section>
     </div>
-
-    <!-- Offene Beitrittsanfragen -->
-    <section class="card admin-only" id="requestsCard">
-        <h2>Offene Beitrittsanfragen</h2>
-        <p class="card-desc">Neue Mitglieder, die sich für die Verwaltung oder eine Sparte registriert haben.</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>E-Mail</th>
-                        <th>Bereich / Sparte</th>
-                        <th>Rolle zuweisen</th>
-                        <th>Aktion</th>
-                    </tr>
-                </thead>
-                <tbody id="requestsBody"></tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- Mitgliederliste -->
-    <section class="card">
-        <h2>Mitglieder &amp; Rollen</h2>
-        <p class="card-desc">Übersicht aller dem Verein zugeordneten Benutzerkonten.</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>E-Mail</th>
-                        <th>Rolle</th>
-                        <th>Status</th>
-                        <th>Aktion</th>
-                    </tr>
-                </thead>
-                <tbody id="membersBody"></tbody>
-            </table>
-        </div>
-    </section>
 </main>
 
 <script type="module">
@@ -258,364 +175,91 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    let currentUser = null;
     let clubId = '';
-    let clubName = '';
-    let userRole = 'reader';
-    let isAdmin = false;
-    let clubData = {};
-    let divisionsRaw = {};
-    let membersRaw = {};
-
-    const globalMsg = document.getElementById('globalMsg');
-    const mainContent = document.getElementById('mainContent');
+    const msg = document.getElementById('globalMsg');
 
     function escapeHtml(str) {
-        return String(str ?? '')
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
-
     function showMsg(text, type = 'success') {
-        globalMsg.textContent = text;
-        globalMsg.className = `msg ${type}`;
-        setTimeout(() => { if (globalMsg.textContent === text) globalMsg.className = 'msg'; }, 5000);
+        msg.textContent = text; msg.className = `msg ${type}`;
+        setTimeout(() => { if (msg.textContent === text) msg.className = 'msg'; }, 4000);
     }
-
-    function slugify(name) {
-        return (name || '').toLowerCase()
-            .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'sparte';
-    }
-
-    function roleLabel(role) {
-        if (role === 'vereinsadmin' || role === 'admin') return 'Vereinsadmin';
-        if (role === 'spartenleiter') return 'Spartenleiter';
-        return 'Mitglied';
-    }
-
     function applyLogo(url) {
-        const pairs = [
-            ['headerLogoImg', 'headerCrestText'],
-            ['clubLogoPreview', 'clubLogoFallback']
-        ];
-        pairs.forEach(([imgId, txtId]) => {
-            const img = document.getElementById(imgId);
-            const txt = document.getElementById(txtId);
-            if (url) {
-                img.src = url; img.classList.add('visible'); txt.style.display = 'none';
-            } else {
-                img.removeAttribute('src'); img.classList.remove('visible'); txt.style.display = 'inline';
-            }
+        [['headerLogoImg', 'headerCrestText'], ['clubLogoPreview', 'clubLogoFallback']].forEach(([i, t]) => {
+            const img = document.getElementById(i), txt = document.getElementById(t);
+            if (url) { img.src = url; img.classList.add('visible'); txt.style.display = 'none'; }
+            else { img.removeAttribute('src'); img.classList.remove('visible'); txt.style.display = 'inline'; }
         });
     }
 
-    function renderClubInfo() {
-        document.getElementById('headerClubName').textContent = clubData.name || clubName || 'Teamplay';
-        document.getElementById('clubNameInput').value = clubData.name || clubName || '';
-        document.getElementById('clubCityInput').value = clubData.city || '';
-        document.getElementById('clubEmailInput').value = clubData.contactEmail || '';
-        const initials = (clubData.name || clubName || 'TP').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-        document.getElementById('headerCrestText').textContent = initials || 'TP';
-        document.getElementById('clubLogoFallback').textContent = initials || 'TP';
-        applyLogo(clubData.logo || '');
-    }
-
-    function renderDivisions() {
-        const container = document.getElementById('divisionList');
-        container.innerHTML = '';
-        const entries = Object.entries(divisionsRaw || {})
-            .map(([id, v]) => ({ id, name: v?.name || id, icon: v?.icon || '🏅' }))
-            .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-
-        if (!entries.length) {
-            container.innerHTML = '<div class="empty">Noch keine Sparten angelegt.</div>';
-            return;
-        }
-
-        entries.forEach((d) => {
-            const el = document.createElement('div');
-            el.className = 'division-item';
-            el.innerHTML = `<div class="division-info"><span>${escapeHtml(d.icon)}</span><span>${escapeHtml(d.name)}</span></div>`;
-            if (isAdmin) {
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn btn-danger';
-                delBtn.textContent = 'Löschen';
-                delBtn.onclick = async () => {
-                    if (!window.confirm(`Sparte „${d.name}“ wirklich entfernen?`)) return;
-                    try {
-                        await remove(ref(db, `clubs/${clubId}/divisions/${d.id}`));
-                        showMsg(`Sparte „${d.name}“ wurde gelöscht.`);
-                    } catch (err) {
-                        showMsg('Fehler: ' + (err.code || err.message), 'error');
-                    }
-                };
-                el.appendChild(delBtn);
-            }
-            container.appendChild(el);
-        });
-    }
-
-    function renderRequests() {
-        const body = document.getElementById('requestsBody');
-        body.innerHTML = '';
-        if (!isAdmin) return;
-
-        const requests = [];
-        const joinReqs = clubData.joinRequests || {};
-        Object.entries(joinReqs).forEach(([uid, r]) => {
-            if ((r?.status || 'pending') === 'pending') {
-                requests.push({ uid, email: r.email || uid, area: '🏛️ Verwaltung', divisionId: 'verwaltung', path: `clubs/${clubId}/joinRequests/${uid}` });
-            }
-        });
-
-        const divReqs = clubData.divisionJoinRequests || {};
-        Object.entries(divReqs).forEach(([divId, users]) => {
-            Object.entries(users || {}).forEach(([uid, r]) => {
-                if ((r?.status || 'pending') === 'pending') {
-                    const divName = r.divisionName || divisionsRaw[divId]?.name || divId;
-                    requests.push({ uid, email: r.email || uid, area: divName, divisionId: divId, path: `clubs/${clubId}/divisionJoinRequests/${divId}/${uid}` });
-                }
-            });
-        });
-
-        if (!requests.length) {
-            body.innerHTML = '<tr><td colspan="4" class="empty" style="padding:0.75rem;">Keine offenen Beitrittsanfragen vorhanden.</td></tr>';
-            return;
-        }
-
-        requests.forEach((req) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${escapeHtml(req.email)}</strong></td>
-                <td>${escapeHtml(req.area)}</td>
-                <td>
-                    <select class="role-select">
-                        <option value="reader">Mitglied</option>
-                        <option value="spartenleiter">Spartenleiter</option>
-                        <option value="vereinsadmin">Vereinsadmin</option>
-                    </select>
-                </td>
-                <td><div class="actions"></div></td>
-            `;
-            const roleSel = tr.querySelector('.role-select');
-            const actions = tr.querySelector('.actions');
-
-            const approveBtn = document.createElement('button');
-            approveBtn.type = 'button'; approveBtn.className = 'btn btn-approve'; approveBtn.textContent = 'Freigeben';
-            approveBtn.onclick = async () => {
-                const chosenRole = roleSel.value;
-                const updates = {
-                    [req.path]: null,
-                    [`clubs/${clubId}/members/${req.uid}/email`]: req.email,
-                    [`clubs/${clubId}/members/${req.uid}/role`]: chosenRole,
-                    [`clubs/${clubId}/members/${req.uid}/status`]: 'approved',
-                    [`clubs/${clubId}/members/${req.uid}/divisionId`]: req.divisionId,
-                    [`users/${req.uid}/memberships/${clubId}/role`]: chosenRole,
-                    [`users/${req.uid}/memberships/${clubId}/status`]: 'approved'
-                };
-                try {
-                    await update(ref(db), updates);
-                    showMsg(`Zugang für ${req.email} wurde freigegeben.`);
-                } catch (err) {
-                    showMsg('Fehler: ' + (err.code || err.message), 'error');
-                }
-            };
-
-            const rejectBtn = document.createElement('button');
-            rejectBtn.type = 'button'; rejectBtn.className = 'btn btn-reject'; rejectBtn.textContent = 'Ablehnen';
-            rejectBtn.onclick = async () => {
-                const updates = {
-                    [req.path]: null,
-                    [`clubs/${clubId}/members/${req.uid}/status`]: 'rejected',
-                    [`users/${req.uid}/memberships/${clubId}/status`]: 'rejected'
-                };
-                try {
-                    await update(ref(db), updates);
-                    showMsg(`Anfrage von ${req.email} wurde abgelehnt.`);
-                } catch (err) {
-                    showMsg('Fehler: ' + (err.code || err.message), 'error');
-                }
-            };
-
-            actions.append(approveBtn, rejectBtn);
-            body.appendChild(tr);
-        });
-    }
-
-    function renderMembers() {
-        const body = document.getElementById('membersBody');
-        body.innerHTML = '';
-        const list = Object.entries(membersRaw || {})
-            .map(([uid, m]) => ({ uid, ...(m || {}) }))
-            .sort((a, b) => (a.email || '').localeCompare(b.email || '', 'de'));
-
-        if (!list.length) {
-            body.innerHTML = '<tr><td colspan="4" class="empty" style="padding:0.75rem;">Keine Mitglieder gefunden.</td></tr>';
-            return;
-        }
-
-        list.forEach((m) => {
-            const st = m.status || 'approved';
-            const stCls = st === 'approved' ? 'pill-approved' : (st === 'suspended' ? 'pill-suspended' : 'pill-pending');
-            const stLbl = st === 'approved' ? 'Aktiv' : (st === 'suspended' ? 'Gesperrt' : (st === 'rejected' ? 'Abgelehnt' : 'Ausstehend'));
-
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${escapeHtml(m.email || m.uid)}</strong></td>
-                <td><span class="pill pill-role">${escapeHtml(roleLabel(m.role))}</span></td>
-                <td><span class="pill ${stCls}">${stLbl}</span></td>
-                <td><div class="actions"></div></td>
-            `;
-            const actions = tr.querySelector('.actions');
-
-            if (isAdmin && m.uid !== currentUser.uid) {
-                const sel = document.createElement('select');
-                sel.style.padding = '0.3rem 0.45rem'; sel.style.fontSize = '0.8rem';
-                [['reader', 'Mitglied'], ['spartenleiter', 'Spartenleiter'], ['vereinsadmin', 'Vereinsadmin']].forEach(([val, lbl]) => {
-                    const opt = document.createElement('option'); opt.value = val; opt.textContent = lbl;
-                    if ((m.role || 'reader') === val || (val === 'vereinsadmin' && m.role === 'admin')) opt.selected = true;
-                    sel.appendChild(opt);
-                });
-                sel.onchange = async () => {
-                    try {
-                        await update(ref(db), {
-                            [`clubs/${clubId}/members/${m.uid}/role`]: sel.value,
-                            [`users/${m.uid}/memberships/${clubId}/role`]: sel.value
-                        });
-                        showMsg(`Rolle für ${m.email} aktualisiert.`);
-                    } catch (err) {
-                        showMsg('Fehler: ' + (err.code || err.message), 'error');
-                    }
-                };
-                actions.appendChild(sel);
-
-                if (st === 'approved') {
-                    const suspBtn = document.createElement('button');
-                    suspBtn.type = 'button'; suspBtn.className = 'btn btn-reject'; suspBtn.textContent = 'Sperren';
-                    suspBtn.onclick = async () => {
-                        await update(ref(db), {
-                            [`clubs/${clubId}/members/${m.uid}/status`]: 'suspended',
-                            [`users/${m.uid}/memberships/${clubId}/status`]: 'suspended'
-                        });
-                        showMsg(`${m.email} wurde gesperrt.`);
-                    };
-                    actions.appendChild(suspBtn);
-                } else {
-                    const actBtn = document.createElement('button');
-                    actBtn.type = 'button'; actBtn.className = 'btn btn-approve'; actBtn.textContent = 'Aktivieren';
-                    actBtn.onclick = async () => {
-                        await update(ref(db), {
-                            [`clubs/${clubId}/members/${m.uid}/status`]: 'approved',
-                            [`users/${m.uid}/memberships/${clubId}/status`]: 'approved'
-                        });
-                        showMsg(`${m.email} wurde aktiviert.`);
-                    };
-                    actions.appendChild(actBtn);
-                }
-            }
-            body.appendChild(tr);
-        });
-    }
-
-    document.getElementById('clubInfoForm').addEventListener('submit', async (e) => {
+    document.getElementById('clubForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!isAdmin) return;
-        const newName = document.getElementById('clubNameInput').value.trim();
+        const name = document.getElementById('clubNameInput').value.trim();
         const city = document.getElementById('clubCityInput').value.trim();
         const contactEmail = document.getElementById('clubEmailInput').value.trim();
-        if (!newName) return;
-        try {
-            await update(ref(db), {
-                [`clubs/${clubId}/name`]: newName,
-                [`clubs/${clubId}/city`]: city,
-                [`clubs/${clubId}/contactEmail`]: contactEmail,
-                [`clubDirectory/${clubId}/name`]: newName
-            });
-            showMsg('Vereinsdaten wurden gespeichert.');
-        } catch (err) {
-            showMsg('Fehler: ' + (err.code || err.message), 'error');
-        }
-    });
-
-    document.getElementById('addDivisionForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!isAdmin) return;
-        const icon = document.getElementById('divIconInput').value.trim() || '🏅';
-        const name = document.getElementById('divNameInput').value.trim();
-        if (!name) return;
-        const divId = `${slugify(name)}-${Math.random().toString(36).slice(2, 5)}`;
-        try {
-            await set(ref(db, `clubs/${clubId}/divisions/${divId}`), { name, icon, createdAt: new Date().toISOString() });
-            document.getElementById('divNameInput').value = '';
-            showMsg(`Sparte „${name}“ wurde angelegt.`);
-        } catch (err) {
-            showMsg('Fehler: ' + (err.code || err.message), 'error');
-        }
+        await update(ref(db), {
+            [`clubs/${clubId}/name`]: name,
+            [`clubs/${clubId}/city`]: city,
+            [`clubs/${clubId}/contactEmail`]: contactEmail,
+            [`clubDirectory/${clubId}/name`]: name
+        });
+        showMsg('Vereinsdaten gespeichert.');
     });
 
     document.getElementById('clubLogoInput').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
-        if (!file || !isAdmin) return;
-        if (file.size > 5 * 1024 * 1024) { showMsg('Logo ist zu groß (max. 5 MB).', 'error'); e.target.value = ''; return; }
+        if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
             const img = new Image();
             img.onload = async () => {
-                const size = 256;
-                const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
+                const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
                 const ctx = canvas.getContext('2d');
-                const scale = Math.min(size / img.width, size / img.height);
-                ctx.drawImage(img, (size - img.width * scale) / 2, (size - img.height * scale) / 2, img.width * scale, img.height * scale);
-                try {
-                    await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL('image/png', 0.9));
-                    showMsg('Vereinslogo wurde gespeichert.');
-                } catch (err) { showMsg('Fehler: ' + (err.code || err.message), 'error'); }
+                const scale = Math.min(256 / img.width, 256 / img.height);
+                ctx.drawImage(img, (256 - img.width * scale) / 2, (256 - img.height * scale) / 2, img.width * scale, img.height * scale);
+                await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL('image/png', 0.9));
+                showMsg('Logo gespeichert.');
             };
             img.src = reader.result;
         };
         reader.readAsDataURL(file); e.target.value = '';
     });
 
-    document.getElementById('removeClubLogoBtn').addEventListener('click', async () => {
-        if (!isAdmin) return;
-        try { await remove(ref(db, `clubs/${clubId}/logo`)); showMsg('Vereinslogo wurde entfernt.'); }
-        catch (err) { showMsg('Fehler: ' + (err.code || err.message), 'error'); }
+    document.getElementById('removeLogoBtn').addEventListener('click', async () => {
+        await remove(ref(db, `clubs/${clubId}/logo`));
+        showMsg('Logo entfernt.');
     });
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-        await signOut(auth);
-        window.location.href = 'index.html';
+        await signOut(auth); window.location.href = 'index.html';
     });
 
     onAuthStateChanged(auth, async (user) => {
         if (!user) { window.location.href = 'index.html'; return; }
-        currentUser = user;
-        const uSnap = await get(ref(db, `users/${user.uid}`));
-        const uData = uSnap.val() || {};
+        const uData = (await get(ref(db, `users/${user.uid}`))).val() || {};
         clubId = uData.clubId || '';
-        clubName = uData.clubName || '';
-        userRole = uData.role || 'reader';
         if (!clubId) { window.location.href = 'index.html'; return; }
-
-        isAdmin = (userRole === 'vereinsadmin' || userRole === 'admin');
-        if (isAdmin) {
-            mainContent.classList.add('is-admin');
-            document.getElementById('clubNameInput').disabled = false;
-            document.getElementById('clubCityInput').disabled = false;
-            document.getElementById('clubEmailInput').disabled = false;
-        }
-        document.getElementById('headerUserMeta').textContent = `${user.email} · ${roleLabel(userRole)}`;
+        document.getElementById('headerUserMeta').textContent = user.email;
 
         onValue(ref(db, `clubs/${clubId}`), (snap) => {
-            clubData = snap.val() || {};
-            divisionsRaw = clubData.divisions || {};
-            membersRaw = clubData.members || {};
-            renderClubInfo();
-            renderDivisions();
-            renderRequests();
-            renderMembers();
+            const c = snap.val() || {};
+            document.getElementById('headerClubName').textContent = c.name || 'Teamplay';
+            document.getElementById('clubNameInput').value = c.name || '';
+            document.getElementById('clubCityInput').value = c.city || '';
+            document.getElementById('clubEmailInput').value = c.contactEmail || '';
+            const initials = (c.name || 'TP').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+            document.getElementById('headerCrestText').textContent = initials || 'TP';
+            document.getElementById('clubLogoFallback').textContent = initials || 'TP';
+            applyLogo(c.logo || '');
+
+            const body = document.getElementById('membersBody');
+            body.innerHTML = '';
+            Object.entries(c.members || {}).forEach(([uid, m]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${escapeHtml(m.email || uid)}</td><td>${escapeHtml(m.role || 'reader')}</td><td>${escapeHtml(m.status || 'approved')}</td>`;
+                body.appendChild(tr);
+            });
         });
     });
 </script>
