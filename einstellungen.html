@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Einstellungen</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="appShell"></div>
+
+<main>
+    <div class="page-stack">
+        <div class="panel-card">
+            <h2>Persönliche Daten</h2>
+            <form id="profileForm">
+                <div class="profile-grid">
+                    <div class="field-group"><label for="email">E-Mail</label><input id="email" readonly></div>
+                    <div class="field-group"><label for="firstName">Vorname</label><input id="firstName"></div>
+                    <div class="field-group"><label for="lastName">Nachname</label><input id="lastName"></div>
+                    <div class="field-group"><label for="birthDate">Geburtsdatum</label><input type="date" id="birthDate"></div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:0.6rem;">Speichern</button>
+                <div class="profile-feedback" id="profileFeedback"></div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<script type="module">
+    import { initAppShell, setFeedback, db } from './app-shell.js';
+    import { ref, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    initAppShell({
+        pageKind: 'settings',
+        onReady: async (ctx) => {
+            document.getElementById('headerSubtitle').textContent = 'Einstellungen';
+            document.getElementById('email').value = ctx.user.email || '';
+            document.getElementById('firstName').value = ctx.userData.firstName || '';
+            document.getElementById('lastName').value = ctx.userData.lastName || '';
+            document.getElementById('birthDate').value = ctx.userData.birthDate || '';
+            document.getElementById('profileForm').onsubmit = async e => {
+                e.preventDefault();
+                const firstName = document.getElementById('firstName').value.trim();
+                const lastName = document.getElementById('lastName').value.trim();
+                const birthDate = document.getElementById('birthDate').value;
+                await update(ref(db, `users/${ctx.user.uid}`), { firstName, lastName, birthDate });
+                await update(ref(db, `clubs/${ctx.clubId}/members/${ctx.user.uid}`), { firstName, lastName, birthDate });
+                setFeedback('profileFeedback', 'Gespeichert.');
+            };
+        }
+    });
+</script>
+</body>
+</html>
