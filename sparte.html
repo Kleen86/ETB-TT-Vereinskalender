@@ -30,6 +30,24 @@
             --sperre-text: #7f1d1d;
         }
 
+        /* Kompakte Buttons im Reiter Training (ca. halb so groß) */
+        .training-actions {
+            gap: 0.25rem;
+        }
+
+        .training-btn-compact {
+            padding: 0.18rem 0.42rem !important;
+            font-size: 0.68rem !important;
+            line-height: 1.15 !important;
+            min-height: 22px;
+            border-radius: 5px !important;
+        }
+
+        .training-btn-compact.btn-danger {
+            padding: 0.18rem 0.34rem !important;
+            min-width: 22px;
+        }
+
         /* Festes, kompaktes Monatsraster */
         .month-grid {
             display: grid;
@@ -1404,13 +1422,13 @@
 
                     const joinBtn = document.createElement('button');
                     joinBtn.type = 'button';
-                    joinBtn.className = isJoined ? 'btn' : 'btn btn-success';
+                    joinBtn.className = (isJoined ? 'btn' : 'btn btn-success') + ' training-btn-compact';
                     joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen';
                     joinBtn.onclick = () => toggleTrainingAttendance(s);
 
                     const listBtn = document.createElement('button');
                     listBtn.type = 'button';
-                    listBtn.className = 'btn';
+                    listBtn.className = 'btn training-btn-compact';
                     listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
                     listBtn.onclick = () => openAttendeesModal(s.key);
 
@@ -1421,7 +1439,7 @@
                     if (canDelete) {
                         const del = document.createElement('button');
                         del.type = 'button';
-                        del.className = 'btn btn-danger';
+                        del.className = 'btn btn-danger training-btn-compact';
                         del.textContent = '✕';
                         del.title = s.isSpecial ? 'Sondertraining löschen' : 'Trainingstermin als ausgefallen löschen';
                         del.onclick = () => cancelOrDeleteTrainingSession(s);
