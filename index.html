@@ -295,14 +295,16 @@
                 <span class="hint">Dein Zugang wird erst nach Freigabe durch einen Admin aktiviert.</span>
             </div>
             <div class="form-group" id="divisionSelectGroup" style="display:none;">
-                <label for="regDivision">Sparte / Bereich</label>
-                <select id="regDivision"></select>
-                <span class="hint">Es werden nur die bereits angelegten Sparten des Vereins angezeigt.</span>
+                <label for="regDivision">Sparte, in der du dich registrieren möchtest</label>
+                <select id="regDivision">
+                    <option value="verwaltung">🏛️ Verwaltung</option>
+                </select>
+                <span class="hint">Wähle Verwaltung oder eine bestehende Sparte des Vereins.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
                 <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
-                <span class="hint">Nach Freigabe durch den System-Admin erhältst du automatisch die Rolle <strong>Vereinsadmin</strong>.</span>
+                <span class="hint">Du bist automatisch in der <strong>Verwaltung</strong> (Rolle <strong>Vereinsadmin</strong>) und kannst nach der Freigabe Sparten erstellen und ihnen beitreten.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -324,7 +326,7 @@
         <h2 style="font-size:1.18rem; color:var(--crest-dark); margin-bottom:0.65rem;">Neuer Verein wurde beantragt</h2>
         <div class="info-box">
             <p>Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> wurde erfolgreich angelegt und wartet nun auf die Prüfung.</p>
-            <p>Der System-Admin muss den Zugang zu einem neuen Verein erst freigeben. Danach startest du automatisch als <strong>Vereinsadmin</strong>.</p>
+            <p>Du bist automatisch der <strong>Verwaltung</strong> zugeordnet. Nach der Freigabe durch den System-Admin kannst du dort <strong>Sparten erstellen und ihnen beitreten</strong>.</p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromInfoBtn">Zurück zu Anmelden</button>
     </section>
@@ -520,11 +522,8 @@
 
     function escapeHtml(str) {
         return String(str ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function translateAuthError(err) {
@@ -540,31 +539,17 @@
         return map[code] || err?.message || 'Unbekannter Fehler.';
     }
 
-    function showMsg(text, type = 'error') {
-        msgBox.textContent = text;
-        msgBox.className = `msg ${type}`;
-    }
-    function showResetMsg(text, type = 'error') {
-        resetMsgBox.textContent = text;
-        resetMsgBox.className = `msg ${type}`;
-    }
-    function showAdminLoginMsg(text, type = 'error') {
-        platformAdminLoginMsg.textContent = text;
-        platformAdminLoginMsg.className = `msg ${type}`;
-    }
-    function showDashboardMsg(text, type = 'success') {
-        platformDashboardMsg.textContent = text;
-        platformDashboardMsg.className = `msg ${type}`;
-    }
+    function showMsg(text, type = 'error') { msgBox.textContent = text; msgBox.className = `msg ${type}`; }
+    function showResetMsg(text, type = 'error') { resetMsgBox.textContent = text; resetMsgBox.className = `msg ${type}`; }
+    function showAdminLoginMsg(text, type = 'error') { platformAdminLoginMsg.textContent = text; platformAdminLoginMsg.className = `msg ${type}`; }
+    function showDashboardMsg(text, type = 'success') { platformDashboardMsg.textContent = text; platformDashboardMsg.className = `msg ${type}`; }
 
     function switchToLoginTab() {
         clubPendingInfoView.classList.remove('active');
         memberPendingInfoView.classList.remove('active');
         authMainView.style.display = 'block';
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        loginForm.style.display = 'block';
-        registerForm.style.display = 'none';
+        tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+        loginForm.style.display = 'block'; registerForm.style.display = 'none';
         msgBox.className = 'msg';
     }
 
@@ -594,16 +579,16 @@
 
     /* Plattform-Logo */
     function applyPlatformLogo(logoDataUrl) {
-        const authImg = document.getElementById('authLogoImg');
-        const authTxt = document.getElementById('authCrestText');
-        const prevImg = document.getElementById('platformLogoPreviewImg');
-        const prevTxt = document.getElementById('platformLogoPreviewFallback');
-        const setEl = (img, txt) => {
+        const pairs = [
+            ['authLogoImg', 'authCrestText'],
+            ['platformLogoPreviewImg', 'platformLogoPreviewFallback']
+        ];
+        pairs.forEach(([imgId, txtId]) => {
+            const img = document.getElementById(imgId);
+            const txt = document.getElementById(txtId);
             if (logoDataUrl) { img.src = logoDataUrl; img.classList.add('visible'); txt.style.display = 'none'; }
             else { img.removeAttribute('src'); img.classList.remove('visible'); txt.style.display = 'inline'; }
-        };
-        setEl(authImg, authTxt);
-        setEl(prevImg, prevTxt);
+        });
     }
 
     onValue(ref(db, 'platformConfig/logo'), (snap) => applyPlatformLogo(snap.val() || ''), () => applyPlatformLogo(''));
@@ -629,9 +614,7 @@
                 try {
                     await set(ref(db, 'platformConfig/logo'), canvas.toDataURL('image/png', 0.9));
                     showDashboardMsg('Teamplay-Logo wurde gespeichert.', 'success');
-                } catch (err) {
-                    showDashboardMsg('Logo konnte nicht gespeichert werden: ' + (err.code || err.message), 'error');
-                }
+                } catch (err) { showDashboardMsg('Fehler: ' + (err.code || err.message), 'error'); }
             };
             img.src = reader.result;
         };
@@ -643,37 +626,28 @@
         catch (err) { showDashboardMsg('Fehler: ' + (err.code || err.message), 'error'); }
     });
 
-    /* Sparten-Dropdown für gewählten Verein laden */
+    /* Sparten-Feld für gewählten Verein laden */
     async function loadClubDivisionsForRegister(clubId) {
-        regDivision.innerHTML = '';
+        regDivision.innerHTML = '<option value="verwaltung">🏛️ Verwaltung</option>';
         divisionSelectGroup.style.display = 'none';
         if (!clubId || regClubMode.value === '__new__') return;
 
         try {
             const snap = await get(ref(db, `clubs/${clubId}/divisions`));
             const raw = snap.val() || {};
-            const divs = Object.entries(raw)
+            Object.entries(raw)
                 .map(([id, v]) => ({ id, name: v?.name || id, icon: v?.icon || '🏅' }))
-                .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-
-            const optVerw = document.createElement('option');
-            optVerw.value = 'verwaltung';
-            optVerw.textContent = '🏛️ Verwaltung';
-            regDivision.appendChild(optVerw);
-
-            divs.forEach((d) => {
-                const opt = document.createElement('option');
-                opt.value = d.id;
-                opt.textContent = `${d.icon} ${d.name}`;
-                regDivision.appendChild(opt);
-            });
-
-            divisionSelectGroup.style.display = 'flex';
+                .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+                .forEach((d) => {
+                    const opt = document.createElement('option');
+                    opt.value = d.id;
+                    opt.textContent = `${d.icon} ${d.name}`;
+                    regDivision.appendChild(opt);
+                });
         } catch (_) {
-            // Falls kein Leserecht auf divisions vor Login besteht, nur Verwaltung anbieten
-            regDivision.innerHTML = '<option value="verwaltung">🏛️ Verwaltung</option>';
-            divisionSelectGroup.style.display = 'flex';
+            // Bei fehlendem Vorab-Leserecht bleibt Verwaltung als Standardoption erhalten
         }
+        divisionSelectGroup.style.display = 'flex';
     }
 
     function selectClubFromSearch(club) {
@@ -698,9 +672,7 @@
         } else {
             activeSearchMatches.forEach((club, idx) => {
                 const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'club-search-item';
-                btn.setAttribute('role', 'option');
+                btn.type = 'button'; btn.className = 'club-search-item'; btn.setAttribute('role', 'option');
                 btn.textContent = club.name;
                 btn.addEventListener('click', () => selectClubFromSearch(club));
                 btn.addEventListener('mouseenter', () => {
@@ -754,8 +726,7 @@
             const dir = directoryRaw[id] || {};
             const full = clubsRaw[id] || {};
             combined.push({
-                id,
-                name: full.name || dir.name || id,
+                id, name: full.name || dir.name || id,
                 status: full.status || dir.status || 'approved',
                 ownerEmail: full.ownerEmail || dir.ownerEmail || '',
                 ownerUid: full.ownerUid || dir.ownerUid || '',
@@ -831,10 +802,7 @@
             const adminSnap = await get(ref(db, `platformAdmins/${auth.currentUser.uid}`)).catch(() => null);
             if (adminSnap?.exists() && adminSnap.val() === true) {
                 sessionStorage.setItem(ADMIN_DASH_FLAG, '1');
-                isPlatformAdminSession = true;
-                startAdminClubsListener();
-                openDashboardModal();
-                return;
+                isPlatformAdminSession = true; startAdminClubsListener(); openDashboardModal(); return;
             }
         }
         platformAdminLoginMsg.className = 'msg';
@@ -856,19 +824,16 @@
         const submitBtn = document.getElementById('platformAdminLoginSubmit');
         submitBtn.disabled = true; platformAdminLoginMsg.className = 'msg';
         try {
-            const email = document.getElementById('platformAdminEmail').value.trim();
-            const password = document.getElementById('platformAdminPassword').value;
-            const cred = await signInWithEmailAndPassword(auth, email, password);
+            const cred = await signInWithEmailAndPassword(auth, document.getElementById('platformAdminEmail').value.trim(), document.getElementById('platformAdminPassword').value);
             const adminSnap = await get(ref(db, `platformAdmins/${cred.user.uid}`));
             if (!adminSnap.exists() || adminSnap.val() !== true) {
                 await signOut(auth);
                 showAdminLoginMsg('Dieses Konto ist nicht als System-Admin freigeschaltet.', 'error');
                 return;
             }
-            await set(ref(db, 'platformConfig/adminEmail'), email).catch(() => {});
+            await set(ref(db, 'platformConfig/adminEmail'), cred.user.email).catch(() => {});
             sessionStorage.setItem(ADMIN_DASH_FLAG, '1');
-            isPlatformAdminSession = true;
-            startAdminClubsListener();
+            isPlatformAdminSession = true; startAdminClubsListener();
             const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
             if (clubsSnap?.exists()) { clubsRaw = clubsSnap.val() || {}; rebuildClubsView(); }
             platformAdminLoginModal.classList.remove('open');
@@ -889,12 +854,10 @@
     document.getElementById('closePlatformDashboardBtn').addEventListener('click', () => platformDashboardModal.classList.remove('open'));
     document.getElementById('platformAdminLogoutBtn').addEventListener('click', async () => {
         sessionStorage.removeItem(ADMIN_DASH_FLAG);
-        isPlatformAdminSession = false; authFlowActive = false;
-        stopAdminClubsListener();
+        isPlatformAdminSession = false; authFlowActive = false; stopAdminClubsListener();
         platformDashboardModal.classList.remove('open');
         loginBtn.disabled = false; registerBtn.disabled = false;
-        await signOut(auth); switchToLoginTab();
-        showMsg('System-Admin abgemeldet.', 'success');
+        await signOut(auth); switchToLoginTab(); showMsg('System-Admin abgemeldet.', 'success');
     });
 
     async function setClubStatus(club, status) {
@@ -902,18 +865,17 @@
         if (status === 'approved' && club.ownerUid) {
             updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = 'vereinsadmin';
             updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = 'approved';
+            updates[`clubs/${club.id}/members/${club.ownerUid}/divisionId`] = 'verwaltung';
             updates[`users/${club.ownerUid}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/role`] = 'vereinsadmin';
-            updates[`users/${club.ownerUid}/memberships/${club.id}`] = { clubId: club.id, clubName: club.name, role: 'vereinsadmin', status: 'approved', team: '' };
+            updates[`users/${club.ownerUid}/memberships/${club.id}`] = { clubId: club.id, clubName: club.name, role: 'vereinsadmin', divisionId: 'verwaltung', status: 'approved', team: '' };
         }
         try {
             await update(ref(db), updates);
             const labels = { approved: `Verein „${club.name}“ freigegeben.`, suspended: `Verein „${club.name}“ gesperrt.`, rejected: `Verein „${club.name}“ abgelehnt.` };
             showDashboardMsg(labels[status] || 'Status aktualisiert.', 'success');
-        } catch (err) {
-            showDashboardMsg('Fehler: ' + (err.code || err.message), 'error');
-        }
+        } catch (err) { showDashboardMsg('Fehler: ' + (err.code || err.message), 'error'); }
     }
 
     async function deleteRejectedClub(club) {
@@ -923,9 +885,7 @@
             if (club.ownerUid) updates[`users/${club.ownerUid}/memberships/${club.id}`] = null;
             await update(ref(db), updates);
             showDashboardMsg(`Verein „${club.name}“ wurde gelöscht.`, 'success');
-        } catch (err) {
-            showDashboardMsg('Fehler: ' + (err.code || err.message), 'error');
-        }
+        } catch (err) { showDashboardMsg('Fehler: ' + (err.code || err.message), 'error'); }
     }
 
     function getStatusMeta(status) {
@@ -1024,7 +984,7 @@
         const memberSnap = await get(memberRef);
 
         if (!memberSnap.exists()) {
-            await set(memberRef, { email: user.email, role: activeRole, status: 'approved', joinedAt: new Date().toISOString() });
+            await set(memberRef, { email: user.email, role: activeRole, divisionId: 'verwaltung', status: 'approved', joinedAt: new Date().toISOString() });
         } else {
             const memberData = memberSnap.val() || {};
             const memberStatus = memberData.status || 'approved';
@@ -1037,8 +997,9 @@
         await update(ref(db, `users/${user.uid}`), {
             email: user.email, clubId: activeClubId, clubName: activeClubName || activeClubId, role: activeRole,
             [`memberships/${activeClubId}`]: {
-                clubId: activeClubId, clubName: activeClubName || activeClubId, role: activeRole, status: 'approved',
-                team: memberSnap.val()?.team || uData.memberships?.[activeClubId]?.team || ''
+                clubId: activeClubId, clubName: activeClubName || activeClubId, role: activeRole,
+                divisionId: memberSnap.val()?.divisionId || uData.memberships?.[activeClubId]?.divisionId || 'verwaltung',
+                status: 'approved', team: memberSnap.val()?.team || uData.memberships?.[activeClubId]?.team || ''
             },
             bannedFromClub: null
         });
@@ -1065,11 +1026,8 @@
         try {
             const cred = await signInWithEmailAndPassword(auth, document.getElementById('loginEmail').value.trim(), document.getElementById('loginPassword').value);
             await ensureUserMembershipAndRedirect(cred.user, false);
-        } catch (err) {
-            showMsg('Login fehlgeschlagen: ' + translateAuthError(err));
-        } finally {
-            authFlowActive = false; loginBtn.disabled = false;
-        }
+        } catch (err) { showMsg('Login fehlgeschlagen: ' + translateAuthError(err)); }
+        finally { authFlowActive = false; loginBtn.disabled = false; }
     });
 
     registerForm.addEventListener('submit', async (e) => {
@@ -1087,6 +1045,8 @@
                 targetClubName = document.getElementById('regNewClubName').value.trim();
                 if (!targetClubName) throw new Error('Bitte einen Vereinsnamen eingeben.');
                 targetClubId = `${slugifyClubId(targetClubName)}-${Math.random().toString(36).slice(2, 6)}`;
+                targetDivisionId = 'verwaltung';
+                targetDivisionLabel = 'Verwaltung';
                 assignedRole = 'vereinsadmin';
             } else {
                 const typedName = regExistingClubSearch.value.trim().toLowerCase();
@@ -1112,9 +1072,9 @@
             if (isNewClub) {
                 await set(ref(db, `clubs/${targetClubId}`), { name: targetClubName, status: 'pending', ownerUid: uid, ownerEmail: email, createdAt: nowIso });
                 await set(ref(db, `clubDirectory/${targetClubId}`), { name: targetClubName, status: 'pending', ownerUid: uid, ownerEmail: email, createdAt: nowIso });
-                await set(ref(db, `clubs/${targetClubId}/members/${uid}`), { email, role: 'vereinsadmin', status: 'pending', joinedAt: nowIso });
+                await set(ref(db, `clubs/${targetClubId}/members/${uid}`), { email, role: 'vereinsadmin', divisionId: 'verwaltung', status: 'pending', joinedAt: nowIso });
 
-                const memObj = { clubId: targetClubId, clubName: targetClubName, role: 'vereinsadmin', status: 'pending', team: '' };
+                const memObj = { clubId: targetClubId, clubName: targetClubName, role: 'vereinsadmin', divisionId: 'verwaltung', status: 'pending', team: '' };
                 if (isExistingAccount) await update(ref(db, `users/${uid}`), { email, [`memberships/${targetClubId}`]: memObj });
                 else await set(ref(db, `users/${uid}`), { email, clubId: targetClubId, clubName: targetClubName, role: 'vereinsadmin', memberships: { [targetClubId]: memObj }, createdAt: nowIso });
 
@@ -1134,9 +1094,9 @@
                 });
             }
 
-            await set(ref(db, `clubs/${targetClubId}/members/${uid}`), { email, role: 'reader', status: 'pending', joinedAt: nowIso });
+            await set(ref(db, `clubs/${targetClubId}/members/${uid}`), { email, role: 'reader', divisionId: targetDivisionId, status: 'pending', joinedAt: nowIso });
 
-            const memObj = { clubId: targetClubId, clubName: targetClubName, role: 'reader', status: 'pending', team: '' };
+            const memObj = { clubId: targetClubId, clubName: targetClubName, role: 'reader', divisionId: targetDivisionId, status: 'pending', team: '' };
             if (isExistingAccount) {
                 const existingUser = (await get(ref(db, `users/${uid}`))).val() || {};
                 await update(ref(db, `users/${uid}`), {
