@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sparten-Administration</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="appShell"></div>
+
+<main>
+    <div class="page-stack">
+        <div class="panel-card">
+            <h2 id="divAdminTitle">Sparten-Administration</h2>
+            <p class="admin-note">Mannschaften und Freigaben für diese Sparte verwalten.</p>
+            <div class="form-row">
+                <div class="field-group"><label for="newTeamInput">Neue Mannschaft</label><input id="newTeamInput" placeholder="z. B. 1. Herren"></div>
+                <button type="button" class="btn btn-primary" id="addTeamBtn">Hinzufügen</button>
+            </div>
+            <ul class="team-list" id="teamList"></ul>
+            <div class="profile-feedback" id="teamFeedback"></div>
+        </div>
+    </div>
+</main>
+
+<script type="module">
+    import { initAppShell, setFeedback, db } from './app-shell.js';
+    import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    initAppShell({
+        pageKind: 'divAdmin',
+        onReady: async (ctx) => {
+            if (ctx.role !== 'admin') { window.location.href = `sparte-verein.html?club=${encodeURIComponent(ctx.clubId)}&div=${encodeURIComponent(ctx.divisionId)}`; return; }
+            document.getElementById('headerSubtitle').textContent = `${ctx.division.icon} ${ctx.division.name} · Administration`;
+            document.getElementById('divAdminTitle').textContent = `Administration · ${ctx.division.name}`;
+            const teamsRef = ref(db, `clubs/${ctx.clubId}/divisionsData/${ctx.divisionId}/teams`);
+            let teams = [];
+            onValue(teamsRef, s => {
+                const v = s.val(); teams = v ? (Array.isArray(v) ? v : Object.values(v)) : [];
+                const ul = document.getElementById('teamList'); ul.innerHTML = '';
+                teams.forEach((t, i) => {
+                    const li = document.createElement('li'); li.className = 'team-item'; li.textContent = t;
+                    const del = document.createElement('button'); del.className = 'btn btn-danger'; del.textContent = '✕';
+                    del.onclick = () => set(teamsRef, teams.filter((_, idx) => idx !== i));
+                    li.appendChild(del); ul.appendChild(li);
+                });
+            });
+            document.getElementById('addTeamBtn').onclick = async () => {
+                const val = document.getElementById('newTeamInput').value.trim(); if (!val) return;
+                await set(teamsRef, [...teams, val]); document.getElementById('newTeamInput').value = '';
+                setFeedback('teamFeedback', 'Mannschaft gespeichert.');
+            };
+        }
+    });
+</script>
+</body>
+</html>
