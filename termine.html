@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teamplay – Termine & Kalender</title>
+    <style>
+        :root {
+            --crest-blue: #0b5ba8;
+            --crest-dark: #08437d;
+            --crest-mid: #1d70b8;
+            --crest-soft: #eef5fc;
+            --crest-border: #c5dcf2;
+            --text: #0c2d4e;
+            --text-muted: #547291;
+            --bg: #f4f8fc;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        .topbar {
+            background: linear-gradient(135deg, var(--crest-dark), var(--crest-blue), var(--crest-mid));
+            color: #fff; padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .brand { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-badge {
+            width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--crest-dark);
+            display: flex; align-items: center; justify-content: center; font-weight: 900; overflow: hidden; border: 2px solid rgba(255,255,255,0.7);
+        }
+        .logo-badge img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .brand-title { font-size: 1.1rem; font-weight: 800; }
+        .brand-sub { font-size: 0.78rem; opacity: 0.9; }
+
+        .top-controls { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+        .club-select { padding: 0.45rem 0.7rem; border-radius: 8px; border: none; font-weight: 700; color: var(--crest-dark); background: #fff; }
+        .nav-pills { display: flex; gap: 0.4rem; }
+        .nav-pill {
+            color: #fff; text-decoration: none; padding: 0.42rem 0.8rem; border-radius: 8px; font-weight: 700; font-size: 0.88rem;
+            background: rgba(255,255,255,0.14);
+        }
+        .nav-pill.active, .nav-pill:hover { background: #fff; color: var(--crest-dark); }
+
+        .burger-wrap { position: relative; }
+        .burger-btn {
+            width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.45);
+            background: rgba(255,255,255,0.16); color: #fff; font-size: 1.25rem; cursor: pointer;
+        }
+        .burger-drawer {
+            display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 240px;
+            background: #fff; color: var(--text); border-radius: 12px; border: 1px solid var(--crest-border);
+            box-shadow: 0 14px 32px rgba(8,67,125,0.22); padding: 0.5rem; z-index: 200;
+        }
+        .burger-drawer.open { display: block; }
+        .burger-meta { padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--crest-soft); margin-bottom: 0.35rem; display: flex; flex-direction: column; font-size: 0.82rem; color: var(--text-muted); }
+        .burger-meta strong { color: var(--crest-dark); font-size: 0.92rem; }
+        .burger-item {
+            display: block; width: 100%; text-align: left; text-decoration: none; background: none; border: none;
+            padding: 0.55rem 0.65rem; border-radius: 8px; color: var(--text); font-weight: 600; font-size: 0.9rem; cursor: pointer;
+        }
+        .burger-item:hover { background: var(--crest-soft); color: var(--crest-dark); }
+        .burger-item.danger { color: #b91c1c; }
+        .burger-divider { height: 1px; background: var(--crest-border); margin: 0.35rem 0; }
+
+        .container { max-width: 1180px; margin: 1.25rem auto; padding: 0 1rem 2.5rem; }
+        .card { background: #fff; border: 1px solid var(--crest-border); border-radius: 14px; padding: 1.25rem; margin-bottom: 1rem; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+        .btn-group { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+
+        .btn {
+            padding: 0.52rem 0.9rem; border-radius: 9px; border: none; background: var(--crest-blue);
+            color: #fff; font-weight: 700; cursor: pointer; font-size: 0.88rem;
+        }
+        .btn.active { background: var(--crest-dark); box-shadow: inset 0 0 0 2px #fff; }
+        .btn.secondary { background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border); }
+        .btn.danger { background: #dc2626; }
+
+        .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
+        .form-group { display: flex; flex-direction: column; gap: 0.28rem; }
+        label { font-size: 0.82rem; font-weight: 700; }
+        input, select {
+            padding: 0.55rem 0.68rem; border-radius: 8px; border: 1px solid var(--crest-border);
+            background: var(--crest-soft); color: var(--text); font-size: 0.9rem;
+        }
+
+        .upcoming-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.65rem; }
+        .event-chip {
+            border: 1px solid var(--crest-border); border-left: 5px solid var(--crest-blue);
+            border-radius: 10px; padding: 0.7rem 0.8rem; background: #fbfdff;
+        }
+        .event-chip.block { border-left-color: #dc2626; background: #fff5f5; }
+        .event-chip small { color: var(--text-muted); display: block; margin-top: 0.2rem; }
+
+        .cal-grid-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.45rem; }
+        .cal-grid-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.55rem; }
+        .cal-head { font-weight: 800; font-size: 0.82rem; color: var(--crest-dark); text-align: center; padding: 0.35rem; }
+        .cal-cell {
+            min-height: 98px; border: 1px solid var(--crest-border); border-radius: 10px; padding: 0.45rem;
+            background: #fff; display: flex; flex-direction: column; gap: 0.3rem;
+        }
+        .cal-cell.muted { background: #f8fafc; opacity: 0.65; }
+        .cal-cell.today { border: 2px solid var(--crest-blue); }
+        .cal-day-num { font-size: 0.82rem; font-weight: 800; color: var(--crest-dark); }
+        .cal-ev {
+            font-size: 0.76rem; padding: 0.22rem 0.4rem; border-radius: 6px;
+            background: var(--crest-soft); color: var(--crest-dark); font-weight: 700;
+            display: flex; justify-content: space-between; align-items: center; gap: 0.25rem;
+        }
+        .cal-ev.block { background: #fee2e2; color: #991b1b; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 0.65rem; font-size: 0.88rem; }
+        th, td { padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--crest-border); text-align: left; }
+        th { background: var(--crest-soft); color: var(--crest-dark); }
+
+        .toast { margin-bottom: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 9px; display: none; font-weight: 600; font-size: 0.88rem; }
+        .toast.ok { display: block; background: #dcfce7; color: #166534; }
+        .toast.err { display: block; background: #fee2e2; color: #991b1b; }
+
+        .modal-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(8,67,125,0.55);
+            align-items: center; justify-content: center; padding: 1rem; z-index: 300;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box { background: #fff; border-radius: 14px; padding: 1.25rem; width: 100%; max-width: 820px; max-height: 88vh; overflow: auto; border: 1px solid var(--crest-border); }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <div class="logo-badge">
+            <img data-club-logo alt="Vereinslogo">
+            <span data-club-logo-fallback>TP</span>
+        </div>
+        <div>
+            <div class="brand-title" id="clubTitle">Termine &amp; Kalender</div>
+            <div class="brand-sub" id="clubSub">Lade Daten …</div>
+        </div>
+    </div>
+    <div class="top-controls">
+        <select id="clubSwitcher" class="club-select" aria-label="Verein wechseln"></select>
+        <nav class="nav-pills" id="topNavMount"></nav>
+        <div class="burger-wrap" id="burgerMenuMount"></div>
+    </div>
+</header>
+
+<main class="container">
+    <div id="toast" class="toast"></div>
+
+    <!-- Anstehende Termine (7 Tage) -->
+    <section class="card">
+        <h2 style="font-size:1.05rem;color:var(--crest-dark);margin-bottom:0.75rem;">Anstehende Termine (nächste 7 Tage)</h2>
+        <div class="upcoming-list" id="upcoming7List"></div>
+    </section>
+
+    <!-- Termin / Hallensperrung anlegen -->
+    <section class="card">
+        <h2 style="font-size:1.05rem;color:var(--crest-dark);margin-bottom:0.75rem;">Termin oder Hallensperrung anlegen</h2>
+        <form id="eventForm" class="grid-form">
+            <div class="form-group">
+                <label for="evTitle">Titel</label>
+                <input type="text" id="evTitle" required placeholder="z. B. Punktspiel / Hallensperrung">
+            </div>
+            <div class="form-group">
+                <label for="evDate">Datum</label>
+                <input type="date" id="evDate" required>
+            </div>
+            <div class="form-group">
+                <label for="evTime">Uhrzeit</label>
+                <input type="text" id="evTime" placeholder="18:00 – 20:00">
+            </div>
+            <div class="form-group">
+                <label for="evSection">Sparte</label>
+                <select id="evSection"></select>
+            </div>
+            <div class="form-group">
+                <label for="evVenue">Sportstätte</label>
+                <select id="evVenue"></select>
+            </div>
+            <div class="form-group">
+                <label for="evType">Art</label>
+                <select id="evType">
+                    <option value="event">Termin</option>
+                    <option value="block">Hallensperrung</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn">Speichern</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Kalender (Tag / Woche / Monat) + Export & Vorschau -->
+    <section class="card">
+        <div class="toolbar">
+            <div class="btn-group">
+                <button type="button" class="btn secondary" id="prevPeriodBtn">&lsaquo;</button>
+                <button type="button" class="btn secondary" id="todayBtn">Heute</button>
+                <button type="button" class="btn secondary" id="nextPeriodBtn">&rsaquo;</button>
+                <strong id="periodLabel" style="margin-left:0.4rem;color:var(--crest-dark);"></strong>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn" data-view="day" id="viewDayBtn">Tag</button>
+                <button type="button" class="btn" data-view="week" id="viewWeekBtn">Woche</button>
+                <button type="button" class="btn active" data-view="month" id="viewMonthBtn">Monat</button>
+                <button type="button" class="btn secondary" id="previewExportBtn">Vorschau</button>
+                <button type="button" class="btn secondary" id="exportExcelBtn">Excel (CSV)</button>
+                <button type="button" class="btn secondary" id="exportPdfBtn">PDF / Druck</button>
+            </div>
+        </div>
+        <div id="calendarViewport"></div>
+    </section>
+
+    <!-- Listenansicht aller Termine & Sperrungen -->
+    <section class="card">
+        <h2 style="font-size:1.05rem;color:var(--crest-dark);margin-bottom:0.5rem;">Alle Termine &amp; Hallensperrungen</h2>
+        <table>
+            <thead><tr><th>Datum</th><th>Zeit</th><th>Titel</th><th>Art</th><th>Sparte</th><th>Sportstätte</th><th>Aktion</th></tr></thead>
+            <tbody id="eventsTableBody"></tbody>
+        </table>
+    </section>
+</main>
+
+<!-- Vorschau-Modal -->
+<div class="modal-backdrop" id="previewModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+        <div class="toolbar">
+            <h3 style="color:var(--crest-dark);">Export-Vorschau</h3>
+            <div class="btn-group">
+                <button type="button" class="btn" id="modalPrintBtn">PDF / Drucken</button>
+                <button type="button" class="btn secondary" id="closePreviewBtn">Schließen</button>
+            </div>
+        </div>
+        <div id="previewTableWrap"></div>
+    </div>
+</div>
+
+<script type="module">
+    import {
+        requireClubSession,
+        mountSharedShell,
+        bindClubSwitcher,
+        downloadCsv,
+        printHtmlReport,
+        slugify,
+        escapeHtml
+    } from "./shared-club.js";
+    import { ref, get, push, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    let session = null;
+    let eventsList = [];
+    let viewMode = "month";
+    let cursorDate = new Date();
+
+    const toastEl = document.getElementById("toast");
+    function showToast(msg, type = "ok") {
+        toastEl.textContent = msg;
+        toastEl.className = `toast ${type}`;
+    }
+
+    function toIsoDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+
+    function populateSelectors() {
+        const rawSections = session.clubData.sections || [];
+        const sections = (Array.isArray(rawSections) ? rawSections : Object.values(rawSections))
+            .map(s => typeof s === "string" ? s : s?.name).filter(Boolean);
+        if (!sections.length) sections.push("Allgemein");
+
+        document.getElementById("evSection").innerHTML = sections
+            .map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+
+        const venueSelect = document.getElementById("evVenue");
+        venueSelect.dataset.loaded = "1";
+    }
+
+    async function loadEventsAndVenues() {
+        const [evSnap, venuesSnap] = await Promise.all([
+            get(ref(session.db, `clubs/${session.clubId}/events`)),
+            get(ref(session.db, `clubs/${session.clubId}/venues`))
+        ]);
+
+        const venues = Object.values(venuesSnap.val() || {}).map(v => v?.name).filter(Boolean);
+        const evVenue = document.getElementById("evVenue");
+        evVenue.innerHTML = [`<option value="">– Keine –</option>`]
+            .concat(venues.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`)).join("");
+
+        const rawEv = evSnap.val() || {};
+        eventsList = Object.entries(rawEv).map(([id, e]) => ({ id, ...e }))
+            .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+        renderUpcoming7Days();
+        renderCalendar();
+        renderEventsTable();
+    }
+
+    function renderUpcoming7Days() {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const in7 = new Date(today);
+        in7.setDate(in7.getDate() + 7);
+
+        const items = eventsList.filter(e => {
+            if (!e.date) return false;
+            const d = new Date(`${e.date}T00:00:00`);
+            return d >= today && d <= in7;
+        });
+
+        const wrap = document.getElementById("upcoming7List");
+        wrap.innerHTML = items.length ? items.map(e => `
+            <div class="event-chip ${e.type === "block" ? "block" : ""}">
+                <strong>${escapeHtml(e.title)}</strong>
+                <small>${escapeHtml(e.date)} · ${escapeHtml(e.time || "ganztägig")}</small>
+                <small>${e.type === "block" ? "Hallensperrung" : escapeHtml(e.section || "Verein")} · ${escapeHtml(e.venue || "–")}</small>
+            </div>
+        `).join("") : `<p style="color:var(--text-muted);">Keine Termine in den nächsten 7 Tagen.</p>`;
+    }
+
+    function renderCalendar() {
+        const vp = document.getElementById("calendarViewport");
+        const label = document.getElementById("periodLabel");
+        const todayIso = toIsoDate(new Date());
+
+        if (viewMode === "day") {
+            const iso = toIsoDate(cursorDate);
+            label.textContent = cursorDate.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+            const dayEvs = eventsList.filter(e => e.date === iso);
+            vp.innerHTML = `<div class="cal-cell ${iso === todayIso ? "today" : ""}" style="min-height:180px;">
+                <div class="cal-day-num">${iso}</div>
+                ${dayEvs.map(e => `<div class="cal-ev ${e.type === "block" ? "block" : ""}"><span>${escapeHtml(e.time || "")} ${escapeHtml(e.title)}</span></div>`).join("") || `<span style="color:var(--text-muted);font-size:0.85rem;">Keine Einträge</span>`}
+            </div>`;
+            return;
+        }
+
+        if (viewMode === "week") {
+            const start = new Date(cursorDate);
+            const dayIdx = (start.getDay() + 6) % 7;
+            start.setDate(start.getDate() - dayIdx);
+            const end = new Date(start);
+            end.setDate(start.getDate() + 6);
+            label.textContent = `${start.toLocaleDateString("de-DE")} – ${end.toLocaleDateString("de-DE")}`;
+
+            const days = Array.from({ length: 7 }, (_, i) => {
+                const d = new Date(start);
+                d.setDate(start.getDate() + i);
+                return d;
+            });
+
+            vp.innerHTML = `<div class="cal-grid-week">${days.map(d => {
+                const iso = toIsoDate(d);
+                const evs = eventsList.filter(e => e.date === iso);
+                return `<div class="cal-cell ${iso === todayIso ? "today" : ""}">
+                    <div class="cal-day-num">${d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</div>
+                    ${evs.map(e => `<div class="cal-ev ${e.type === "block" ? "block" : ""}"><span>${escapeHtml(e.title)}</span></div>`).join("")}
+                </div>`;
+            }).join("")}</div>`;
+            return;
+        }
+
+        // Monat
+        const year = cursorDate.getFullYear();
+        const month = cursorDate.getMonth();
+        label.textContent = cursorDate.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+
+        const first = new Date(year, month, 1);
+        const startOffset = (first.getDay() + 6) % 7;
+        const gridStart = new Date(year, month, 1 - startOffset);
+
+        const heads = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map(h => `<div class="cal-head">${h}</div>`).join("");
+        const cells = Array.from({ length: 42 }, (_, i) => {
+            const d = new Date(gridStart);
+            d.setDate(gridStart.getDate() + i);
+            const iso = toIsoDate(d);
+            const inMonth = d.getMonth() === month;
+            const evs = eventsList.filter(e => e.date === iso);
+            return `<div class="cal-cell ${inMonth ? "" : "muted"} ${iso === todayIso ? "today" : ""}">
+                <div class="cal-day-num">${d.getDate()}</div>
+                ${evs.map(e => `<div class="cal-ev ${e.type === "block" ? "block" : ""}"><span>${escapeHtml(e.title)}</span></div>`).join("")}
+            </div>`;
+        }).join("");
+
+        vp.innerHTML = `<div class="cal-grid-month">${heads}${cells}</div>`;
+    }
+
+    function renderEventsTable() {
+        const tbody = document.getElementById("eventsTableBody");
+        tbody.innerHTML = eventsList.map(e => `
+            <tr>
+                <td>${escapeHtml(e.date || "")}</td>
+                <td>${escapeHtml(e.time || "–")}</td>
+                <td><strong>${escapeHtml(e.title || "")}</strong></td>
+                <td>${e.type === "block" ? "Hallensperrung" : "Termin"}</td>
+                <td>${escapeHtml(e.section || "–")}</td>
+                <td>${escapeHtml(e.venue || "–")}</td>
+                <td><button class="btn danger" data-del-ev="${e.id}">Löschen</button></td>
+            </tr>
+        `).join("") || `<tr><td colspan="7">Keine Termine vorhanden.</td></tr>`;
+    }
+
+    function buildExportTableHtml() {
+        const rows = eventsList.map(e => `
+            <tr>
+                <td>${escapeHtml(e.date || "")}</td>
+                <td>${escapeHtml(e.time || "–")}</td>
+                <td>${escapeHtml(e.title || "")}</td>
+                <td>${e.type === "block" ? "Hallensperrung" : "Termin"}</td>
+                <td>${escapeHtml(e.section || "–")}</td>
+                <td>${escapeHtml(e.venue || "–")}</td>
+            </tr>
+        `).join("");
+        return `<table><thead><tr><th>Datum</th><th>Zeit</th><th>Titel</th><th>Art</th><th>Sparte</th><th>Sportstätte</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    document.getElementById("eventForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!session.permissions.canManageEvents) return showToast("Keine Berechtigung zum Anlegen von Terminen.", "err");
+        await push(ref(session.db, `clubs/${session.clubId}/events`), {
+            title: document.getElementById("evTitle").value.trim(),
+            date: document.getElementById("evDate").value,
+            time: document.getElementById("evTime").value.trim(),
+            section: document.getElementById("evSection").value,
+            venue: document.getElementById("evVenue").value,
+            type: document.getElementById("evType").value
+        });
+        e.target.reset();
+        await loadEventsAndVenues();
+        showToast("Eintrag gespeichert.");
+    });
+
+    document.getElementById("eventsTableBody").addEventListener("click", async (e) => {
+        const id = e.target.dataset.delEv;
+        if (!id || !session.permissions.canManageEvents) return;
+        await remove(ref(session.db, `clubs/${session.clubId}/events/${id}`));
+        await loadEventsAndVenues();
+        showToast("Eintrag gelöscht.");
+    });
+
+    ["day", "week", "month"].forEach(mode => {
+        document.getElementById(`view${mode[0].toUpperCase() + mode.slice(1)}Btn`).addEventListener("click", () => {
+            viewMode = mode;
+            document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === mode));
+            renderCalendar();
+        });
+    });
+
+    const stepPeriod = (dir) => {
+        if (viewMode === "day") cursorDate.setDate(cursorDate.getDate() + dir);
+        else if (viewMode === "week") cursorDate.setDate(cursorDate.getDate() + dir * 7);
+        else cursorDate.setMonth(cursorDate.getMonth() + dir);
+        renderCalendar();
+    };
+    document.getElementById("prevPeriodBtn").addEventListener("click", () => stepPeriod(-1));
+    document.getElementById("nextPeriodBtn").addEventListener("click", () => stepPeriod(1));
+    document.getElementById("todayBtn").addEventListener("click", () => { cursorDate = new Date(); renderCalendar(); });
+
+    document.getElementById("previewExportBtn").addEventListener("click", () => {
+        document.getElementById("previewTableWrap").innerHTML = buildExportTableHtml();
+        document.getElementById("previewModal").classList.add("open");
+    });
+    document.getElementById("closePreviewBtn").addEventListener("click", () => document.getElementById("previewModal").classList.remove("open"));
+    document.getElementById("modalPrintBtn").addEventListener("click", () => printHtmlReport(`${session.clubName} – Termine`, buildExportTableHtml()));
+    document.getElementById("exportPdfBtn").addEventListener("click", () => printHtmlReport(`${session.clubName} – Termine`, buildExportTableHtml()));
+
+    document.getElementById("exportExcelBtn").addEventListener("click", () => {
+        const rows = [["Datum", "Zeit", "Titel", "Art", "Sparte", "Sportstätte"]]
+            .concat(eventsList.map(e => [e.date || "", e.time || "", e.title || "", e.type === "block" ? "Hallensperrung" : "Termin", e.section || "", e.venue || ""]));
+        downloadCsv(`${slugify(session.clubName)}-termine`, rows);
+    });
+
+    await requireClubSession({
+        onReady: async (s) => {
+            session = s;
+            document.getElementById("clubTitle").textContent = `${session.clubName} – Termine`;
+            document.getElementById("clubSub").textContent = `Rolle: ${session.role}`;
+            mountSharedShell({ session, activeTopTab: "termine" });
+            bindClubSwitcher(document.getElementById("clubSwitcher"), session);
+            populateSelectors();
+            await loadEventsAndVenues();
+        }
+    });
+</script>
+</body>
+</html>
