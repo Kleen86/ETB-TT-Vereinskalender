@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinsverwaltung</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Gesamtverein</h1>
+            <div class="header-subtitle" id="headerSubtitle">Verwaltung</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="sidebar-section-label">Meine Vereine</div>
+    <div class="club-nav-list" id="sidebarClubList"></div>
+
+    <div class="sidebar-section-label">Sparten</div>
+    <div id="sidebarDepartmentsContainer"></div>
+
+    <div class="sidebar-spacer"></div>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="verwaltung">Verwaltung</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sparten">Sparten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sportstaetten">Sportstätten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten">Trainingszeiten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen">Berechtigungen</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="kassenbuch">Kassenbuch</button>
+    </div>
+</nav>
+
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack">
+        <!-- Reiter 1: Verwaltung -->
+        <section id="tabPanelVerwaltung">
+            <div class="panel-card">
+                <h2>Gesamtverein – Übersicht</h2>
+                <p id="clubOverviewText" style="color:var(--text-muted); font-size:0.9rem; margin-top:0.35rem;"></p>
+                <div class="logo-preview-box" style="margin-top:0.85rem;">
+                    <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                    <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                        <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Vereinslogo hochladen</label>
+                        <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                        <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Logo entfernen</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Reiter 2: Sparten -->
+        <section id="tabPanelSparten" class="hidden">
+            <div class="panel-card">
+                <h2>Sparten verwalten</h2>
+                <p class="admin-note">
+                    Die Standard-Sparte <strong>Allgemein</strong> kann nicht gelöscht, aber umbenannt werden. Weitere Sparten lassen sich sortieren, umbenennen und löschen.
+                </p>
+
+                <form id="createDeptForm" class="dept-create-row" style="margin-top:0.75rem;">
+                    <button type="button" class="icon-picker-btn" id="newDeptIconBtn" title="Sport-Icon wählen" aria-expanded="false">🏅</button>
+                    <input type="text" id="newDeptNameInput" placeholder="Name der Sparte, z. B. Fußball" required style="flex:1; min-width:200px; padding:0.55rem 0.7rem; border:1px solid var(--crest-border); border-radius:9px; background:var(--crest-soft);">
+                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">Sparte speichern</button>
+                </form>
+
+                <div class="icon-picker-popover hidden" id="newDeptIconPopover" role="listbox" aria-label="Sport-Icons"></div>
+                <div class="profile-feedback" id="deptFeedback"></div>
+
+                <ul class="dept-manage-list" id="departmentsManageList"></ul>
+            </div>
+        </section>
+
+        <!-- Reiter 3: Sportstätten (Platzhalter für später) -->
+        <section id="tabPanelSportstaetten" class="hidden">
+            <div class="panel-card">
+                <h2>Sportstätten</h2>
+                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+            </div>
+        </section>
+
+        <!-- Reiter 4: Trainingszeiten (Platzhalter für später) -->
+        <section id="tabPanelTrainingszeiten" class="hidden">
+            <div class="panel-card">
+                <h2>Trainingszeiten</h2>
+                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+            </div>
+        </section>
+
+        <!-- Reiter 5: Berechtigungen (Platzhalter für später) -->
+        <section id="tabPanelBerechtigungen" class="hidden">
+            <div class="panel-card">
+                <h2>Berechtigungen</h2>
+                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+            </div>
+        </section>
+
+        <!-- Reiter 6: Kassenbuch (Platzhalter für später) -->
+        <section id="tabPanelKassenbuch" class="hidden">
+            <div class="panel-card">
+                <h2>Kassenbuch</h2>
+                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script type="module">
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+        auth,
+        db,
+        SPORT_ICONS,
+        DEFAULT_DEPARTMENT_ID,
+        DEFAULT_DEPARTMENT_NAME,
+        DEFAULT_DEPARTMENT_ICON,
+        normalizeDepartments,
+        applyClubTheme,
+        getThemeCacheKey,
+        createClubRefs,
+        kickToLogin,
+        watchClubDirectoryGuard
+    } from "./firebase-verwaltung.js";
+
+    let currentUser = null;
+    let clubId = null;
+    let clubName = "Verein";
+    let currentRole = "reader";
+    let memberships = {};
+    let departments = [];
+    let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+    let activeMgmtTab = "verwaltung";
+    let stopGuard = null;
+    const guardState = { isKickingOut: false };
+    const collapsedDepts = new Set();
+
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+    document.getElementById("openSidebar").addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar").addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay.addEventListener("click", () => toggleSidebar(false));
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+        if (stopGuard) stopGuard();
+        await signOut(auth);
+        window.location.href = "index.html";
+    });
+
+    document.getElementById("navSettings").addEventListener("click", async () => {
+        if (!currentUser || !clubId) return;
+        await update(ref(db, `users/${currentUser.uid}`), {
+            clubId,
+            clubName,
+            activeDepartmentId: departments[0]?.id || DEFAULT_DEPARTMENT_ID
+        });
+        window.location.href = "sparte.html?tab=settings";
+    });
+
+    function switchMgmtTab(tabKey) {
+        activeMgmtTab = tabKey;
+        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.mgmtTab === tabKey);
+        });
+        const map = {
+            verwaltung: "tabPanelVerwaltung",
+            sparten: "tabPanelSparten",
+            sportstaetten: "tabPanelSportstaetten",
+            trainingszeiten: "tabPanelTrainingszeiten",
+            berechtigungen: "tabPanelBerechtigungen",
+            kassenbuch: "tabPanelKassenbuch"
+        };
+        Object.values(map).forEach(id => {
+            document.getElementById(id)?.classList.toggle("hidden", id !== map[tabKey]);
+        });
+        document.getElementById("headerSubtitle").textContent = `Verwaltung · ${document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${tabKey}"]`)?.textContent || ""}`;
+    }
+
+    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchMgmtTab(btn.dataset.mgmtTab));
+    });
+
+    function renderSidebarClubs() {
+        const wrap = document.getElementById("sidebarClubList");
+        wrap.innerHTML = "";
+        const entries = Object.entries(memberships || {});
+        if (!entries.length && clubId) {
+            entries.push([clubId, { clubId, clubName, role: currentRole }]);
+        }
+        entries.forEach(([id, info]) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "club-nav-btn" + (id === clubId ? " active-club" : "");
+            btn.innerHTML = `<span>${info?.clubName || id}</span><span>›</span>`;
+            btn.onclick = () => {
+                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}`;
+            };
+            wrap.appendChild(btn);
+        });
+    }
+
+    function renderSidebarDepartments() {
+        const wrap = document.getElementById("sidebarDepartmentsContainer");
+        wrap.innerHTML = "";
+        departments.forEach(dept => {
+            const group = document.createElement("div");
+            group.className = "dept-group" + (collapsedDepts.has(dept.id) ? " collapsed" : "");
+
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "dept-toggle-btn";
+            toggle.innerHTML = `
+                <span class="dept-toggle-left">
+                    <span class="dept-icon">${dept.icon || DEFAULT_DEPARTMENT_ICON}</span>
+                    <span class="dept-name">${dept.name}</span>
+                </span>
+                <span class="dept-chevron">▾</span>
+            `;
+            toggle.onclick = () => {
+                if (collapsedDepts.has(dept.id)) collapsedDepts.delete(dept.id);
+                else collapsedDepts.add(dept.id);
+                renderSidebarDepartments();
+            };
+
+            const items = document.createElement("div");
+            items.className = "dept-nav-items";
+
+            const goDept = (view) => {
+                const url = `sparte.html?club=${encodeURIComponent(clubId)}&dept=${encodeURIComponent(dept.id)}&view=${view}`;
+                window.location.href = url;
+            };
+
+            const bClub = document.createElement("button");
+            bClub.type = "button";
+            bClub.className = "nav-item";
+            bClub.textContent = "Mein Verein";
+            bClub.onclick = () => goDept("club");
+
+            const bCal = document.createElement("button");
+            bCal.type = "button";
+            bCal.className = "nav-item";
+            bCal.textContent = "Termine";
+            bCal.onclick = () => goDept("calendar");
+
+            items.append(bClub, bCal);
+
+            if (currentRole === "admin") {
+                const bAdm = document.createElement("button");
+                bAdm.type = "button";
+                bAdm.className = "nav-item";
+                bAdm.textContent = "Administration";
+                bAdm.onclick = () => goDept("admin");
+                items.appendChild(bAdm);
+            }
+
+            group.append(toggle, items);
+            wrap.appendChild(group);
+        });
+    }
+
+    function buildIconPopover(popoverEl, currentIcon, onSelect) {
+        popoverEl.innerHTML = "";
+        SPORT_ICONS.forEach(({ icon, label }) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
+            btn.textContent = icon;
+            btn.title = label;
+            btn.onclick = () => onSelect(icon);
+            popoverEl.appendChild(btn);
+        });
+    }
+
+    const newDeptIconBtn = document.getElementById("newDeptIconBtn");
+    const newDeptIconPopover = document.getElementById("newDeptIconPopover");
+    newDeptIconBtn.addEventListener("click", () => {
+        const willOpen = newDeptIconPopover.classList.contains("hidden");
+        newDeptIconPopover.classList.toggle("hidden", !willOpen);
+        newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+            buildIconPopover(newDeptIconPopover, selectedNewIcon, (icon) => {
+                selectedNewIcon = icon;
+                newDeptIconBtn.textContent = icon;
+                newDeptIconPopover.classList.add("hidden");
+                newDeptIconBtn.setAttribute("aria-expanded", "false");
+            });
+        }
+    });
+
+    async function persistDepartmentOrder(list) {
+        const updates = {};
+        list.forEach((d, idx) => {
+            updates[`clubs/${clubId}/departments/${d.id}/order`] = idx;
+        });
+        await update(ref(db), updates);
+    }
+
+    function renderDepartmentsManager() {
+        const listEl = document.getElementById("departmentsManageList");
+        listEl.innerHTML = "";
+
+        departments.forEach((dept, idx) => {
+            const li = document.createElement("li");
+            li.className = "dept-manage-item";
+
+            const left = document.createElement("div");
+            left.className = "dept-manage-left";
+
+            const iconBtn = document.createElement("button");
+            iconBtn.type = "button";
+            iconBtn.className = "icon-picker-btn";
+            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON;
+            iconBtn.title = "Sport-Icon ändern";
+            iconBtn.disabled = currentRole !== "admin";
+
+            const nameInput = document.createElement("input");
+            nameInput.type = "text";
+            nameInput.value = dept.name;
+            nameInput.disabled = currentRole !== "admin";
+            nameInput.style.cssText = "flex:1; padding:0.42rem 0.6rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);";
+
+            left.append(iconBtn, nameInput);
+
+            if (dept.id === DEFAULT_DEPARTMENT_ID || dept.isDefault) {
+                const badge = document.createElement("span");
+                badge.className = "dept-manage-badge";
+                badge.textContent = "Standard";
+                left.appendChild(badge);
+            }
+
+            const actions = document.createElement("div");
+            actions.className = "dept-manage-actions";
+
+            if (currentRole === "admin") {
+                const saveBtn = document.createElement("button");
+                saveBtn.type = "button";
+                saveBtn.className = "btn btn-primary";
+                saveBtn.textContent = "Speichern";
+                saveBtn.onclick = async () => {
+                    const nextName = nameInput.value.trim();
+                    if (!nextName) return;
+                    await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), {
+                        name: nextName,
+                        icon: iconBtn.textContent
+                    });
+                    document.getElementById("deptFeedback").textContent = `Sparte „${nextName}“ gespeichert.`;
+                };
+
+                const upBtn = document.createElement("button");
+                upBtn.type = "button";
+                upBtn.className = "btn";
+                upBtn.textContent = "▲";
+                upBtn.disabled = idx === 0 || (idx === 1 && departments[0].id === DEFAULT_DEPARTMENT_ID);
+                upBtn.onclick = async () => {
+                    const copy = departments.slice();
+                    [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                    await persistDepartmentOrder(copy);
+                };
+
+                const downBtn = document.createElement("button");
+                downBtn.type = "button";
+                downBtn.className = "btn";
+                downBtn.textContent = "▼";
+                downBtn.disabled = idx === departments.length - 1 || dept.id === DEFAULT_DEPARTMENT_ID;
+                downBtn.onclick = async () => {
+                    const copy = departments.slice();
+                    [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+                    await persistDepartmentOrder(copy);
+                };
+
+                actions.append(saveBtn, upBtn, downBtn);
+
+                if (dept.id !== DEFAULT_DEPARTMENT_ID && !dept.isDefault) {
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "btn btn-danger";
+                    delBtn.textContent = "Löschen";
+                    delBtn.onclick = async () => {
+                        if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
+                        await remove(ref(db, `clubs/${clubId}/departments/${dept.id}`));
+                        document.getElementById("deptFeedback").textContent = `Sparte „${dept.name}“ gelöscht.`;
+                    };
+                    actions.appendChild(delBtn);
+                }
+
+                const rowPopover = document.createElement("div");
+                rowPopover.className = "icon-picker-popover hidden";
+                rowPopover.style.width = "100%";
+                iconBtn.onclick = () => {
+                    const open = rowPopover.classList.contains("hidden");
+                    rowPopover.classList.toggle("hidden", !open);
+                    if (open) {
+                        buildIconPopover(rowPopover, iconBtn.textContent, async (chosen) => {
+                            iconBtn.textContent = chosen;
+                            rowPopover.classList.add("hidden");
+                            await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
+                        });
+                    }
+                };
+                li.append(left, actions, rowPopover);
+            } else {
+                li.append(left);
+            }
+
+            listEl.appendChild(li);
+        });
+    }
+
+    document.getElementById("createDeptForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (currentRole !== "admin" || !clubId) return;
+        const input = document.getElementById("newDeptNameInput");
+        const name = input.value.trim();
+        if (!name) return;
+
+        const slug = name
+            .toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "sparte";
+        const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
+
+        await set(ref(db, `clubs/${clubId}/departments/${id}`), {
+            id,
+            name,
+            icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
+            order: departments.length,
+            isDefault: false,
+            createdAt: new Date().toISOString()
+        });
+
+        input.value = "";
+        selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+        newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
+        document.getElementById("deptFeedback").textContent = `Sparte „${name}“ angelegt.`;
+    });
+
+    function applyLogo(dataUrl) {
+        const hImg = document.getElementById("headerLogoImg");
+        const hFb = document.getElementById("headerLogoFallback");
+        const pImg = document.getElementById("previewLogoImg");
+        if (dataUrl) {
+            hImg.src = dataUrl; hImg.classList.add("visible"); hFb.style.display = "none";
+            pImg.src = dataUrl; pImg.classList.add("visible");
+        } else {
+            hImg.removeAttribute("src"); hImg.classList.remove("visible"); hFb.style.display = "flex";
+            pImg.removeAttribute("src"); pImg.classList.remove("visible");
+        }
+    }
+
+    document.getElementById("logoFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file || currentRole !== "admin" || !clubId) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = async () => {
+                const canvas = document.createElement("canvas");
+                canvas.width = 160; canvas.height = 160;
+                const ctx = canvas.getContext("2d");
+                const scale = Math.max(160 / img.width, 160 / img.height);
+                const w = img.width * scale, h = img.height * scale;
+                ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
+                await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL("image/png", 0.9));
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+    });
+
+    document.getElementById("removeLogoBtn").addEventListener("click", async () => {
+        if (currentRole !== "admin" || !clubId) return;
+        await remove(ref(db, `clubs/${clubId}/logo`));
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.location.href = "index.html"; return; }
+        currentUser = user;
+        document.getElementById("sidebarUserEmail").textContent = user.email || "";
+
+        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uData = uSnap.val() || {};
+        memberships = uData.memberships || {};
+
+        const params = new URLSearchParams(window.location.search);
+        clubId = params.get("club") || uData.clubId;
+        if (!clubId) {
+            await kickToLogin("Kein Verein zugeordnet.", guardState, stopGuard);
+            return;
+        }
+
+        const dirSnap = await get(ref(db, `clubDirectory/${clubId}`));
+        if (!dirSnap.exists()) {
+            await kickToLogin("Der Verein existiert nicht mehr.", guardState, stopGuard);
+            return;
+        }
+        clubName = dirSnap.val()?.name || uData.clubName || clubId;
+        document.getElementById("headerTitle").textContent = clubName;
+        document.getElementById("clubOverviewText").textContent = `Gesamtverein-Verwaltung für ${clubName}.`;
+
+        const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
+        currentRole = mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader";
+        document.getElementById("roleBadge").textContent = currentRole === "admin" ? "Admin" : (currentRole === "captain" ? "Captain" : "Leser");
+
+        try {
+            const cached = localStorage.getItem(getThemeCacheKey(clubId));
+            if (cached) applyClubTheme(cached, clubId, {});
+        } catch (_) {}
+
+        stopGuard = watchClubDirectoryGuard(clubId, guardState, (msg) => kickToLogin(msg, guardState, stopGuard), (n) => {
+            clubName = n;
+            document.getElementById("headerTitle").textContent = clubName;
+        });
+
+        renderSidebarClubs();
+
+        const refs = createClubRefs(clubId);
+        onValue(refs.themeRef, (snap) => applyClubTheme(snap.val() || "blue", clubId, {}));
+        onValue(refs.logoRef, (snap) => applyLogo(snap.val() || ""));
+
+        onValue(refs.departmentsRef, async (snap) => {
+            const raw = snap.val();
+            departments = normalizeDepartments(raw);
+            if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
+                await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
+                    id: DEFAULT_DEPARTMENT_ID,
+                    name: DEFAULT_DEPARTMENT_NAME,
+                    icon: DEFAULT_DEPARTMENT_ICON,
+                    order: 0,
+                    isDefault: true
+                }).catch(() => {});
+            }
+            renderSidebarDepartments();
+            renderDepartmentsManager();
+        });
+
+        switchMgmtTab("verwaltung");
+    });
+</script>
+</body>
+</html>
