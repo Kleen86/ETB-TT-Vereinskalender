@@ -375,6 +375,7 @@
                                 <thead>
                                     <tr>
                                         <th>Mitglied (E-Mail)</th>
+                                        <th>Mannschaft</th>
                                         <th>Rolle</th>
                                         <th>Aktion</th>
                                     </tr>
@@ -966,6 +967,9 @@
                 const data = snapshot.val();
                 teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
                 renderTeams();
+                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && currentRole === 'admin') {
+                    renderMembers(membersMap);
+                }
             }),
             onValue(sessionsRef, (snapshot) => {
                 const data = snapshot.val();
@@ -1726,10 +1730,47 @@
     function renderMembers(members) {
         const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
         const entries = Object.entries(members || {});
-        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3">Keine Mitglieder gefunden.</td></tr>'; return; }
+        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="4">Keine Mitglieder gefunden.</td></tr>'; return; }
+        const availableTeams = Array.from(new Set(teams || []));
         entries.forEach(([uid, m]) => {
             const tr = document.createElement('tr');
             tr.innerHTML = `<td>${escapeHtml(getMemberDisplayName(uid, m?.email || ''))}${m?.email ? ` (${escapeHtml(m.email)})` : ''}</td>`;
+
+            const tdTeam = document.createElement('td');
+            const teamSel = document.createElement('select');
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = 'Keine Zuordnung';
+            teamSel.appendChild(emptyOpt);
+
+            const currentTeam = m?.team || '';
+            if (currentTeam && !availableTeams.includes(currentTeam)) {
+                const legacyOpt = document.createElement('option');
+                legacyOpt.value = currentTeam;
+                legacyOpt.textContent = currentTeam;
+                teamSel.appendChild(legacyOpt);
+            }
+            availableTeams.forEach((teamName) => {
+                const opt = document.createElement('option');
+                opt.value = teamName;
+                opt.textContent = teamName;
+                teamSel.appendChild(opt);
+            });
+            teamSel.value = currentTeam;
+            teamSel.onchange = async () => {
+                const nextTeam = teamSel.value;
+                await update(ref(db, `clubs/${clubId}/members/${uid}`), { team: nextTeam });
+                await update(ref(db, `users/${uid}/memberships/${clubId}`), { team: nextTeam });
+                if (uid === currentUser?.uid) {
+                    profileData.team = nextTeam;
+                    const pSel = document.getElementById('profileTeam');
+                    if (pSel) pSel.value = nextTeam;
+                }
+                setFeedback('membersFeedback', 'Mannschaft aktualisiert.');
+            };
+            tdTeam.appendChild(teamSel);
+            tr.appendChild(tdTeam);
+
             const tdRole = document.createElement('td'); const sel = document.createElement('select');
             ['admin', 'captain', 'reader'].forEach(r => { const opt = document.createElement('option'); opt.value = r; opt.textContent = r === 'admin' ? 'Admin' : (r === 'captain' ? 'Captain' : 'Leser'); if ((m?.role || 'reader') === r) opt.selected = true; sel.appendChild(opt); });
             sel.onchange = async () => { await update(ref(db, `clubs/${clubId}/members/${uid}`), { role: sel.value }); await update(ref(db, `users/${uid}`), { [`memberships/${clubId}/role`]: sel.value }); setFeedback('membersFeedback', 'Rolle aktualisiert.'); };
