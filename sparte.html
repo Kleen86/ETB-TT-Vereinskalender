@@ -110,6 +110,12 @@
             padding-left: 0.15rem;
         }
 
+        /* Seitenumbruch für mehrseitigen PDF-Monatsreport */
+        .pdf-export-sheet .pdf-page + .pdf-page {
+            page-break-before: always;
+            break-before: page;
+        }
+
         @media (max-width: 640px) {
             .month-grid {
                 grid-auto-rows: minmax(62px, 70px);
@@ -626,7 +632,7 @@
             <button type="button" class="btn btn-primary" id="exportExcelAllBtn">📊 Report 1: Alle Spieltermine (Excel)</button>
             <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
             <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
-            <div class="export-hint">Öffnet die Monatsübersicht in der Vorschau mit Download-Button.</div>
+            <div class="export-hint">Öffnet alle Monatsübersichten ab dem aktuellen Monat bis zum letzten Termin in der Vorschau.</div>
             <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
             <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft in der Vorschau mit Download-Button.</div>
             <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
@@ -2015,10 +2021,7 @@
         try { const pdf = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: jsPdfOptions }).from(element).toPdf().get('pdf'); return pdf.output('blob'); }
         finally { wrapper.classList.remove('rendering'); document.getElementById('pdfExportSheet').innerHTML = ''; }
     }
-    document.getElementById('exportPdfBtn').addEventListener('click', async () => {
-        exportModal.classList.remove('open');
-        const year = currentDate.getFullYear(); const month = currentDate.getMonth();
-        const sheet = document.getElementById('pdfExportSheet'); sheet.innerHTML = '';
+    function buildPdfMonthPage(year, month) {
         const page = document.createElement('div'); page.className = 'pdf-page';
         page.innerHTML = `<div class="pdf-page-header"><div class="pdf-page-title">${escapeHtml(monthNames[month])} ${year}</div><div class="pdf-page-club">${escapeHtml(clubName)}</div></div>`;
         const grid = document.createElement('div'); grid.className = 'pdf-month-grid';
@@ -2031,9 +2034,46 @@
             getEventsForDate(iso).forEach(ev => { cell.innerHTML += `<div class="pdf-event ${ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre')}">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : `${ev.time ? ev.time + ' ' : ''}${formatFullMatchLabel(ev)}`)}</div>`; });
             grid.appendChild(cell);
         }
-        page.appendChild(grid); sheet.appendChild(page);
-        const blob = await renderHtmlToPdfBlob(page, { unit: 'pt', format: 'a4', orientation: 'landscape' });
-        openPdfBlobPreviewModal(`Monatsübersicht ${monthNames[month]} ${year}`, blob, `${slugifyFilename(clubName)}-${year}-${month + 1}.pdf`);
+        page.appendChild(grid);
+        return page;
+    }
+    document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+        exportModal.classList.remove('open');
+        const now = new Date();
+        const startYear = now.getFullYear();
+        const startMonth = now.getMonth();
+        const startKey = startYear * 12 + startMonth;
+
+        let maxKey = startKey;
+        events.forEach((ev) => {
+            if (!ev?.date || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date)) return;
+            const [yStr, mStr] = ev.date.split('-');
+            const y = Number(yStr);
+            const m = Number(mStr) - 1;
+            if (Number.isNaN(y) || Number.isNaN(m)) return;
+            const key = y * 12 + m;
+            if (key > maxKey) maxKey = key;
+        });
+
+        const sheet = document.getElementById('pdfExportSheet');
+        sheet.innerHTML = '';
+        for (let key = startKey; key <= maxKey; key++) {
+            const y = Math.floor(key / 12);
+            const m = key % 12;
+            sheet.appendChild(buildPdfMonthPage(y, m));
+        }
+
+        const endYear = Math.floor(maxKey / 12);
+        const endMonth = maxKey % 12;
+        const rangeLabel = maxKey === startKey
+            ? `${monthNames[startMonth]} ${startYear}`
+            : `${monthNames[startMonth]} ${startYear} – ${monthNames[endMonth]} ${endYear}`;
+        const fileRange = maxKey === startKey
+            ? `${startYear}-${String(startMonth + 1).padStart(2, '0')}`
+            : `${startYear}-${String(startMonth + 1).padStart(2, '0')}-bis-${endYear}-${String(endMonth + 1).padStart(2, '0')}`;
+
+        const blob = await renderHtmlToPdfBlob(sheet, { unit: 'pt', format: 'a4', orientation: 'landscape' });
+        openPdfBlobPreviewModal(`Monatsübersichten ${rangeLabel}`, blob, `${slugifyFilename(clubName)}-monate-${fileRange}.pdf`);
     });
     document.getElementById('exportTeamPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
