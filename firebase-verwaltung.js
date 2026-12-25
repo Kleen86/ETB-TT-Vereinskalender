@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 export const firebaseConfig = {
     apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
@@ -12,117 +12,247 @@ export const firebaseConfig = {
     appId: "1:661167104896:web:2811bc38be441467115765"
 };
 
-export const CLUB_THEMES = [
-    { key: 'blue',    label: 'Blau',    dark: '#08437d', main: '#0b5ba8', light: '#1d70b8', soft: '#eef5fc' },
-    { key: 'yellow',  label: 'Gelb',    dark: '#854d0e', main: '#ca8a04', light: '#eab308', soft: '#fefce8' },
-    { key: 'green',   label: 'Grün',    dark: '#14532d', main: '#15803d', light: '#22c55e', soft: '#f0fdf4' },
-    { key: 'red',     label: 'Rot',     dark: '#7f1d1d', main: '#b91c1c', light: '#ef4444', soft: '#fef2f2' },
-    { key: 'brown',   label: 'Braun',   dark: '#451a03', main: '#78350f', light: '#b45309', soft: '#fdf8f6' },
-    { key: 'purple',  label: 'Lila',    dark: '#4c1d95', main: '#6d28d9', light: '#8b5cf6', soft: '#f5f3ff' },
-    { key: 'magenta', label: 'Magenta', dark: '#701a75', main: '#a21caf', light: '#d946ef', soft: '#fdf4ff' }
-];
-export const THEME_KEYS = new Set(CLUB_THEMES.map(t => t.key));
-
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
 
-export function getThemeCacheKey(targetClubId) {
-    return `clubTheme_${targetClubId || 'default'}`;
-}
+export const DEFAULT_DEPARTMENT_ID = "allgemein";
+export const DEFAULT_DEPARTMENT_NAME = "Allgemein";
+export const DEFAULT_DEPARTMENT_ICON = "🏅";
 
-export function applyClubTheme(themeKey, persistClubId = null, state = null, onRenderPicker = null) {
-    const safeKey = THEME_KEYS.has(themeKey) ? themeKey : 'blue';
-    if (state) state.currentClubTheme = safeKey;
-    document.documentElement.dataset.theme = safeKey;
-    if (persistClubId) {
-        try { localStorage.setItem(getThemeCacheKey(persistClubId), safeKey); } catch (_) {}
+export const SPORT_ICONS = [
+    { icon: "🏅", label: "Allgemein" },
+    { icon: "🏓", label: "Tischtennis" },
+    { icon: "⚽", label: "Fußball" },
+    { icon: "🏀", label: "Basketball" },
+    { icon: "🏐", label: "Volleyball" },
+    { icon: "🤾", label: "Handball" },
+    { icon: "🎾", label: "Tennis" },
+    { icon: "🏸", label: "Badminton" },
+    { icon: "🏊", label: "Schwimmen" },
+    { icon: "🏃", label: "Leichtathletik" },
+    { icon: "🚴", label: "Radsport" },
+    { icon: "🤸", label: "Turnen" },
+    { icon: "🥊", label: "Boxen / Kampfsport" },
+    { icon: "🏒", label: "Hockey / Eishockey" },
+    { icon: "⛳", label: "Golf" },
+    { icon: "🏹", label: "Bogenschießen" },
+    { icon: "🚣", label: "Rudern / Kanu" },
+    { icon: "🧗", label: "Klettern" },
+    { icon: "🎿", label: "Wintersport" },
+    { icon: "🎯", label: "Darts / Schießen" }
+];
+
+export const CLUB_THEMES = {
+    blue: {
+        label: "Königsblau",
+        crestBlue: "#0b5ba8",
+        crestDark: "#08437d",
+        crestMid: "#1d70b8",
+        crestSoft: "#eef5fc",
+        crestBorder: "#c5dcf2",
+        text: "#0c2d4e",
+        textMuted: "#547291",
+        headerGradient: "linear-gradient(135deg, #08437d 0%, #0b5ba8 60%, #1d70b8 100%)",
+        headerGradientHover: "linear-gradient(135deg, #06325e 0%, #08437d 60%, #0b5ba8 100%)",
+        headerGradientActive: "linear-gradient(135deg, #04203d 0%, #08437d 60%, #0b5ba8 100%)"
+    },
+    green: {
+        label: "Waldgrün",
+        crestBlue: "#15803d",
+        crestDark: "#14532d",
+        crestMid: "#22c55e",
+        crestSoft: "#eefaf2",
+        crestBorder: "#bbf7d0",
+        text: "#0f3d21",
+        textMuted: "#457558",
+        headerGradient: "linear-gradient(135deg, #14532d 0%, #15803d 60%, #22c55e 100%)",
+        headerGradientHover: "linear-gradient(135deg, #0f3f22 0%, #14532d 60%, #15803d 100%)",
+        headerGradientActive: "linear-gradient(135deg, #092b17 0%, #14532d 60%, #15803d 100%)"
+    },
+    red: {
+        label: "Vereinsrot",
+        crestBlue: "#b91c1c",
+        crestDark: "#7f1d1d",
+        crestMid: "#ef4444",
+        crestSoft: "#fef2f2",
+        crestBorder: "#fecaca",
+        text: "#450a0a",
+        textMuted: "#8a4b4b",
+        headerGradient: "linear-gradient(135deg, #7f1d1d 0%, #b91c1c 60%, #ef4444 100%)",
+        headerGradientHover: "linear-gradient(135deg, #5e1313 0%, #7f1d1d 60%, #b91c1c 100%)",
+        headerGradientActive: "linear-gradient(135deg, #420c0c 0%, #7f1d1d 60%, #b91c1c 100%)"
+    },
+    slate: {
+        label: "Schiefer",
+        crestBlue: "#334155",
+        crestDark: "#0f172a",
+        crestMid: "#64748b",
+        crestSoft: "#f1f5f9",
+        crestBorder: "#cbd5e1",
+        text: "#0f172a",
+        textMuted: "#475569",
+        headerGradient: "linear-gradient(135deg, #0f172a 0%, #334155 60%, #64748b 100%)",
+        headerGradientHover: "linear-gradient(135deg, #090e1a 0%, #0f172a 60%, #334155 100%)",
+        headerGradientActive: "linear-gradient(135deg, #04070d 0%, #0f172a 60%, #334155 100%)"
     }
-    if (typeof onRenderPicker === 'function') onRenderPicker();
-    return safeKey;
+};
+
+export function getThemeCacheKey(clubId) {
+    return `teamplay_theme_${clubId || "default"}`;
 }
 
-export function renderThemePicker(container, { currentRole, currentClubTheme, clubId, themeRef, state, onApplied, onFeedback }) {
+export function applyClubTheme(themeKey, clubId, state, onApplied) {
+    const key = CLUB_THEMES[themeKey] ? themeKey : "blue";
+    const t = CLUB_THEMES[key];
+    const root = document.documentElement;
+    root.style.setProperty("--crest-blue", t.crestBlue);
+    root.style.setProperty("--crest-dark", t.crestDark);
+    root.style.setProperty("--crest-mid", t.crestMid);
+    root.style.setProperty("--crest-soft", t.crestSoft);
+    root.style.setProperty("--crest-border", t.crestBorder);
+    root.style.setProperty("--text", t.text);
+    root.style.setProperty("--text-muted", t.textMuted);
+    root.style.setProperty("--header-gradient", t.headerGradient);
+    root.style.setProperty("--header-gradient-hover", t.headerGradientHover);
+    root.style.setProperty("--header-gradient-active", t.headerGradientActive);
+
+    if (state) state.currentClubTheme = key;
+    if (clubId) {
+        try {
+            localStorage.setItem(getThemeCacheKey(clubId), key);
+        } catch (_) {}
+    }
+    if (typeof onApplied === "function") onApplied();
+}
+
+export function renderThemePicker(container, opts) {
     if (!container) return;
-    container.innerHTML = '';
-    const canEdit = currentRole === 'admin';
+    const {
+        currentRole,
+        currentClubTheme,
+        clubId,
+        themeRef,
+        state,
+        onApplied,
+        onFeedback
+    } = opts;
 
-    CLUB_THEMES.forEach((t) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'theme-choice-btn' + (t.key === currentClubTheme ? ' active' : '');
-        btn.setAttribute('role', 'radio');
-        btn.setAttribute('aria-checked', String(t.key === currentClubTheme));
-        btn.disabled = !canEdit;
-
-        const swatch = document.createElement('span');
-        swatch.className = 'theme-swatch';
-        swatch.style.background = `linear-gradient(135deg, ${t.dark} 0%, ${t.main} 52%, ${t.soft} 100%)`;
-
-        const label = document.createElement('span');
-        label.textContent = t.label;
-
-        btn.append(swatch, label);
+    container.innerHTML = "";
+    Object.entries(CLUB_THEMES).forEach(([key, cfg]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "theme-option" + (currentClubTheme === key ? " active" : "");
+        btn.disabled = currentRole !== "admin";
+        btn.innerHTML = `
+            <span class="theme-swatch" style="background:${cfg.headerGradient};"></span>
+            <span>${cfg.label}</span>
+        `;
         btn.onclick = async () => {
-            if (!canEdit || !clubId || !themeRef) return;
-            applyClubTheme(t.key, clubId, state, onApplied);
-            try {
-                await set(themeRef, t.key);
-                onFeedback?.('themeFeedback', `Vereinsfarbe „${t.label}“ gespeichert.`);
-            } catch (err) {
-                console.error('Theme save error:', err);
-                onFeedback?.('themeFeedback', `Fehler beim Speichern (${err?.code || 'Firebase-Regeln prüfen'})`, true);
+            if (currentRole !== "admin") return;
+            applyClubTheme(key, clubId, state, onApplied);
+            if (themeRef) {
+                const { set } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+                await set(themeRef, key);
+                if (typeof onFeedback === "function") onFeedback("themeFeedback", `Vereinsfarbe „${cfg.label}“ gespeichert.`);
             }
         };
         container.appendChild(btn);
     });
 }
 
-export async function kickToLogin(notice, guardState, stopGuardFn) {
-    if (guardState.isKickingOut) return;
-    guardState.isKickingOut = true;
-    if (typeof stopGuardFn === 'function') stopGuardFn();
-    try {
-        sessionStorage.setItem('authNotice', notice);
-    } catch (_) {}
-    await signOut(auth).catch(() => {});
-    window.location.href = 'index.html';
-}
-
-export function createClubRefs(targetClubId) {
+export function createClubRefs(clubId, departmentId = DEFAULT_DEPARTMENT_ID) {
+    const base = `clubs/${clubId}`;
+    const deptBase = `${base}/departments/${departmentId}`;
     return {
-        teamsRef: ref(db, `clubs/${targetClubId}/teams`),
-        hallsRef: ref(db, `clubs/${targetClubId}/halls`),
-        schedulesRef: ref(db, `clubs/${targetClubId}/trainingSchedules`),
-        sessionsRef: ref(db, `clubs/${targetClubId}/trainingSessions`),
-        eventsRef: ref(db, `clubs/${targetClubId}/events`),
-        logoRef: ref(db, `clubs/${targetClubId}/logo`),
-        themeRef: ref(db, `clubs/${targetClubId}/theme`),
-        downloadsRef: ref(db, `clubs/${targetClubId}/downloads`),
-        pollsRef: ref(db, `clubs/${targetClubId}/polls`),
-        joinRequestsRef: ref(db, `clubs/${targetClubId}/joinRequests`),
-        bannedRef: ref(db, `clubs/${targetClubId}/bannedUsers`)
+        clubRef: ref(db, base),
+        departmentsRef: ref(db, `${base}/departments`),
+        departmentRef: ref(db, deptBase),
+        teamsRef: ref(db, `${deptBase}/teams`),
+        hallsRef: ref(db, `${base}/venues`),
+        schedulesRef: ref(db, `${deptBase}/trainingSchedules`),
+        sessionsRef: ref(db, `${deptBase}/trainingSessions`),
+        eventsRef: ref(db, `${deptBase}/events`),
+        logoRef: ref(db, `${base}/logo`),
+        themeRef: ref(db, `${base}/theme`),
+        downloadsRef: ref(db, `${deptBase}/downloads`),
+        pollsRef: ref(db, `${deptBase}/polls`),
+        joinRequestsRef: ref(db, `${base}/joinRequests`),
+        bannedRef: ref(db, `${base}/bannedUsers`),
+        ledgerRef: ref(db, `${base}/ledger`)
     };
 }
 
-export function watchClubDirectoryGuard(targetClubId, guardState, onKick, onNameChange) {
-    return onValue(ref(db, `clubDirectory/${targetClubId}`), async (snap) => {
-        if (guardState.isKickingOut) return;
+export function normalizeDepartments(rawVal) {
+    const list = [];
+    if (rawVal && typeof rawVal === "object") {
+        Object.entries(rawVal).forEach(([id, data], idx) => {
+            if (!data || typeof data !== "object") return;
+            list.push({
+                id,
+                name: (data.name || (id === DEFAULT_DEPARTMENT_ID ? DEFAULT_DEPARTMENT_NAME : id)).trim(),
+                icon: data.icon || DEFAULT_DEPARTMENT_ICON,
+                order: typeof data.order === "number" ? data.order : idx,
+                isDefault: id === DEFAULT_DEPARTMENT_ID || Boolean(data.isDefault)
+            });
+        });
+    }
+
+    if (!list.some(d => d.id === DEFAULT_DEPARTMENT_ID || d.isDefault)) {
+        list.unshift({
+            id: DEFAULT_DEPARTMENT_ID,
+            name: DEFAULT_DEPARTMENT_NAME,
+            icon: DEFAULT_DEPARTMENT_ICON,
+            order: -1,
+            isDefault: true
+        });
+    }
+
+    list.sort((a, b) => {
+        if (a.id === DEFAULT_DEPARTMENT_ID && b.id !== DEFAULT_DEPARTMENT_ID) return -1;
+        if (b.id === DEFAULT_DEPARTMENT_ID && a.id !== DEFAULT_DEPARTMENT_ID) return 1;
+        return (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, "de");
+    });
+
+    return list;
+}
+
+export async function kickToLogin(notice, guardState, stopListener) {
+    if (guardState?.isKickingOut) return;
+    if (guardState) guardState.isKickingOut = true;
+    if (typeof stopListener === "function") stopListener();
+    try {
+        if (notice) sessionStorage.setItem("teamplay_auth_notice", notice);
+    } catch (_) {}
+    try {
+        await signOut(auth);
+    } catch (_) {}
+    window.location.href = "index.html";
+}
+
+export function watchClubDirectoryGuard(clubId, guardState, onKick, onNameChange) {
+    const dirRef = ref(db, `clubDirectory/${clubId}`);
+    return onValue(dirRef, (snap) => {
+        if (guardState?.isKickingOut) return;
         if (!snap.exists()) {
-            await onKick('Der Verein existiert nicht mehr oder wurde gelöscht.');
+            onKick("Der Verein existiert nicht mehr oder wurde gelöscht.");
             return;
         }
-        const val = snap.val() || {};
-        if (val.status === 'pending') {
-            await onKick('Der Verein wartet noch auf die Freigabe durch den System-Admin.');
+        const data = snap.val() || {};
+        if (data.status === "pending") {
+            onKick("Der Verein wartet noch auf die Freigabe durch den System-Admin.");
             return;
         }
-        if (val.status === 'rejected') {
-            await onKick('Der Verein wurde vom System-Admin abgelehnt.');
+        if (data.status === "suspended") {
+            onKick("Der Verein wurde vorübergehend gesperrt.");
             return;
         }
-        if (val.name && typeof onNameChange === 'function') {
-            onNameChange(val.name);
+        if (data.status === "rejected") {
+            onKick("Der Verein wurde vom System-Admin abgelehnt.");
+            return;
+        }
+        if (typeof onNameChange === "function" && data.name) {
+            onNameChange(data.name);
         }
     });
 }
