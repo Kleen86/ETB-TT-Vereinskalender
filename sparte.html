@@ -110,10 +110,22 @@
             padding-left: 0.15rem;
         }
 
-        /* Seitenumbruch für mehrseitigen PDF-Monatsreport */
-        .pdf-export-sheet .pdf-page + .pdf-page {
-            page-break-before: always;
-            break-before: page;
+        /* Seitenumbruch ohne leere Zwischenseiten im PDF-Monatsreport */
+        .pdf-export-sheet .pdf-page {
+            box-sizing: border-box;
+            overflow: hidden;
+            page-break-before: auto;
+            break-before: auto;
+        }
+
+        .pdf-export-sheet .pdf-page:not(:last-child) {
+            page-break-after: always;
+            break-after: always;
+        }
+
+        .pdf-export-sheet .pdf-page:last-child {
+            page-break-after: avoid;
+            break-after: avoid;
         }
 
         @media (max-width: 640px) {
@@ -2017,9 +2029,35 @@
         XLSX.writeFile(wb, `${slugifyFilename(clubName)}-spieltermine.xlsx`); exportModal.classList.remove('open');
     });
     async function renderHtmlToPdfBlob(element, jsPdfOptions) {
-        const wrapper = document.getElementById('pdfExportWrapper'); wrapper.classList.add('rendering');
-        try { const pdf = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: jsPdfOptions }).from(element).toPdf().get('pdf'); return pdf.output('blob'); }
-        finally { wrapper.classList.remove('rendering'); document.getElementById('pdfExportSheet').innerHTML = ''; }
+        const wrapper = document.getElementById('pdfExportWrapper');
+        wrapper.classList.add('rendering');
+        try {
+            const pdf = await html2pdf()
+                .set({
+                    margin: 0,
+                    pagebreak: { mode: ['css'] },
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0 },
+                    jsPDF: jsPdfOptions
+                })
+                .from(element)
+                .toPdf()
+                .get('pdf');
+
+            const totalPages = pdf.internal.getNumberOfPages();
+            if (totalPages > 1) {
+                const pages = element.querySelectorAll('.pdf-page');
+                if (pages.length > 0 && totalPages > pages.length) {
+                    for (let p = totalPages; p > pages.length; p--) {
+                        pdf.deletePage(p);
+                    }
+                }
+            }
+            return pdf.output('blob');
+        } finally {
+            wrapper.classList.remove('rendering');
+            document.getElementById('pdfExportSheet').innerHTML = '';
+        }
     }
     function buildPdfMonthPage(year, month) {
         const page = document.createElement('div'); page.className = 'pdf-page';
