@@ -4,51 +4,59 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Einstellungen</title>
-    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="assets/teamplay.css">
 </head>
 <body>
-<div id="appShell"></div>
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Einstellungen</h1>
+            <div class="header-subtitle">Persönliche Daten &amp; Passwort</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+    <div class="menu-section">
+        <div class="menu-section-title">Vereinsverwaltung</div>
+        <div class="club-btn-list" id="sidebarClubButtons"></div>
+    </div>
+    <div class="menu-section">
+        <div class="menu-section-title">Sparten</div>
+        <div id="sidebarDivisionMenus" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
+    </div>
+    <a href="einstellungen.html" class="nav-item active">Einstellungen</a>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
 
 <main>
     <div class="page-stack">
         <div class="panel-card">
             <h2>Persönliche Daten</h2>
-            <form id="profileForm">
-                <div class="profile-grid">
-                    <div class="field-group"><label for="email">E-Mail</label><input id="email" readonly></div>
-                    <div class="field-group"><label for="firstName">Vorname</label><input id="firstName"></div>
-                    <div class="field-group"><label for="lastName">Nachname</label><input id="lastName"></div>
-                    <div class="field-group"><label for="birthDate">Geburtsdatum</label><input type="date" id="birthDate"></div>
-                </div>
-                <button type="submit" class="btn btn-primary" style="margin-top:0.6rem;">Speichern</button>
-                <div class="profile-feedback" id="profileFeedback"></div>
-            </form>
+            <p class="panel-sub">Wird im nächsten Schritt mit dem Speichern-Flow aus deinem bisherigen Code verknüpft.</p>
         </div>
     </div>
 </main>
 
 <script type="module">
-    import { initAppShell, setFeedback, db } from './app-shell.js';
-    import { ref, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    initAppShell({
-        pageKind: 'settings',
-        onReady: async (ctx) => {
-            document.getElementById('headerSubtitle').textContent = 'Einstellungen';
-            document.getElementById('email').value = ctx.user.email || '';
-            document.getElementById('firstName').value = ctx.userData.firstName || '';
-            document.getElementById('lastName').value = ctx.userData.lastName || '';
-            document.getElementById('birthDate').value = ctx.userData.birthDate || '';
-            document.getElementById('profileForm').onsubmit = async e => {
-                e.preventDefault();
-                const firstName = document.getElementById('firstName').value.trim();
-                const lastName = document.getElementById('lastName').value.trim();
-                const birthDate = document.getElementById('birthDate').value;
-                await update(ref(db, `users/${ctx.user.uid}`), { firstName, lastName, birthDate });
-                await update(ref(db, `clubs/${ctx.clubId}/members/${ctx.user.uid}`), { firstName, lastName, birthDate });
-                setFeedback('profileFeedback', 'Gespeichert.');
-            };
-        }
+    import { initMultiDivisionShell } from './assets/teamplay-core.js';
+    initMultiDivisionShell(async ({ clubName }) => {
+        document.title = `${clubName} – Einstellungen`;
     });
 </script>
 </body>
