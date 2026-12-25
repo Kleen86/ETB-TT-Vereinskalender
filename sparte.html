@@ -8,6 +8,28 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Aktive Kalender-Ansicht zuverlässig blau markiert halten */
+        .toolbar .view-btn.btn-active,
+        .toolbar .view-btn.active {
+            background: var(--header-gradient, linear-gradient(135deg, #08437d 0%, #0b5ba8 60%, #1d70b8 100%));
+            color: #ffffff;
+            border-color: var(--crest-dark, #08437d);
+        }
+
+        /* Sehr helle, transparente Terminfarben */
+        :root {
+            --heim-bg: rgba(22, 163, 74, 0.14);
+            --heim-border: #16a34a;
+            --heim-text: #14532d;
+            --auswaerts-bg: rgba(234, 179, 8, 0.16);
+            --auswaerts-border: #ca8a04;
+            --auswaerts-text: #713f12;
+            --sperre-bg: rgba(220, 38, 38, 0.14);
+            --sperre-border: #dc2626;
+            --sperre-text: #7f1d1d;
+        }
+    </style>
 </head>
 <body>
 
@@ -142,7 +164,7 @@
             </div>
             <div class="toolbar-group">
                 <button type="button" class="btn view-btn" data-view="day">Tag</button>
-                <button type="button" class="btn view-btn btn-active" data-view="week">Woche</button>
+                <button type="button" class="btn view-btn btn-active active" data-view="week">Woche</button>
                 <button type="button" class="btn view-btn" data-view="month">Monat</button>
             </div>
         </div>
@@ -228,9 +250,7 @@
 <div id="adminViewWrapper" class="hidden">
     <nav class="mgmt-tabs-bar" aria-label="Bereiche Administration">
         <div class="mgmt-tabs-scroll">
-            <button type="button" class="mgmt-tab-btn active" data-admin-tab="club" id="adminTabClub">Verein</button>
-            <button type="button" class="mgmt-tab-btn" data-admin-tab="hall" id="adminTabHall">Sporthallen</button>
-            <button type="button" class="mgmt-tab-btn" data-admin-tab="schedules" id="adminTabSchedules">Trainingstage</button>
+            <button type="button" class="mgmt-tab-btn active" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
             <button type="button" class="mgmt-tab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
     </nav>
@@ -247,63 +267,6 @@
                         </div>
                         <ul class="team-list" id="teamList"></ul>
                     </div>
-                </div>
-            </section>
-
-            <section id="adminHallPanel" class="hidden">
-                <div class="panel-card">
-                    <h2>Hallen verwalten</h2>
-                    <div style="display:flex; gap:0.45rem;">
-                        <input type="text" id="newHallInput" placeholder="z.B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
-                    </div>
-                    <div class="profile-feedback" id="hallFeedback"></div>
-                    <ul class="team-list" id="hallList"></ul>
-                </div>
-            </section>
-
-            <section id="adminSchedulesPanel" class="hidden">
-                <div class="panel-card">
-                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
-                    <form id="trainingScheduleForm" class="schedule-form-grid">
-                        <div class="field-group">
-                            <label for="scheduleWeekday">Wochentag</label>
-                            <select id="scheduleWeekday">
-                                <option value="1">Montag</option>
-                                <option value="2">Dienstag</option>
-                                <option value="3">Mittwoch</option>
-                                <option value="4">Donnerstag</option>
-                                <option value="5">Freitag</option>
-                                <option value="6">Samstag</option>
-                                <option value="0">Sonntag</option>
-                            </select>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleStart">Startzeit</label>
-                            <input type="time" id="scheduleStart" value="20:00" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleEnd">Endzeit</label>
-                            <input type="time" id="scheduleEnd" value="22:00" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleHall">Halle</label>
-                            <select id="scheduleHall"></select>
-                        </div>
-                        <div class="field-group">
-                            <label for="scheduleTargetMode">Für wen ist das Training?</label>
-                            <select id="scheduleTargetMode">
-                                <option value="__ALL__">Alle</option>
-                                <option value="__CUSTOM__">Freitext…</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
-                    </form>
-                    <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
-                        <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                    </div>
-                    <div class="profile-feedback" id="scheduleFeedback"></div>
-                    <ul class="schedule-list" id="trainingScheduleList"></ul>
                 </div>
             </section>
 
@@ -682,13 +645,7 @@
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
 
     const adminClubPanel = document.getElementById('adminClubPanel');
-    const adminHallPanel = document.getElementById('adminHallPanel');
-    const adminSchedulesPanel = document.getElementById('adminSchedulesPanel');
     const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
-
-    const scheduleTargetMode = document.getElementById('scheduleTargetMode');
-    const scheduleCustomWrap = document.getElementById('scheduleCustomWrap');
-    const scheduleTargetCustom = document.getElementById('scheduleTargetCustom');
 
     const downloadUploadModal = document.getElementById('downloadUploadModal');
     const pollCreateModal = document.getElementById('pollCreateModal');
@@ -784,10 +741,8 @@
             return activeCalendarSubTab === 'calendar' ? 'Kalender' : 'Anstehende Termine';
         }
         if (activeTab === 'admin') {
-            if (activeAdminSubTab === 'hall') return 'Sporthallen';
-            if (activeAdminSubTab === 'schedules') return 'Trainingstage';
             if (activeAdminSubTab === 'permissions') return 'Berechtigungen';
-            return 'Verein';
+            return 'Mannschaften';
         }
         return 'Training';
     }
@@ -904,12 +859,11 @@
                 const data = snapshot.val();
                 teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
                 renderTeams();
-                syncScheduleTargetOptions();
             }),
             onValue(schedulesRef, (snapshot) => {
                 const data = snapshot.val();
                 trainingSchedules = data ? Object.values(data) : [];
-                renderTrainingSchedules();
+                if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
             }),
             onValue(sessionsRef, (snapshot) => {
                 const data = snapshot.val();
@@ -938,34 +892,6 @@
         );
         updateHeaderTitle();
         renderSidebarDepartments();
-    }
-
-    scheduleTargetMode.addEventListener('change', () => {
-        const isCustom = scheduleTargetMode.value === '__CUSTOM__';
-        scheduleCustomWrap.classList.toggle('hidden', !isCustom);
-        if (isCustom) scheduleTargetCustom.focus();
-    });
-
-    function syncScheduleTargetOptions() {
-        const prev = scheduleTargetMode.value;
-        scheduleTargetMode.innerHTML = '';
-        const optAll = document.createElement('option');
-        optAll.value = '__ALL__'; optAll.textContent = 'Alle';
-        scheduleTargetMode.appendChild(optAll);
-
-        teams.forEach((team) => {
-            const opt = document.createElement('option');
-            opt.value = team; opt.textContent = team;
-            scheduleTargetMode.appendChild(opt);
-        });
-
-        const optCustom = document.createElement('option');
-        optCustom.value = '__CUSTOM__'; optCustom.textContent = 'Freitext…';
-        scheduleTargetMode.appendChild(optCustom);
-
-        const valid = ['__ALL__', '__CUSTOM__', ...teams];
-        scheduleTargetMode.value = valid.includes(prev) ? prev : '__ALL__';
-        scheduleCustomWrap.classList.toggle('hidden', scheduleTargetMode.value !== '__CUSTOM__');
     }
 
     function updateHeaderTitle() {
@@ -1015,14 +941,12 @@
     document.querySelectorAll('[data-calendar-tab]').forEach(btn => btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab)));
 
     function switchAdminSubTab(subTab) {
-        activeAdminSubTab = subTab;
-        document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === subTab));
-        adminClubPanel.classList.toggle('hidden', subTab !== 'club');
-        adminHallPanel.classList.toggle('hidden', subTab !== 'hall');
-        adminSchedulesPanel.classList.toggle('hidden', subTab !== 'schedules');
-        adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
+        activeAdminSubTab = subTab === 'permissions' ? 'permissions' : 'club';
+        document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === activeAdminSubTab));
+        adminClubPanel.classList.toggle('hidden', activeAdminSubTab !== 'club');
+        adminPermissionsPanel.classList.toggle('hidden', activeAdminSubTab !== 'permissions');
         updateHeaderTitle();
-        if (subTab === 'permissions' && currentRole === 'admin') {
+        if (activeAdminSubTab === 'permissions' && currentRole === 'admin') {
             renderMembers(membersMap);
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
@@ -1172,78 +1096,21 @@
         await set(teamsRef, teams.filter((_, i) => i !== idx));
     }
 
-    /* --- Hallen --- */
+    /* --- Hallen (für Sondertraining & Club-Ansicht) --- */
     function renderHalls() {
-        const list = document.getElementById('hallList');
-        const scheduleSelect = document.getElementById('scheduleHall');
         const trainingSelect = document.getElementById('trainingHall');
-        list.innerHTML = ''; scheduleSelect.innerHTML = ''; trainingSelect.innerHTML = '';
+        trainingSelect.innerHTML = '';
         if (!halls.length) {
             const o = document.createElement('option'); o.value = ''; o.textContent = 'Keine Halle angelegt';
-            scheduleSelect.appendChild(o.cloneNode(true)); trainingSelect.appendChild(o);
-        }
-        halls.forEach((hall, idx) => {
-            const o1 = document.createElement('option'); o1.value = hall; o1.textContent = hall; scheduleSelect.appendChild(o1);
-            const o2 = document.createElement('option'); o2.value = hall; o2.textContent = hall; trainingSelect.appendChild(o2);
-            const li = document.createElement('li'); li.className = 'team-item';
-            const span = document.createElement('span'); span.className = 'team-name'; span.textContent = hall; li.appendChild(span);
-            if (currentRole === 'admin') {
-                const del = document.createElement('button'); del.type = 'button'; del.className = 'btn'; del.textContent = '✕'; del.style.padding = '0.2rem 0.45rem';
-                del.onclick = async () => { await set(hallsRef, halls.filter((_, i) => i !== idx)); setFeedback('hallFeedback', 'Halle entfernt.'); };
-                li.appendChild(del);
-            }
-            list.appendChild(li);
-        });
-        if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
-    }
-    document.getElementById('addHallBtn').addEventListener('click', async () => {
-        if (currentRole !== 'admin' || !hallsRef) return;
-        const input = document.getElementById('newHallInput'); const name = input.value.trim();
-        if (!name) return;
-        if (halls.includes(name)) { setFeedback('hallFeedback', 'Diese Halle existiert bereits.', true); return; }
-        await set(hallsRef, [...halls, name]); input.value = ''; setFeedback('hallFeedback', 'Halle gespeichert.');
-    });
-
-    /* --- Trainingstage --- */
-    function renderTrainingSchedules() {
-        const list = document.getElementById('trainingScheduleList');
-        list.innerHTML = '';
-        const sorted = trainingSchedules.slice().sort((a, b) => Number(a.weekday) - Number(b.weekday) || (a.startTime || '').localeCompare(b.startTime || ''));
-        if (!sorted.length) {
-            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Trainingstage hinterlegt.</li>';
+            trainingSelect.appendChild(o);
         } else {
-            sorted.forEach((sch) => {
-                const li = document.createElement('li'); li.className = 'schedule-item';
-                const targetLabel = sch.targetGroup && sch.targetGroup !== 'Alle' ? ` · Für: ${sch.targetGroup}` : ' · Für: Alle';
-                const info = document.createElement('span');
-                info.textContent = `${weekdayNames[Number(sch.weekday)] || ''} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall}${targetLabel}`;
-                li.appendChild(info);
-                if (currentRole === 'admin') {
-                    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen'; del.style.padding = '0.28rem 0.55rem';
-                    del.onclick = async () => { await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSchedules/${sch.id}`)); setFeedback('scheduleFeedback', 'Trainingstag gelöscht.'); };
-                    li.appendChild(del);
-                }
-                list.appendChild(li);
+            halls.forEach((hall) => {
+                const o2 = document.createElement('option'); o2.value = hall; o2.textContent = hall;
+                trainingSelect.appendChild(o2);
             });
         }
         if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
-
-    document.getElementById('trainingScheduleForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (currentRole !== 'admin' || !schedulesRef) return;
-        const weekday = Number(document.getElementById('scheduleWeekday').value);
-        const startTime = document.getElementById('scheduleStart').value;
-        const endTime = document.getElementById('scheduleEnd').value;
-        const hall = document.getElementById('scheduleHall').value;
-        const mode = scheduleTargetMode.value;
-        const targetGroup = mode === '__CUSTOM__' ? scheduleTargetCustom.value.trim() : (mode === '__ALL__' ? 'Alle' : mode);
-        if (!hall) { setFeedback('scheduleFeedback', 'Bitte zuerst eine Halle anlegen.', true); return; }
-        const id = 'sch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSchedules/${id}`), { id, weekday, startTime, endTime, hall, targetGroup: targetGroup || 'Alle' });
-        scheduleTargetCustom.value = '';
-        setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
-    });
 
     /* --- Mein Verein: Training --- */
     function getSessionKey(dateStr, startTime, hall, scheduleId = '') {
@@ -1500,7 +1367,7 @@
         });
     }
 
-    /* --- Geburtstage --- */
+    /* --- Geburtstage (ohne aktuelles Datum) --- */
     function renderBirthdaysTab() {
         const container = document.getElementById('birthdayCardContainer');
         const now = new Date(); const todayIso = formatDateISO(now); const todayMD = todayIso.slice(5);
@@ -1512,8 +1379,8 @@
             const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
             return { uid, name: getMemberDisplayName(uid, m.email || ''), displayDate: `${dd}.${mm}.`, diffDays };
         }).filter(Boolean).sort((a, b) => a.diffDays - b.diffDays);
-        container.innerHTML = `<div class="birthday-date-banner">Heute: ${formatDateDE(todayIso)}</div>`;
-        if (!entries.length) { container.innerHTML += '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>'; return; }
+        container.innerHTML = '';
+        if (!entries.length) { container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>'; return; }
         const ul = document.createElement('ul'); ul.className = 'birthday-list';
         entries.slice(0, 15).forEach(item => {
             ul.innerHTML += `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? ' 🎉' : ''}</span><span class="birthday-date">${item.diffDays === 0 ? 'Heute!' : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`;
@@ -1703,7 +1570,16 @@
         });
     }
 
+    function syncViewButtons() {
+        document.querySelectorAll('.view-btn').forEach(b => {
+            const isActive = b.dataset.view === currentView;
+            b.classList.toggle('btn-active', isActive);
+            b.classList.toggle('active', isActive);
+        });
+    }
+
     function render() {
+        syncViewButtons();
         const container = document.getElementById('calendarContainer'); const label = document.getElementById('periodLabel'); container.innerHTML = '';
         const todayIso = formatDateISO(new Date());
         if (currentView === 'month') {
@@ -1746,7 +1622,7 @@
         }
     }
 
-    document.querySelectorAll('.view-btn').forEach(btn => btn.addEventListener('click', () => { currentView = btn.dataset.view; document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('btn-active', b === btn)); render(); }));
+    document.querySelectorAll('.view-btn').forEach(btn => btn.addEventListener('click', () => { currentView = btn.dataset.view; render(); }));
     document.getElementById('prevBtn').addEventListener('click', () => { if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1); else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7); else currentDate.setDate(currentDate.getDate() - 1); render(); });
     document.getElementById('nextBtn').addEventListener('click', () => { if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1); else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7); else currentDate.setDate(currentDate.getDate() + 1); render(); });
     document.getElementById('todayBtn').addEventListener('click', () => { currentDate = new Date(); render(); });
