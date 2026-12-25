@@ -13,7 +13,7 @@
 
 <header>
     <div class="header-left">
-        <button class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
             <h1 id="headerTitle">Vereinskalender</h1>
             <div class="header-subtitle" id="headerSubtitle">Mein Verein</div>
@@ -34,15 +34,15 @@
         <span>Menü</span>
         <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
     </div>
-    <button type="button" class="nav-item active" id="navClub">Mein Verein</button>
-    <button type="button" class="nav-item" id="navCalendar">Termine</button>
-    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
-    <button type="button" class="nav-item hidden" id="navAdmin">Administration</button>
-    <div class="club-switcher hidden" id="clubSwitcherWrap">
-        <label for="clubSwitchSelect">Verein wechseln</label>
-        <select id="clubSwitchSelect"></select>
-    </div>
+
+    <div class="sidebar-section-label">Meine Vereine</div>
+    <div class="club-nav-list" id="sidebarClubList"></div>
+
+    <div class="sidebar-section-label">Sparten</div>
+    <div id="sidebarDepartmentsContainer"></div>
+
     <div class="sidebar-spacer"></div>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
@@ -396,7 +396,7 @@
     </main>
 </div>
 
-<!-- Dokument hochladen Modal -->
+<!-- Modals -->
 <div class="modal-overlay" id="downloadUploadModal">
     <div class="modal">
         <h2>Dokument hochladen</h2>
@@ -422,7 +422,6 @@
     </div>
 </div>
 
-<!-- Umfrage erstellen Modal -->
 <div class="modal-overlay" id="pollCreateModal">
     <div class="modal">
         <h2>Neue Umfrage erstellen</h2>
@@ -465,7 +464,6 @@
     </div>
 </div>
 
-<!-- Termin Modal -->
 <div class="modal-overlay" id="eventModal">
     <div class="modal">
         <h2 id="eventModalTitle">Neuen Termin anlegen</h2>
@@ -520,7 +518,6 @@
     </div>
 </div>
 
-<!-- Tagesübersicht Modal -->
 <div class="modal-overlay" id="dayEventsModal">
     <div class="modal">
         <h2 id="dayEventsModalTitle">Termine</h2>
@@ -532,7 +529,6 @@
     </div>
 </div>
 
-<!-- Sondertraining Modal -->
 <div class="modal-overlay" id="trainingModal">
     <div class="modal">
         <h2>Sondertraining anlegen</h2>
@@ -567,7 +563,6 @@
     </div>
 </div>
 
-<!-- Teilnehmer-Zusatzfenster -->
 <div class="modal-overlay" id="attendeesModal">
     <div class="modal">
         <h2 id="attendeesModalTitle">Teilnehmer</h2>
@@ -579,7 +574,6 @@
     </div>
 </div>
 
-<!-- Dokument- & Export-Vorschau Modal -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -591,20 +585,16 @@
     </div>
 </div>
 
-<!-- Export Modal -->
 <div class="modal-overlay" id="exportModal">
     <div class="modal" style="max-width:400px;">
         <h2>Exportieren</h2>
         <div style="display:flex; flex-direction:column; gap:0.7rem;">
             <button type="button" class="btn btn-primary" id="exportExcelAllBtn">📊 Report 1: Alle Spieltermine (Excel)</button>
             <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
-
             <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
             <div class="export-hint">Öffnet die Monatsübersicht in der Vorschau mit Download-Button.</div>
-
             <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
             <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft in der Vorschau mit Download-Button.</div>
-
             <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
         </div>
     </div>
@@ -620,6 +610,10 @@
     import {
         auth,
         db,
+        DEFAULT_DEPARTMENT_ID,
+        DEFAULT_DEPARTMENT_NAME,
+        DEFAULT_DEPARTMENT_ICON,
+        normalizeDepartments,
         getThemeCacheKey,
         applyClubTheme,
         renderThemePicker as renderClubThemePicker,
@@ -641,6 +635,11 @@
     let currentUser = null;
     let clubId = null;
     let clubName = 'Verein';
+    let activeDepartmentId = DEFAULT_DEPARTMENT_ID;
+    let departments = [];
+    const collapsedDepartments = new Set();
+    const deptListeners = [];
+
     const themeState = { currentClubTheme: 'blue' };
     let currentRole = 'reader';
     let userMemberships = {};
@@ -697,12 +696,7 @@
     const calendarGridPanel = document.getElementById('calendarGridPanel');
     const settingsViewWrapper = document.getElementById('settingsViewWrapper');
     const adminViewWrapper = document.getElementById('adminViewWrapper');
-    const navClub = document.getElementById('navClub');
-    const navCalendar = document.getElementById('navCalendar');
     const navSettings = document.getElementById('navSettings');
-    const navAdmin = document.getElementById('navAdmin');
-    const clubSwitcherWrap = document.getElementById('clubSwitcherWrap');
-    const clubSwitchSelect = document.getElementById('clubSwitchSelect');
 
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
     const clubPollsPanel = document.getElementById('clubPollsPanel');
@@ -735,119 +729,10 @@
     const docPreviewBody = document.getElementById('docPreviewBody');
     const previewDownloadBtn = document.getElementById('previewDownloadBtn');
 
-    function renderThemePicker() {
-        renderClubThemePicker(document.getElementById('clubThemePicker'), {
-            currentRole,
-            currentClubTheme: themeState.currentClubTheme,
-            clubId,
-            themeRef,
-            state: themeState,
-            onApplied: renderThemePicker,
-            onFeedback: setFeedback
-        });
-    }
-
-    applyClubTheme('blue', null, themeState, renderThemePicker);
-
-    async function kickToLogin(notice) {
-        await kickToLoginBase(notice, guardState, stopClubGuardListener);
-        stopClubGuardListener = null;
-    }
-
-    function renderClubSwitcher() {
-        const entries = Object.entries(userMemberships || {});
-        if (entries.length <= 1) {
-            clubSwitcherWrap.classList.add('hidden');
-            clubSwitchSelect.innerHTML = '';
-            return;
-        }
-        clubSwitcherWrap.classList.remove('hidden');
-        clubSwitchSelect.innerHTML = '';
-        entries.forEach(([id, info]) => {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = info?.clubName || id;
-            if (id === clubId) opt.selected = true;
-            clubSwitchSelect.appendChild(opt);
-        });
-    }
-
-    clubSwitchSelect.addEventListener('change', async () => {
-        if (!currentUser) return;
-        const targetId = clubSwitchSelect.value;
-        if (!targetId || targetId === clubId) return;
-        const targetInfo = userMemberships[targetId] || {};
-        try {
-            const dirSnap = await get(ref(db, `clubDirectory/${targetId}`)).catch(() => null);
-            const targetStatus = dirSnap?.val()?.status || 'approved';
-            if (targetStatus === 'pending') {
-                alert(`Der Verein „${targetInfo.clubName || targetId}“ wartet noch auf die Freigabe.`);
-                clubSwitchSelect.value = clubId;
-                return;
-            }
-            if (targetStatus === 'rejected' || !dirSnap?.exists()) {
-                alert(`Der Verein „${targetInfo.clubName || targetId}“ ist nicht verfügbar.`);
-                clubSwitchSelect.value = clubId;
-                return;
-            }
-
-            const mSnap = await get(ref(db, `clubs/${targetId}/members/${currentUser.uid}`));
-            const mData = mSnap.val() || {};
-            const targetRole = mData.role || targetInfo.role || 'reader';
-            const targetClubName = dirSnap?.val()?.name || targetInfo.clubName || targetId;
-            await update(ref(db, `users/${currentUser.uid}`), {
-                clubId: targetId,
-                clubName: targetClubName,
-                role: targetRole,
-                [`memberships/${targetId}`]: {
-                    clubId: targetId,
-                    clubName: targetClubName,
-                    role: targetRole,
-                    team: mData.team || targetInfo.team || ''
-                },
-                bannedFromClub: null
-            });
-            window.location.reload();
-        } catch (err) {
-            console.error('Club switch error:', err);
-            clubSwitchSelect.value = clubId;
-        }
-    });
-
-    function getTrainingKindLabel(isSpecial) {
-        return isSpecial ? 'Sondertraining' : 'Regeltraining';
-    }
-
-    scheduleTargetMode.addEventListener('change', () => {
-        const isCustom = scheduleTargetMode.value === '__CUSTOM__';
-        scheduleCustomWrap.classList.toggle('hidden', !isCustom);
-        if (isCustom) scheduleTargetCustom.focus();
-    });
-
-    function syncScheduleTargetOptions() {
-        const prev = scheduleTargetMode.value;
-        scheduleTargetMode.innerHTML = '';
-
-        const optAll = document.createElement('option');
-        optAll.value = '__ALL__';
-        optAll.textContent = 'Alle';
-        scheduleTargetMode.appendChild(optAll);
-
-        teams.forEach((team) => {
-            const opt = document.createElement('option');
-            opt.value = team;
-            opt.textContent = team;
-            scheduleTargetMode.appendChild(opt);
-        });
-
-        const optCustom = document.createElement('option');
-        optCustom.value = '__CUSTOM__';
-        optCustom.textContent = 'Freitext…';
-        scheduleTargetMode.appendChild(optCustom);
-
-        const validValues = ['__ALL__', '__CUSTOM__', ...teams];
-        scheduleTargetMode.value = validValues.includes(prev) ? prev : '__ALL__';
-        scheduleCustomWrap.classList.toggle('hidden', scheduleTargetMode.value !== '__CUSTOM__');
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
     }
 
     function setFeedback(elId, message, isError = false) {
@@ -901,85 +786,199 @@
         return (str || 'export').toLowerCase().replace(/[^a-z0-9äöüß]+/gi, '-').replace(/^-|-$/g, '') || 'export';
     }
 
-    function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, (c) => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
+    function getActiveDepartmentObj() {
+        return departments.find(d => d.id === activeDepartmentId) || {
+            id: DEFAULT_DEPARTMENT_ID,
+            name: DEFAULT_DEPARTMENT_NAME,
+            icon: DEFAULT_DEPARTMENT_ICON
+        };
     }
 
-    function openDayEventsModal(isoDate) {
-        const dayEvents = getEventsForDate(isoDate);
-        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
-        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
-        dayEventsModalList.innerHTML = '';
+    function renderThemePicker() {
+        renderClubThemePicker(document.getElementById('clubThemePicker'), {
+            currentRole,
+            currentClubTheme: themeState.currentClubTheme,
+            clubId,
+            themeRef,
+            state: themeState,
+            onApplied: renderThemePicker,
+            onFeedback: setFeedback
+        });
+    }
 
-        if (!dayEvents.length) {
-            const empty = document.createElement('p');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.9rem';
-            empty.textContent = 'Keine Termine für diesen Tag eingetragen.';
-            dayEventsModalList.appendChild(empty);
-        } else {
-            dayEvents.forEach((ev) => {
-                const item = document.createElement('div');
-                item.className = 'day-modal-item';
-                if (ev.type === 'Heim') item.classList.add('event-heim');
-                else if (ev.type === 'Auswärts') item.classList.add('event-auswaerts');
-                else item.classList.add('event-sperre');
+    applyClubTheme('blue', null, themeState, renderThemePicker);
 
-                const top = document.createElement('div');
-                top.className = 'day-modal-item-top';
+    async function kickToLogin(notice) {
+        await kickToLoginBase(notice, guardState, stopClubGuardListener);
+        stopClubGuardListener = null;
+    }
 
-                const title = document.createElement('span');
-                title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
-
-                const time = document.createElement('span');
-                time.textContent = (ev.type !== 'Sperre' && ev.time) ? `${ev.time} Uhr` : '';
-
-                top.append(title, time);
-                item.appendChild(top);
-
-                if (ev.note) {
-                    const note = document.createElement('div');
-                    note.className = 'day-modal-item-note';
-                    note.textContent = ev.note;
-                    item.appendChild(note);
-                }
-
-                if (canEditEvents()) {
-                    item.style.cursor = 'pointer';
-                    item.onclick = () => {
-                        dayEventsModal.classList.remove('open');
-                        openEditModal(ev);
-                    };
-                }
-
-                dayEventsModalList.appendChild(item);
-            });
+    function renderSidebarClubs() {
+        const wrap = document.getElementById('sidebarClubList');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        const entries = Object.entries(userMemberships || {});
+        if (!entries.length && clubId) {
+            entries.push([clubId, { clubId, clubName, role: currentRole }]);
         }
-
-        dayEventsModal.classList.add('open');
+        entries.forEach(([id, info]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'club-nav-btn' + (id === clubId ? ' active-club' : '');
+            btn.innerHTML = `<span>${escapeHtml(info?.clubName || id)}</span><span>›</span>`;
+            btn.onclick = () => {
+                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}`;
+            };
+            wrap.appendChild(btn);
+        });
     }
 
-    document.getElementById('closeDayEventsModal').addEventListener('click', () => {
-        dayEventsModal.classList.remove('open');
+    function renderSidebarDepartments() {
+        const wrap = document.getElementById('sidebarDepartmentsContainer');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+
+        departments.forEach((dept) => {
+            const isCollapsed = collapsedDepartments.has(dept.id);
+            const group = document.createElement('div');
+            group.className = 'dept-group' + (isCollapsed ? ' collapsed' : '');
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'dept-toggle-btn';
+            toggleBtn.innerHTML = `
+                <span class="dept-toggle-left">
+                    <span class="dept-icon">${escapeHtml(dept.icon || DEFAULT_DEPARTMENT_ICON)}</span>
+                    <span class="dept-name">${escapeHtml(dept.name)}</span>
+                </span>
+                <span class="dept-chevron">▾</span>
+            `;
+            toggleBtn.onclick = () => {
+                if (collapsedDepartments.has(dept.id)) collapsedDepartments.delete(dept.id);
+                else collapsedDepartments.add(dept.id);
+                renderSidebarDepartments();
+            };
+
+            const items = document.createElement('div');
+            items.className = 'dept-nav-items';
+
+            const goDeptTab = (tab) => {
+                if (dept.id !== activeDepartmentId) {
+                    activeDepartmentId = dept.id;
+                    bindDepartmentListeners();
+                }
+                switchTab(tab);
+            };
+
+            const mkBtn = (label, tab, adminOnly = false) => {
+                if (adminOnly && currentRole !== 'admin') return null;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'nav-item' + (dept.id === activeDepartmentId && activeTab === tab ? ' active' : '');
+                b.textContent = label;
+                b.onclick = () => goDeptTab(tab);
+                return b;
+            };
+
+            const bClub = mkBtn('Mein Verein', 'club');
+            const bCal = mkBtn('Termine', 'calendar');
+            const bAdm = mkBtn('Administration', 'admin', true);
+            [bClub, bCal, bAdm].filter(Boolean).forEach(b => items.appendChild(b));
+
+            group.append(toggleBtn, items);
+            wrap.appendChild(group);
+        });
+    }
+
+    function clearDepartmentListeners() {
+        while (deptListeners.length) {
+            const stop = deptListeners.pop();
+            if (typeof stop === 'function') stop();
+        }
+    }
+
+    function bindDepartmentListeners() {
+        clearDepartmentListeners();
+        const deptRefs = createClubRefs(clubId, activeDepartmentId);
+        teamsRef = deptRefs.teamsRef;
+        schedulesRef = deptRefs.schedulesRef;
+        sessionsRef = deptRefs.sessionsRef;
+        eventsRef = deptRefs.eventsRef;
+        downloadsRef = deptRefs.downloadsRef;
+        pollsRef = deptRefs.pollsRef;
+
+        deptListeners.push(
+            onValue(teamsRef, (snapshot) => {
+                const data = snapshot.val();
+                teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
+                renderTeams();
+                syncScheduleTargetOptions();
+            }),
+            onValue(schedulesRef, (snapshot) => {
+                const data = snapshot.val();
+                trainingSchedules = data ? Object.values(data) : [];
+                renderTrainingSchedules();
+            }),
+            onValue(sessionsRef, (snapshot) => {
+                const data = snapshot.val();
+                trainingSessions = data ? Object.values(data) : [];
+                if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+                renderAttendeesModal();
+            }),
+            onValue(eventsRef, (snapshot) => {
+                const data = snapshot.val();
+                events = data ? Object.values(data) : [];
+                render();
+                if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+            }),
+            onValue(downloadsRef, async (snapshot) => {
+                downloadsList = Object.values(snapshot.val() || {});
+                await cleanupExpiredDownloads();
+                if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+            }),
+            onValue(pollsRef, async (snapshot) => {
+                pollsList = Object.values(snapshot.val() || {});
+                await cleanupExpiredPolls();
+                if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+                renderAttendeesModal();
+                renderPollVotersModal();
+            })
+        );
+        updateHeaderTitle();
+        renderSidebarDepartments();
+    }
+
+    scheduleTargetMode.addEventListener('change', () => {
+        const isCustom = scheduleTargetMode.value === '__CUSTOM__';
+        scheduleCustomWrap.classList.toggle('hidden', !isCustom);
+        if (isCustom) scheduleTargetCustom.focus();
     });
 
-    function getCurrentUserDisplayName() {
-        const full = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
-        return full || profileData.email || currentUser?.email || 'Mitglied';
-    }
+    function syncScheduleTargetOptions() {
+        const prev = scheduleTargetMode.value;
+        scheduleTargetMode.innerHTML = '';
+        const optAll = document.createElement('option');
+        optAll.value = '__ALL__'; optAll.textContent = 'Alle';
+        scheduleTargetMode.appendChild(optAll);
 
-    function getEventCreatorLabel(ev) {
-        const storedName = `${ev?.createdByName || ''}`.trim();
-        if (storedName) return storedName;
-        const storedEmail = `${ev?.createdByEmail || ''}`.trim();
-        if (storedEmail) return storedEmail;
-        return '';
+        teams.forEach((team) => {
+            const opt = document.createElement('option');
+            opt.value = team; opt.textContent = team;
+            scheduleTargetMode.appendChild(opt);
+        });
+
+        const optCustom = document.createElement('option');
+        optCustom.value = '__CUSTOM__'; optCustom.textContent = 'Freitext…';
+        scheduleTargetMode.appendChild(optCustom);
+
+        const valid = ['__ALL__', '__CUSTOM__', ...teams];
+        scheduleTargetMode.value = valid.includes(prev) ? prev : '__ALL__';
+        scheduleCustomWrap.classList.toggle('hidden', scheduleTargetMode.value !== '__CUSTOM__');
     }
 
     function updateHeaderTitle() {
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
+        const dept = getActiveDepartmentObj();
         let suffix = 'Vereinskalender';
         if (activeTab === 'club') {
             if (activeClubSubTab === 'polls') suffix = 'Mein Verein · Umfragen';
@@ -987,131 +986,63 @@
             else if (activeClubSubTab === 'downloads') suffix = 'Mein Verein · Downloads';
             else suffix = 'Mein Verein · Training';
         } else if (activeTab === 'calendar') {
-            suffix = activeCalendarSubTab === 'calendar'
-                ? 'Termine · Kalender'
-                : 'Termine · Anstehende Termine';
-        } else if (activeTab === 'settings') suffix = 'Einstellungen';
-        else if (activeTab === 'admin') {
+            suffix = activeCalendarSubTab === 'calendar' ? 'Termine · Kalender' : 'Termine · Anstehende Termine';
+        } else if (activeTab === 'settings') {
+            suffix = 'Einstellungen';
+        } else if (activeTab === 'admin') {
             if (activeAdminSubTab === 'hall') suffix = 'Administration · Sporthallen';
             else if (activeAdminSubTab === 'schedules') suffix = 'Administration · Trainingstage';
             else if (activeAdminSubTab === 'permissions') suffix = 'Administration · Berechtigungen';
             else suffix = 'Administration · Verein';
         }
-        document.title = `${cleanClub} – ${suffix}`;
+        const deptPrefix = activeTab === 'settings' ? '' : `${dept.icon || ''} ${dept.name} · `;
+        document.title = `${cleanClub} – ${deptPrefix}${suffix}`;
         document.getElementById('headerTitle').textContent = cleanClub;
-        document.getElementById('headerSubtitle').textContent = suffix;
+        document.getElementById('headerSubtitle').textContent = `${deptPrefix}${suffix}`;
     }
 
-    function switchCalendarSubTab(subTab) {
-        activeCalendarSubTab = subTab === 'calendar' ? 'calendar' : 'upcoming';
-        document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.calendarTab === activeCalendarSubTab);
-        });
-        upcomingEventsPanel.classList.toggle('hidden', activeCalendarSubTab !== 'upcoming');
-        calendarGridPanel.classList.toggle('hidden', activeCalendarSubTab !== 'calendar');
-        updateHeaderTitle();
-
-        if (activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
-        else render();
+    function toggleSidebar(open) {
+        sidebar.classList.toggle('open', open);
+        sidebarOverlay.style.display = open ? 'block' : 'none';
     }
-
-    document.querySelectorAll('[data-calendar-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab));
-    });
-
-    function renderUpcomingEvents() {
-        const list = document.getElementById('upcomingEventsList');
-        if (!list) return;
-        list.innerHTML = '';
-
-        const now = new Date();
-        const startISO = formatDateISO(now);
-        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6);
-        const endISO = formatDateISO(endDate);
-
-        const upcoming = events
-            .filter(ev => ev && ev.date && ev.date >= startISO && ev.date <= endISO)
-            .slice()
-            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
-
-        if (!upcoming.length) {
-            const empty = document.createElement('li');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.9rem';
-            empty.textContent = 'Keine Termine in den nächsten 7 Tagen.';
-            list.appendChild(empty);
-            return;
-        }
-
-        upcoming.forEach((ev) => {
-            const li = document.createElement('li');
-            li.className = 'upcoming-item';
-            if (ev.type === 'Heim') li.classList.add('event-heim');
-            else if (ev.type === 'Auswärts') li.classList.add('event-auswaerts');
-            else li.classList.add('event-sperre');
-
-            const main = document.createElement('div');
-            main.className = 'upcoming-item-main';
-
-            const title = document.createElement('div');
-            title.className = 'upcoming-item-title';
-            title.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
-            main.appendChild(title);
-
-            if (ev.note) {
-                const note = document.createElement('div');
-                note.className = 'upcoming-item-note';
-                note.textContent = ev.note;
-                main.appendChild(note);
-            }
-
-            const meta = document.createElement('div');
-            meta.className = 'upcoming-item-meta';
-            const showTime = ev.type !== 'Sperre' && ev.time;
-            meta.textContent = `${formatDateDE(ev.date)}${showTime ? ` · ${ev.time} Uhr` : ''}`;
-
-            li.append(main, meta);
-            li.style.cursor = 'pointer';
-            li.onclick = () => {
-                if (canEditEvents()) openEditModal(ev);
-                else openDayEventsModal(ev.date);
-            };
-            list.appendChild(li);
-        });
-    }
+    document.getElementById('openSidebar').addEventListener('click', () => toggleSidebar(true));
+    document.getElementById('closeSidebar').addEventListener('click', () => toggleSidebar(false));
+    sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
 
     function switchClubSubTab(subTab) {
         activeClubSubTab = subTab;
-        document.querySelectorAll('[data-club-tab]').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.clubTab === subTab);
-        });
+        document.querySelectorAll('[data-club-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.clubTab === subTab));
         clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
         clubPollsPanel.classList.toggle('hidden', subTab !== 'polls');
         clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
         clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
         updateHeaderTitle();
-
         if (subTab === 'training') renderClubView();
         else if (subTab === 'polls') renderPollsTab();
         else if (subTab === 'birthdays') renderBirthdaysTab();
         else if (subTab === 'downloads') renderDownloadsTab();
     }
+    document.querySelectorAll('[data-club-tab]').forEach(btn => btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab)));
 
-    document.querySelectorAll('[data-club-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab));
-    });
+    function switchCalendarSubTab(subTab) {
+        activeCalendarSubTab = subTab === 'calendar' ? 'calendar' : 'upcoming';
+        document.querySelectorAll('[data-calendar-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.calendarTab === activeCalendarSubTab));
+        upcomingEventsPanel.classList.toggle('hidden', activeCalendarSubTab !== 'upcoming');
+        calendarGridPanel.classList.toggle('hidden', activeCalendarSubTab !== 'calendar');
+        updateHeaderTitle();
+        if (activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+        else render();
+    }
+    document.querySelectorAll('[data-calendar-tab]').forEach(btn => btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab)));
 
     function switchAdminSubTab(subTab) {
         activeAdminSubTab = subTab;
-        document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.adminTab === subTab);
-        });
+        document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === subTab));
         adminClubPanel.classList.toggle('hidden', subTab !== 'club');
         adminHallPanel.classList.toggle('hidden', subTab !== 'hall');
         adminSchedulesPanel.classList.toggle('hidden', subTab !== 'schedules');
         adminPermissionsPanel.classList.toggle('hidden', subTab !== 'permissions');
         updateHeaderTitle();
-
         if (subTab === 'club') renderThemePicker();
         if (subTab === 'permissions' && currentRole === 'admin') {
             renderMembers(membersMap);
@@ -1119,19 +1050,7 @@
             renderBannedUsers(bannedUsersMap);
         }
     }
-
-    document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.adminTab));
-    });
-
-    function toggleSidebar(open) {
-        sidebar.classList.toggle('open', open);
-        sidebarOverlay.style.display = open ? 'block' : 'none';
-    }
-
-    document.getElementById('openSidebar').addEventListener('click', () => toggleSidebar(true));
-    document.getElementById('closeSidebar').addEventListener('click', () => toggleSidebar(false));
-    sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
+    document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.adminTab)));
 
     function switchTab(tab) {
         if (tab === 'admin' && currentRole !== 'admin') tab = 'club';
@@ -1141,25 +1060,21 @@
         calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
         settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
         adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
-
-        navClub.classList.toggle('active', tab === 'club');
-        navCalendar.classList.toggle('active', tab === 'calendar');
         navSettings.classList.toggle('active', tab === 'settings');
-        navAdmin.classList.toggle('active', tab === 'admin');
 
+        renderSidebarDepartments();
         updateHeaderTitle();
         toggleSidebar(false);
+
         if (tab === 'club') switchClubSubTab(activeClubSubTab);
         else if (tab === 'calendar') switchCalendarSubTab(activeCalendarSubTab);
         else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
     }
 
-    navClub.addEventListener('click', () => switchTab('club'));
-    navCalendar.addEventListener('click', () => switchTab('calendar'));
     navSettings.addEventListener('click', () => switchTab('settings'));
-    navAdmin.addEventListener('click', () => switchTab('admin'));
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
+        clearDepartmentListeners();
         if (stopClubGuardListener) stopClubGuardListener();
         await signOut(auth);
         window.location.href = 'index.html';
@@ -1169,35 +1084,23 @@
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!currentUser || !clubId) return;
-
         const firstName = document.getElementById('profileFirstName').value.trim();
         const lastName = document.getElementById('profileLastName').value.trim();
         const birthDate = document.getElementById('profileBirthDate').value;
         const team = document.getElementById('profileTeam').value;
-
         const btn = document.getElementById('saveProfileBtn');
         btn.disabled = true;
         setFeedback('profileFeedback', 'Wird gespeichert…');
-
         try {
-            const payload = {
-                firstName,
-                lastName,
-                birthDate,
-                team,
-                email: currentUser.email || profileData.email || ''
-            };
-            await update(ref(db, `users/${currentUser.uid}`), {
-                ...payload,
-                [`memberships/${clubId}/team`]: team
-            });
+            const payload = { firstName, lastName, birthDate, team, email: currentUser.email || profileData.email || '' };
+            await update(ref(db, `users/${currentUser.uid}`), { ...payload, [`memberships/${clubId}/team`]: team });
             await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
             profileData = { ...profileData, ...payload };
             userMemberships[clubId] = { ...(userMemberships[clubId] || {}), team };
             setFeedback('profileFeedback', 'Gespeichert.');
             renderClubView();
         } catch (err) {
-            console.error('Profile save error:', err);
+            console.error(err);
             setFeedback('profileFeedback', 'Fehler beim Speichern.', true);
         } finally {
             btn.disabled = false;
@@ -1207,20 +1110,16 @@
     document.getElementById('passwordForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!currentUser?.email) return;
-
         const curPw = document.getElementById('currentPassword').value;
         const newPw = document.getElementById('newPassword').value;
         const confirmPw = document.getElementById('confirmPassword').value;
-
         if (newPw !== confirmPw) {
             setFeedback('passwordFeedback', 'Die neuen Passwörter stimmen nicht überein.', true);
             return;
         }
-
         const btn = document.getElementById('changePasswordBtn');
         btn.disabled = true;
         setFeedback('passwordFeedback', 'Wird aktualisiert…');
-
         try {
             const cred = EmailAuthProvider.credential(currentUser.email, curPw);
             await reauthenticateWithCredential(currentUser, cred);
@@ -1228,10 +1127,8 @@
             document.getElementById('passwordForm').reset();
             setFeedback('passwordFeedback', 'Passwort erfolgreich geändert.');
         } catch (err) {
-            console.error('Password change error:', err);
             const msg = err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential'
-                ? 'Das aktuelle Passwort ist nicht korrekt.'
-                : 'Passwort konnte nicht geändert werden.';
+                ? 'Das aktuelle Passwort ist nicht korrekt.' : 'Passwort konnte nicht geändert werden.';
             setFeedback('passwordFeedback', msg, true);
         } finally {
             btn.disabled = false;
@@ -1244,17 +1141,11 @@
         const headerFallback = document.getElementById('headerLogoFallback');
         const previewImg = document.getElementById('previewLogoImg');
         if (dataUrl) {
-            headerImg.src = dataUrl;
-            headerImg.classList.add('visible');
-            headerFallback.style.display = 'none';
-            previewImg.src = dataUrl;
-            previewImg.classList.add('visible');
+            headerImg.src = dataUrl; headerImg.classList.add('visible'); headerFallback.style.display = 'none';
+            previewImg.src = dataUrl; previewImg.classList.add('visible');
         } else {
-            headerImg.removeAttribute('src');
-            headerImg.classList.remove('visible');
-            headerFallback.style.display = 'flex';
-            previewImg.removeAttribute('src');
-            previewImg.classList.remove('visible');
+            headerImg.removeAttribute('src'); headerImg.classList.remove('visible'); headerFallback.style.display = 'flex';
+            previewImg.removeAttribute('src'); previewImg.classList.remove('visible');
         }
     }
 
@@ -1262,21 +1153,16 @@
         const file = e.target.files?.[0];
         if (!file || currentRole !== 'admin' || !logoRef) return;
         const reader = new FileReader();
-        reader.onload = async () => {
+        reader.onload = () => {
             const img = new Image();
             img.onload = async () => {
                 const canvas = document.createElement('canvas');
-                const size = 160;
-                canvas.width = size;
-                canvas.height = size;
+                canvas.width = 160; canvas.height = 160;
                 const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, size, size);
-                const scale = Math.max(size / img.width, size / img.height);
-                const w = img.width * scale;
-                const h = img.height * scale;
-                ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-                const compressed = canvas.toDataURL('image/png', 0.9);
-                await set(logoRef, compressed);
+                const scale = Math.max(160 / img.width, 160 / img.height);
+                const w = img.width * scale, h = img.height * scale;
+                ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
+                await set(logoRef, canvas.toDataURL('image/png', 0.9));
             };
             img.src = reader.result;
         };
@@ -1294,100 +1180,44 @@
         const list = document.getElementById('teamList');
         const select = document.getElementById('eventTeam');
         const profileSelect = document.getElementById('profileTeam');
-        list.innerHTML = '';
-        select.innerHTML = '';
-
+        list.innerHTML = ''; select.innerHTML = '';
         const prevProfileTeam = profileData.team || profileSelect.value || '';
         profileSelect.innerHTML = '<option value="">Keine Zuordnung</option>';
 
         teams.forEach((team, idx) => {
-            const opt = document.createElement('option');
-            opt.value = team;
-            opt.textContent = team;
-            select.appendChild(opt);
-
-            const pOpt = document.createElement('option');
-            pOpt.value = team;
-            pOpt.textContent = team;
+            const opt = document.createElement('option'); opt.value = team; opt.textContent = team; select.appendChild(opt);
+            const pOpt = document.createElement('option'); pOpt.value = team; pOpt.textContent = team;
             if (team === prevProfileTeam) pOpt.selected = true;
             profileSelect.appendChild(pOpt);
 
-            const li = document.createElement('li');
-            li.className = 'team-item';
-            li.draggable = currentRole === 'admin';
-            li.dataset.index = idx;
-
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'team-name';
-            nameSpan.textContent = `${idx + 1}. ${team}`;
-
-            const actions = document.createElement('div');
-            actions.className = 'team-actions';
-
+            const li = document.createElement('li'); li.className = 'team-item'; li.draggable = currentRole === 'admin';
+            const nameSpan = document.createElement('span'); nameSpan.className = 'team-name'; nameSpan.textContent = `${idx + 1}. ${team}`;
+            const actions = document.createElement('div'); actions.className = 'team-actions';
             if (currentRole === 'admin') {
-                const upBtn = document.createElement('button');
-                upBtn.type = 'button';
-                upBtn.className = 'btn team-move-btn';
-                upBtn.textContent = '▲';
-                upBtn.disabled = idx === 0;
-                upBtn.onclick = () => moveTeam(idx, idx - 1);
-
-                const downBtn = document.createElement('button');
-                downBtn.type = 'button';
-                downBtn.className = 'btn team-move-btn';
-                downBtn.textContent = '▼';
-                downBtn.disabled = idx === teams.length - 1;
-                downBtn.onclick = () => moveTeam(idx, idx + 1);
-
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn';
-                delBtn.textContent = '✕';
-                delBtn.style.padding = '0.2rem 0.45rem';
-                delBtn.onclick = () => removeTeam(idx);
-
-                actions.append(upBtn, downBtn, delBtn);
-
-                li.addEventListener('dragstart', () => {
-                    draggedTeamIndex = idx;
-                    li.classList.add('dragging');
-                });
-                li.addEventListener('dragend', () => {
-                    draggedTeamIndex = null;
-                    li.classList.remove('dragging');
-                });
+                const up = document.createElement('button'); up.type = 'button'; up.className = 'btn team-move-btn'; up.textContent = '▲'; up.disabled = idx === 0; up.onclick = () => moveTeam(idx, idx - 1);
+                const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'btn team-move-btn'; dn.textContent = '▼'; dn.disabled = idx === teams.length - 1; dn.onclick = () => moveTeam(idx, idx + 1);
+                const del = document.createElement('button'); del.type = 'button'; del.className = 'btn'; del.textContent = '✕'; del.style.padding = '0.2rem 0.45rem'; del.onclick = () => removeTeam(idx);
+                actions.append(up, dn, del);
+                li.addEventListener('dragstart', () => { draggedTeamIndex = idx; li.classList.add('dragging'); });
+                li.addEventListener('dragend', () => { draggedTeamIndex = null; li.classList.remove('dragging'); });
                 li.addEventListener('dragover', (e) => e.preventDefault());
-                li.addEventListener('drop', (e) => {
-                    e.preventDefault();
-                    if (draggedTeamIndex !== null && draggedTeamIndex !== idx) {
-                        moveTeam(draggedTeamIndex, idx);
-                    }
-                });
+                li.addEventListener('drop', (e) => { e.preventDefault(); if (draggedTeamIndex !== null && draggedTeamIndex !== idx) moveTeam(draggedTeamIndex, idx); });
             }
-
-            li.append(nameSpan, actions);
-            list.appendChild(li);
+            li.append(nameSpan, actions); list.appendChild(li);
         });
     }
 
     async function moveTeam(fromIdx, toIdx) {
-        if (currentRole !== 'admin' || !teamsRef) return;
-        if (toIdx < 0 || toIdx >= teams.length || fromIdx === toIdx) return;
-        const updated = teams.slice();
-        const [moved] = updated.splice(fromIdx, 1);
-        updated.splice(toIdx, 0, moved);
+        if (currentRole !== 'admin' || !teamsRef || toIdx < 0 || toIdx >= teams.length || fromIdx === toIdx) return;
+        const updated = teams.slice(); const [moved] = updated.splice(fromIdx, 1); updated.splice(toIdx, 0, moved);
         await set(teamsRef, updated);
     }
-
     document.getElementById('addTeamBtn').addEventListener('click', async () => {
         if (currentRole !== 'admin' || !teamsRef) return;
-        const input = document.getElementById('newTeamInput');
-        const val = input.value.trim();
+        const input = document.getElementById('newTeamInput'); const val = input.value.trim();
         if (!val || teams.includes(val)) return;
-        await set(teamsRef, [...teams, val]);
-        input.value = '';
+        await set(teamsRef, [...teams, val]); input.value = '';
     });
-
     async function removeTeam(idx) {
         if (currentRole !== 'admin' || !teamsRef) return;
         await set(teamsRef, teams.filter((_, i) => i !== idx));
@@ -1398,110 +1228,55 @@
         const list = document.getElementById('hallList');
         const scheduleSelect = document.getElementById('scheduleHall');
         const trainingSelect = document.getElementById('trainingHall');
-        list.innerHTML = '';
-        scheduleSelect.innerHTML = '';
-        trainingSelect.innerHTML = '';
-
+        list.innerHTML = ''; scheduleSelect.innerHTML = ''; trainingSelect.innerHTML = '';
         if (!halls.length) {
-            const emptyOpt = document.createElement('option');
-            emptyOpt.value = '';
-            emptyOpt.textContent = 'Keine Halle angelegt';
-            scheduleSelect.appendChild(emptyOpt.cloneNode(true));
-            trainingSelect.appendChild(emptyOpt);
+            const o = document.createElement('option'); o.value = ''; o.textContent = 'Keine Halle angelegt';
+            scheduleSelect.appendChild(o.cloneNode(true)); trainingSelect.appendChild(o);
         }
-
         halls.forEach((hall, idx) => {
-            const opt1 = document.createElement('option');
-            opt1.value = hall;
-            opt1.textContent = hall;
-            scheduleSelect.appendChild(opt1);
-
-            const opt2 = document.createElement('option');
-            opt2.value = hall;
-            opt2.textContent = hall;
-            trainingSelect.appendChild(opt2);
-
-            const li = document.createElement('li');
-            li.className = 'team-item';
-            const span = document.createElement('span');
-            span.className = 'team-name';
-            span.textContent = hall;
-            li.appendChild(span);
-
+            const o1 = document.createElement('option'); o1.value = hall; o1.textContent = hall; scheduleSelect.appendChild(o1);
+            const o2 = document.createElement('option'); o2.value = hall; o2.textContent = hall; trainingSelect.appendChild(o2);
+            const li = document.createElement('li'); li.className = 'team-item';
+            const span = document.createElement('span'); span.className = 'team-name'; span.textContent = hall; li.appendChild(span);
             if (currentRole === 'admin') {
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn';
-                delBtn.textContent = '✕';
-                delBtn.style.padding = '0.2rem 0.45rem';
-                delBtn.onclick = async () => {
-                    await set(hallsRef, halls.filter((_, i) => i !== idx));
-                    setFeedback('hallFeedback', 'Halle entfernt.');
-                };
-                li.appendChild(delBtn);
+                const del = document.createElement('button'); del.type = 'button'; del.className = 'btn'; del.textContent = '✕'; del.style.padding = '0.2rem 0.45rem';
+                del.onclick = async () => { await set(hallsRef, halls.filter((_, i) => i !== idx)); setFeedback('hallFeedback', 'Halle entfernt.'); };
+                li.appendChild(del);
             }
             list.appendChild(li);
         });
-
         if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
-
     document.getElementById('addHallBtn').addEventListener('click', async () => {
         if (currentRole !== 'admin' || !hallsRef) return;
-        const input = document.getElementById('newHallInput');
-        const name = input.value.trim();
+        const input = document.getElementById('newHallInput'); const name = input.value.trim();
         if (!name) return;
-        if (halls.includes(name)) {
-            setFeedback('hallFeedback', 'Diese Halle existiert bereits.', true);
-            return;
-        }
-        try {
-            await set(hallsRef, [...halls, name]);
-            input.value = '';
-            setFeedback('hallFeedback', 'Halle gespeichert.');
-        } catch (err) {
-            console.error('Hall save error:', err);
-            setFeedback('hallFeedback', 'Fehler beim Speichern der Halle.', true);
-        }
+        if (halls.includes(name)) { setFeedback('hallFeedback', 'Diese Halle existiert bereits.', true); return; }
+        await set(hallsRef, [...halls, name]); input.value = ''; setFeedback('hallFeedback', 'Halle gespeichert.');
     });
 
-    /* --- Trainingstage (Regelplan) --- */
+    /* --- Trainingstage --- */
     function renderTrainingSchedules() {
         const list = document.getElementById('trainingScheduleList');
         list.innerHTML = '';
         const sorted = trainingSchedules.slice().sort((a, b) => Number(a.weekday) - Number(b.weekday) || (a.startTime || '').localeCompare(b.startTime || ''));
-
         if (!sorted.length) {
-            const empty = document.createElement('li');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.86rem';
-            empty.textContent = 'Noch keine Trainingstage hinterlegt.';
-            list.appendChild(empty);
+            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Trainingstage hinterlegt.</li>';
         } else {
             sorted.forEach((sch) => {
-                const li = document.createElement('li');
-                li.className = 'schedule-item';
-                const info = document.createElement('span');
+                const li = document.createElement('li'); li.className = 'schedule-item';
                 const targetLabel = sch.targetGroup && sch.targetGroup !== 'Alle' ? ` · Für: ${sch.targetGroup}` : ' · Für: Alle';
+                const info = document.createElement('span');
                 info.textContent = `${weekdayNames[Number(sch.weekday)] || ''} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall}${targetLabel}`;
                 li.appendChild(info);
-
                 if (currentRole === 'admin') {
-                    const delBtn = document.createElement('button');
-                    delBtn.type = 'button';
-                    delBtn.className = 'btn btn-danger';
-                    delBtn.textContent = 'Löschen';
-                    delBtn.style.padding = '0.28rem 0.55rem';
-                    delBtn.onclick = async () => {
-                        await remove(ref(db, `clubs/${clubId}/trainingSchedules/${sch.id}`));
-                        setFeedback('scheduleFeedback', 'Trainingstag gelöscht.');
-                    };
-                    li.appendChild(delBtn);
+                    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen'; del.style.padding = '0.28rem 0.55rem';
+                    del.onclick = async () => { await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSchedules/${sch.id}`)); setFeedback('scheduleFeedback', 'Trainingstag gelöscht.'); };
+                    li.appendChild(del);
                 }
                 list.appendChild(li);
             });
         }
-
         if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
@@ -1514,35 +1289,23 @@
         const hall = document.getElementById('scheduleHall').value;
         const mode = scheduleTargetMode.value;
         const targetGroup = mode === '__CUSTOM__' ? scheduleTargetCustom.value.trim() : (mode === '__ALL__' ? 'Alle' : mode);
-        if (!hall) {
-            setFeedback('scheduleFeedback', 'Bitte zuerst eine Halle anlegen.', true);
-            return;
-        }
-        if (mode === '__CUSTOM__' && !targetGroup) {
-            setFeedback('scheduleFeedback', 'Bitte eine Bezeichnung für das Training eingeben.', true);
-            scheduleTargetCustom.focus();
-            return;
-        }
+        if (!hall) { setFeedback('scheduleFeedback', 'Bitte zuerst eine Halle anlegen.', true); return; }
         const id = 'sch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        try {
-            await set(ref(db, `clubs/${clubId}/trainingSchedules/${id}`), {
-                id, weekday, startTime, endTime, hall, targetGroup: targetGroup || 'Alle'
-            });
-            scheduleTargetCustom.value = '';
-            setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
-        } catch (err) {
-            console.error('Schedule save error:', err);
-            setFeedback('scheduleFeedback', 'Fehler beim Speichern.', true);
-        }
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSchedules/${id}`), { id, weekday, startTime, endTime, hall, targetGroup: targetGroup || 'Alle' });
+        scheduleTargetCustom.value = '';
+        setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
     });
 
-    /* --- Mein Verein: Training & Teilnehmer --- */
+    /* --- Mein Verein: Training --- */
     function getSessionKey(dateStr, startTime, hall, scheduleId = '') {
         const safeHall = encodeURIComponent(hall || '');
         const safeStart = (startTime || '').replace(':', '');
         return scheduleId ? `${dateStr}_${scheduleId}_${safeHall}` : `${dateStr}_${safeStart}_${safeHall}`;
     }
-
+    function getCurrentUserDisplayName() {
+        const full = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+        return full || profileData.email || currentUser?.email || 'Mitglied';
+    }
     function getMemberDisplayName(uid, fallbackEmail = '') {
         const m = membersMap[uid];
         if (m) {
@@ -1553,229 +1316,108 @@
         if (uid === currentUser?.uid) return getCurrentUserDisplayName();
         return fallbackEmail || uid;
     }
-
     function getNext7Days() {
         const now = new Date();
         const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const days = [];
-        for (let i = 0; i < 7; i++) {
+        return Array.from({ length: 7 }, (_, i) => {
             const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-            days.push({ date: d, iso: formatDateISO(d) });
-        }
-        return days;
+            return { date: d, iso: formatDateISO(d) };
+        });
     }
-
     function buildSessionsForRange(days) {
         const result = [];
         const sessionByKey = new Map();
-        trainingSessions.forEach((s) => {
-            if (s?.key) sessionByKey.set(s.key, s);
-        });
-
+        trainingSessions.forEach(s => { if (s?.key) sessionByKey.set(s.key, s); });
         days.forEach(({ date, iso }) => {
             const weekday = date.getDay();
-            trainingSchedules
-                .filter((sch) => Number(sch.weekday) === weekday)
-                .forEach((sch) => {
-                    const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
-                    const stored = sessionByKey.get(key);
-                    result.push({
-                        key,
-                        date: iso,
-                        startTime: sch.startTime,
-                        endTime: sch.endTime,
-                        hall: sch.hall,
-                        targetGroup: stored?.targetGroup || sch.targetGroup || 'Alle',
-                        title: stored?.title || '',
-                        isSpecial: false,
-                        sessionId: stored?.id || null,
-                        attendees: stored?.attendees || {}
-                    });
-                });
-        });
-
-        const daySet = new Set(days.map(d => d.iso));
-        trainingSessions
-            .filter((s) => s && s.isSpecial && daySet.has(s.date))
-            .forEach((s) => {
+            trainingSchedules.filter(sch => Number(sch.weekday) === weekday).forEach((sch) => {
+                const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
+                const stored = sessionByKey.get(key);
                 result.push({
-                    key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id),
-                    date: s.date,
-                    startTime: s.startTime,
-                    endTime: s.endTime,
-                    hall: s.hall,
-                    targetGroup: s.targetGroup || '',
-                    title: s.title || 'Sondertraining',
-                    isSpecial: true,
-                    sessionId: s.id,
-                    attendees: s.attendees || {}
+                    key, date: iso, startTime: sch.startTime, endTime: sch.endTime, hall: sch.hall,
+                    targetGroup: stored?.targetGroup || sch.targetGroup || 'Alle', title: stored?.title || '',
+                    isSpecial: false, sessionId: stored?.id || null, attendees: stored?.attendees || {}
                 });
             });
-
+        });
+        const daySet = new Set(days.map(d => d.iso));
+        trainingSessions.filter(s => s && s.isSpecial && daySet.has(s.date)).forEach((s) => {
+            result.push({
+                key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id), date: s.date,
+                startTime: s.startTime, endTime: s.endTime, hall: s.hall, targetGroup: s.targetGroup || '',
+                title: s.title || 'Sondertraining', isSpecial: true, sessionId: s.id, attendees: s.attendees || {}
+            });
+        });
         return result;
     }
-
     function openAttendeesModal(sessionKey) {
         activeAttendeesModalKey = sessionKey;
         renderAttendeesModal();
         attendeesModal.classList.add('open');
     }
-
     function renderAttendeesModal() {
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains('open')) return;
-        const days = getNext7Days();
-        const sessions = buildSessionsForRange(days);
-        const s = sessions.find(item => item.key === activeAttendeesModalKey);
+        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey);
         if (!s) return;
-
-        const attendeesObj = s.attendees || {};
-        const entries = Object.entries(attendeesObj);
-
+        const entries = Object.entries(s.attendees || {});
         attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
-        const titlePart = s.title ? ` · ${s.title}` : '';
-        const targetPart = !s.isSpecial && s.targetGroup && s.targetGroup !== 'Alle' ? ` · Für: ${s.targetGroup}` : '';
-        attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}${titlePart}${targetPart}`;
-        attendeesModalList.innerHTML = '';
-
-        if (!entries.length) {
-            const empty = document.createElement('span');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.84rem';
-            empty.textContent = 'Noch niemand angemeldet.';
-            attendeesModalList.appendChild(empty);
-            return;
-        }
-
+        attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
+        attendeesModalList.innerHTML = entries.length
+            ? '' : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
         entries.forEach(([uid, info]) => {
-            const chip = document.createElement('span');
-            chip.className = 'attendee-chip';
+            const chip = document.createElement('span'); chip.className = 'attendee-chip';
             chip.textContent = getMemberDisplayName(uid, info?.email || '');
             attendeesModalList.appendChild(chip);
         });
     }
-
-    document.getElementById('closeAttendeesModal').addEventListener('click', () => {
-        attendeesModal.classList.remove('open');
-        activeAttendeesModalKey = null;
-    });
+    document.getElementById('closeAttendeesModal').addEventListener('click', () => { attendeesModal.classList.remove('open'); activeAttendeesModalKey = null; });
 
     function renderClubView() {
         const container = document.getElementById('hallSectionsContainer');
         const days = getNext7Days();
         document.getElementById('clubRangeLabel').textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
         container.innerHTML = '';
-
         const allSessions = buildSessionsForRange(days);
-        const hallNames = Array.from(new Set([
-            ...halls,
-            ...allSessions.map(s => s.hall).filter(Boolean)
-        ]));
-
+        const hallNames = Array.from(new Set([...halls, ...allSessions.map(s => s.hall).filter(Boolean)]));
         if (!hallNames.length) {
-            const card = document.createElement('div');
-            card.className = 'panel-card';
-            card.innerHTML = '<p style="color:var(--text-muted);">Noch keine Sporthallen oder Trainingstage angelegt.</p>';
-            container.appendChild(card);
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Noch keine Sporthallen oder Trainingstage angelegt.</p></div>';
             return;
         }
-
         hallNames.forEach((hallName) => {
-            const hallCard = document.createElement('div');
-            hallCard.className = 'hall-calendar-card';
-
-            const header = document.createElement('div');
-            header.className = 'hall-calendar-header';
-            const title = document.createElement('div');
-            title.className = 'hall-calendar-title';
-            title.textContent = hallName;
-            header.appendChild(title);
-            hallCard.appendChild(header);
-
+            const hallCard = document.createElement('div'); hallCard.className = 'hall-calendar-card';
+            hallCard.innerHTML = `<div class="hall-calendar-header"><div class="hall-calendar-title">${escapeHtml(hallName)}</div></div>`;
             days.forEach(({ date, iso }) => {
-                const row = document.createElement('div');
-                row.className = 'hall-day-row';
-
-                const label = document.createElement('div');
-                label.className = 'hall-day-label';
-                label.innerHTML = `<span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span>`;
-
-                const sessionsCell = document.createElement('div');
-                sessionsCell.className = 'hall-day-sessions';
-
-                const daySessions = allSessions
-                    .filter(s => s.hall === hallName && s.date === iso)
-                    .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-
+                const row = document.createElement('div'); row.className = 'hall-day-row';
+                row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span></div>`;
+                const cell = document.createElement('div'); cell.className = 'hall-day-sessions';
+                const daySessions = allSessions.filter(s => s.hall === hallName && s.date === iso).sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
                 if (!daySessions.length) {
-                    const empty = document.createElement('span');
-                    empty.className = 'training-meta';
-                    empty.textContent = 'Kein Training';
-                    sessionsCell.appendChild(empty);
+                    cell.innerHTML = '<span class="training-meta">Kein Training</span>';
                 } else {
                     daySessions.forEach((s) => {
-                        const card = document.createElement('div');
-                        card.className = 'training-session-card' + (s.isSpecial ? ' special' : '');
-
-                        const top = document.createElement('div');
-                        top.className = 'training-session-top';
-
+                        const card = document.createElement('div'); card.className = 'training-session-card' + (s.isSpecial ? ' special' : '');
+                        const top = document.createElement('div'); top.className = 'training-session-top';
                         const left = document.createElement('div');
-                        const timeEl = document.createElement('div');
-                        timeEl.className = 'training-session-time';
-                        const titleText = s.title ? ` · ${s.title}` : '';
                         const targetText = !s.isSpecial && s.targetGroup && s.targetGroup !== 'Alle' ? ` · Für: ${s.targetGroup}` : '';
-                        timeEl.textContent = `${s.startTime}–${s.endTime} Uhr${titleText}${targetText}`;
-
-                        const badge = document.createElement('span');
-                        badge.className = 'training-badge' + (s.isSpecial ? ' special' : '');
-                        badge.textContent = getTrainingKindLabel(s.isSpecial);
-
-                        left.append(timeEl, badge);
-
+                        left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ''}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? ' special' : ''}">${s.isSpecial ? 'Sondertraining' : 'Regeltraining'}</span>`;
                         const attendeesObj = s.attendees || {};
-                        const attendeeCount = Object.keys(attendeesObj).length;
                         const isJoined = Boolean(currentUser && attendeesObj[currentUser.uid]);
-
-                        const actions = document.createElement('div');
-                        actions.className = 'training-actions';
-
-                        const joinBtn = document.createElement('button');
-                        joinBtn.type = 'button';
-                        joinBtn.className = isJoined ? 'btn' : 'btn btn-success';
-                        joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen';
-                        joinBtn.onclick = () => toggleTrainingAttendance(s);
-
-                        const listBtn = document.createElement('button');
-                        listBtn.type = 'button';
-                        listBtn.className = 'btn';
-                        listBtn.textContent = `Teilnehmer (${attendeeCount})`;
-                        listBtn.onclick = () => openAttendeesModal(s.key);
-
+                        const actions = document.createElement('div'); actions.className = 'training-actions';
+                        const joinBtn = document.createElement('button'); joinBtn.type = 'button'; joinBtn.className = isJoined ? 'btn' : 'btn btn-success';
+                        joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen'; joinBtn.onclick = () => toggleTrainingAttendance(s);
+                        const listBtn = document.createElement('button'); listBtn.type = 'button'; listBtn.className = 'btn';
+                        listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`; listBtn.onclick = () => openAttendeesModal(s.key);
                         actions.append(joinBtn, listBtn);
-
                         if (s.isSpecial && (currentRole === 'admin' || s.createdBy === currentUser?.uid)) {
-                            const delBtn = document.createElement('button');
-                            delBtn.type = 'button';
-                            delBtn.className = 'btn btn-danger';
-                            delBtn.textContent = '✕';
-                            delBtn.title = 'Sondertraining löschen';
-                            delBtn.onclick = async () => {
-                                if (!confirm('Sondertraining wirklich löschen?')) return;
-                                await remove(ref(db, `clubs/${clubId}/trainingSessions/${s.sessionId}`));
-                            };
-                            actions.appendChild(delBtn);
+                            const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = '✕';
+                            del.onclick = async () => { if (confirm('Sondertraining wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${s.sessionId}`)); };
+                            actions.appendChild(del);
                         }
-
-                        top.append(left, actions);
-                        card.appendChild(top);
-                        sessionsCell.appendChild(card);
+                        top.append(left, actions); card.appendChild(top); cell.appendChild(card);
                     });
                 }
-
-                row.append(label, sessionsCell);
-                hallCard.appendChild(row);
+                row.appendChild(cell); hallCard.appendChild(row);
             });
-
             container.appendChild(hallCard);
         });
     }
@@ -1783,41 +1425,19 @@
     async function toggleTrainingAttendance(session) {
         if (!currentUser || !clubId) return;
         const sessionId = session.sessionId || ('ses_' + session.key.replace(/[^a-zA-Z0-9_-]/g, '_'));
-        const sRef = ref(db, `clubs/${clubId}/trainingSessions/${sessionId}`);
+        const sRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${sessionId}`);
         const snap = await get(sRef);
-        const existing = snap.val() || {
-            id: sessionId,
-            key: session.key,
-            date: session.date,
-            startTime: session.startTime,
-            endTime: session.endTime,
-            hall: session.hall,
-            targetGroup: session.targetGroup || 'Alle',
-            title: session.title || '',
-            isSpecial: Boolean(session.isSpecial),
-            attendees: {}
-        };
+        const existing = snap.val() || { id: sessionId, key: session.key, date: session.date, startTime: session.startTime, endTime: session.endTime, hall: session.hall, targetGroup: session.targetGroup || 'Alle', title: session.title || '', isSpecial: Boolean(session.isSpecial), attendees: {} };
         const attendees = { ...(existing.attendees || {}) };
-        if (attendees[currentUser.uid]) {
-            delete attendees[currentUser.uid];
-        } else {
-            attendees[currentUser.uid] = {
-                name: getCurrentUserDisplayName(),
-                email: currentUser.email || '',
-                updatedAt: Date.now()
-            };
-        }
+        if (attendees[currentUser.uid]) delete attendees[currentUser.uid];
+        else attendees[currentUser.uid] = { name: getCurrentUserDisplayName(), email: currentUser.email || '', updatedAt: Date.now() };
         await set(sRef, { ...existing, attendees });
     }
 
-    /* --- Sondertraining Modal --- */
+    /* --- Sondertraining --- */
     const trainingModal = document.getElementById('trainingModal');
-    document.getElementById('openSpecialTrainingBtn').addEventListener('click', () => {
-        document.getElementById('trainingDate').value = formatDateISO(new Date());
-        trainingModal.classList.add('open');
-    });
+    document.getElementById('openSpecialTrainingBtn').addEventListener('click', () => { document.getElementById('trainingDate').value = formatDateISO(new Date()); trainingModal.classList.add('open'); });
     document.getElementById('closeTrainingModal').addEventListener('click', () => trainingModal.classList.remove('open'));
-
     document.getElementById('trainingForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!currentUser || !clubId) return;
@@ -1826,17 +1446,10 @@
         const endTime = document.getElementById('trainingEnd').value;
         const hall = document.getElementById('trainingHall').value;
         const title = document.getElementById('trainingTitle').value.trim() || 'Sondertraining';
-        if (!hall) {
-            alert('Bitte zuerst eine Halle anlegen.');
-            return;
-        }
+        if (!hall) { alert('Bitte zuerst eine Halle anlegen.'); return; }
         const id = 'sp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        const key = getSessionKey(date, startTime, hall, id);
-        await set(ref(db, `clubs/${clubId}/trainingSessions/${id}`), {
-            id, key, date, startTime, endTime, hall, title,
-            isSpecial: true,
-            createdBy: currentUser.uid,
-            attendees: {}
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${id}`), {
+            id, key: getSessionKey(date, startTime, hall, id), date, startTime, endTime, hall, title, isSpecial: true, createdBy: currentUser.uid, attendees: {}
         });
         trainingModal.classList.remove('open');
         document.getElementById('trainingForm').reset();
@@ -1844,267 +1457,96 @@
 
     /* --- Umfragen --- */
     function initPollDefaults() {
-        const now = new Date();
-        const nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+        const nextWeek = new Date(Date.now() + 7 * 86400000);
         document.getElementById('pollEndDate').value = formatDateISO(nextWeek);
         document.getElementById('pollEndTime').value = '20:00';
         pollOptionCount = POLL_DEFAULT_OPTIONS;
         renderPollOptionInputs();
     }
-
     function renderPollOptionInputs() {
         const wrap = document.getElementById('pollOptionsInputs');
-        const existingValues = Array.from(wrap.querySelectorAll('input')).map(i => i.value);
+        const vals = Array.from(wrap.querySelectorAll('input')).map(i => i.value);
         wrap.innerHTML = '';
-
         for (let i = 0; i < pollOptionCount; i++) {
-            const row = document.createElement('div');
-            row.className = 'poll-option-input-row';
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.placeholder = `Antwort ${i + 1}`;
-            input.value = existingValues[i] || '';
-            if (i === 0) input.required = true;
-            row.appendChild(input);
-            wrap.appendChild(row);
+            const row = document.createElement('div'); row.className = 'poll-option-input-row';
+            const input = document.createElement('input'); input.type = 'text'; input.placeholder = `Antwort ${i + 1}`; input.value = vals[i] || ''; if (i === 0) input.required = true;
+            row.appendChild(input); wrap.appendChild(row);
         }
-
         document.getElementById('pollOptionCountLabel').textContent = `${pollOptionCount} / ${POLL_MAX_OPTIONS} Felder`;
         document.getElementById('addPollOptionBtn').disabled = pollOptionCount >= POLL_MAX_OPTIONS;
         document.getElementById('removePollOptionBtn').disabled = pollOptionCount <= POLL_MIN_OPTIONS;
     }
-
-    document.getElementById('addPollOptionBtn').addEventListener('click', () => {
-        if (pollOptionCount < POLL_MAX_OPTIONS) {
-            pollOptionCount++;
-            renderPollOptionInputs();
-        }
-    });
-
-    document.getElementById('removePollOptionBtn').addEventListener('click', () => {
-        if (pollOptionCount > POLL_MIN_OPTIONS) {
-            pollOptionCount--;
-            renderPollOptionInputs();
-        }
-    });
-
-    document.getElementById('openCreatePollBtn').addEventListener('click', () => {
-        setFeedback('pollFeedback', '');
-        pollCreateModal.classList.add('open');
-    });
+    document.getElementById('addPollOptionBtn').addEventListener('click', () => { if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); } });
+    document.getElementById('removePollOptionBtn').addEventListener('click', () => { if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); } });
+    document.getElementById('openCreatePollBtn').addEventListener('click', () => { setFeedback('pollFeedback', ''); pollCreateModal.classList.add('open'); });
     document.getElementById('closePollCreateModal').addEventListener('click', () => pollCreateModal.classList.remove('open'));
-
     document.getElementById('pollCreateForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!currentUser || !clubId) return;
         const question = document.getElementById('pollQuestion').value.trim();
-        const endDate = document.getElementById('pollEndDate').value;
-        const endTime = document.getElementById('pollEndTime').value;
+        const endsAt = new Date(`${document.getElementById('pollEndDate').value}T${document.getElementById('pollEndTime').value || '23:59'}:00`).getTime();
         const allowMultiple = document.getElementById('pollAllowMultiple').checked;
-        const options = Array.from(document.querySelectorAll('#pollOptionsInputs input'))
-            .map(i => i.value.trim())
-            .filter(Boolean);
-
-        if (!question || !options.length) {
-            setFeedback('pollFeedback', 'Bitte Frage und mindestens eine Antwortmöglichkeit angeben.', true);
-            return;
-        }
-
-        const endsAt = new Date(`${endDate}T${endTime || '23:59'}:00`).getTime();
-        if (Number.isNaN(endsAt)) {
-            setFeedback('pollFeedback', 'Ungültiges Enddatum.', true);
-            return;
-        }
-
+        const options = Array.from(document.querySelectorAll('#pollOptionsInputs input')).map(i => i.value.trim()).filter(Boolean);
+        if (!question || !options.length || Number.isNaN(endsAt)) return;
         const id = 'poll_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-        const btn = document.getElementById('createPollBtn');
-        btn.disabled = true;
-        try {
-            await set(ref(db, `clubs/${clubId}/polls/${id}`), {
-                id,
-                question,
-                options,
-                allowMultiple,
-                endsAt,
-                createdAt: Date.now(),
-                createdBy: currentUser.uid,
-                createdByName: getCurrentUserDisplayName(),
-                votes: {}
-            });
-            pollCreateModal.classList.remove('open');
-            document.getElementById('pollCreateForm').reset();
-            initPollDefaults();
-        } catch (err) {
-            console.error('Poll create error:', err);
-            setFeedback('pollFeedback', 'Fehler beim Erstellen.', true);
-        } finally {
-            btn.disabled = false;
-        }
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/polls/${id}`), { id, question, options, allowMultiple, endsAt, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName(), votes: {} });
+        pollCreateModal.classList.remove('open'); document.getElementById('pollCreateForm').reset(); initPollDefaults();
     });
-
     async function cleanupExpiredPolls() {
         if (!clubId || currentRole !== 'admin') return;
         const now = Date.now();
         for (const p of pollsList) {
             if (p?.id && p.endsAt && (now - p.endsAt) > POLL_DELETE_AFTER_MS) {
-                await remove(ref(db, `clubs/${clubId}/polls/${p.id}`)).catch(() => {});
+                await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/polls/${p.id}`)).catch(() => {});
             }
         }
     }
-
-    function openPollVotersModal(pollId, optionIdx) {
-        activePollVotersModal = { pollId, optionIdx };
-        renderPollVotersModal();
-        attendeesModal.classList.add('open');
-    }
-
+    function openPollVotersModal(pollId, optionIdx) { activePollVotersModal = { pollId, optionIdx }; renderPollVotersModal(); attendeesModal.classList.add('open'); }
     function renderPollVotersModal() {
         if (!activePollVotersModal || !attendeesModal.classList.contains('open')) return;
         const poll = pollsList.find(p => p.id === activePollVotersModal.pollId);
         if (!poll) return;
-        const optLabel = (poll.options || [])[activePollVotersModal.optionIdx] || 'Antwort';
-        const votes = poll.votes || {};
-        const voters = Object.entries(votes)
-            .filter(([, choice]) => {
-                if (Array.isArray(choice)) return choice.includes(activePollVotersModal.optionIdx);
-                return choice === activePollVotersModal.optionIdx;
-            })
-            .map(([uid, choice]) => {
-                const email = (typeof choice === 'object' && choice?.email) ? choice.email : '';
-                return getMemberDisplayName(uid, email);
-            });
-
+        const voters = Object.entries(poll.votes || {}).filter(([, c]) => Array.isArray(c) ? c.includes(activePollVotersModal.optionIdx) : c === activePollVotersModal.optionIdx).map(([uid]) => getMemberDisplayName(uid));
         attendeesModalTitle.textContent = `Stimmen (${voters.length})`;
-        attendeesModalMeta.textContent = `${poll.question} · ${optLabel}`;
-        attendeesModalList.innerHTML = '';
-
-        if (!voters.length) {
-            const empty = document.createElement('span');
-            empty.style.color = 'var(--text-muted)';
-            empty.style.fontSize = '0.84rem';
-            empty.textContent = 'Noch keine Stimmen für diese Antwort.';
-            attendeesModalList.appendChild(empty);
-            return;
-        }
-        voters.forEach((name) => {
-            const chip = document.createElement('span');
-            chip.className = 'attendee-chip';
-            chip.textContent = name;
-            attendeesModalList.appendChild(chip);
-        });
+        attendeesModalMeta.textContent = `${poll.question} · ${(poll.options || [])[activePollVotersModal.optionIdx] || ''}`;
+        attendeesModalList.innerHTML = voters.length ? '' : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch keine Stimmen.</span>';
+        voters.forEach(name => { const chip = document.createElement('span'); chip.className = 'attendee-chip'; chip.textContent = name; attendeesModalList.appendChild(chip); });
     }
-
     function renderPollsTab() {
-        const container = document.getElementById('pollsListContainer');
-        container.innerHTML = '';
+        const container = document.getElementById('pollsListContainer'); container.innerHTML = '';
         const now = Date.now();
-
         const sorted = pollsList.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        if (!sorted.length) {
-            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p></div>';
-            return;
-        }
-
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p></div>'; return; }
         sorted.forEach((poll) => {
             const isClosed = poll.endsAt && now > poll.endsAt;
-            const card = document.createElement('div');
-            card.className = 'poll-card' + (isClosed ? ' closed' : '');
-
-            const header = document.createElement('div');
-            header.className = 'poll-card-header';
-
-            const left = document.createElement('div');
-            const q = document.createElement('div');
-            q.className = 'poll-question';
-            q.textContent = poll.question;
-            const meta = document.createElement('div');
-            meta.className = 'poll-meta';
+            const card = document.createElement('div'); card.className = 'poll-card' + (isClosed ? ' closed' : '');
             const endStr = poll.endsAt ? new Date(poll.endsAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
-            meta.textContent = `Von ${poll.createdByName || 'Mitglied'}${endStr ? ` · Ende: ${endStr}` : ''}${poll.allowMultiple ? ' · Mehrfachauswahl' : ''}`;
-            left.append(q, meta);
-
-            const pill = document.createElement('span');
-            pill.className = 'poll-status-pill' + (isClosed ? ' closed' : '');
-            pill.textContent = isClosed ? 'Beendet' : 'Aktiv';
-
-            header.append(left, pill);
-            card.appendChild(header);
-
+            card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">Von ${escapeHtml(poll.createdByName || 'Mitglied')}${endStr ? ` · Ende: ${endStr}` : ''}</div></div><span class="poll-status-pill${isClosed ? ' closed' : ''}">${isClosed ? 'Beendet' : 'Aktiv'}</span></div>`;
             const votes = poll.votes || {};
             const myVote = currentUser ? votes[currentUser.uid] : undefined;
             const myChoices = Array.isArray(myVote) ? myVote : (typeof myVote === 'number' ? [myVote] : []);
-
-            const choicesWrap = document.createElement('div');
-            choicesWrap.className = 'poll-choices';
-
+            const choicesWrap = document.createElement('div'); choicesWrap.className = 'poll-choices';
             (poll.options || []).forEach((optLabel, idx) => {
-                const count = Object.values(votes).reduce((acc, v) => {
-                    if (Array.isArray(v)) return acc + (v.includes(idx) ? 1 : 0);
-                    return acc + (v === idx ? 1 : 0);
-                }, 0);
-
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const hasVoted = myChoices.includes(idx);
-                btn.className = 'poll-choice-btn' + (hasVoted ? ' voted' : '');
-                btn.disabled = isClosed || !currentUser;
-
-                const labelSpan = document.createElement('span');
-                labelSpan.className = 'poll-choice-label';
-                labelSpan.textContent = optLabel;
-
-                const rightBox = document.createElement('div');
-                rightBox.style.display = 'flex';
-                rightBox.style.alignItems = 'center';
-                rightBox.style.gap = '0.45rem';
-
-                const votersBtn = document.createElement('button');
-                votersBtn.type = 'button';
-                votersBtn.className = 'poll-voters-btn';
-                votersBtn.textContent = `${count} ${count === 1 ? 'Stimme' : 'Stimmen'}`;
-                votersBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    activeAttendeesModalKey = null;
-                    openPollVotersModal(poll.id, idx);
-                };
-
-                rightBox.appendChild(votersBtn);
-                btn.append(labelSpan, rightBox);
-
+                const count = Object.values(votes).reduce((acc, v) => acc + (Array.isArray(v) ? (v.includes(idx) ? 1 : 0) : (v === idx ? 1 : 0)), 0);
+                const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'poll-choice-btn' + (myChoices.includes(idx) ? ' voted' : ''); btn.disabled = isClosed || !currentUser;
+                const vBtn = document.createElement('button'); vBtn.type = 'button'; vBtn.className = 'poll-voters-btn'; vBtn.textContent = `${count} Stimmen`;
+                vBtn.onclick = (e) => { e.stopPropagation(); activeAttendeesModalKey = null; openPollVotersModal(poll.id, idx); };
+                btn.innerHTML = `<span class="poll-choice-label">${escapeHtml(optLabel)}</span>`; btn.appendChild(vBtn);
                 btn.onclick = async () => {
                     if (isClosed || !currentUser) return;
-                    const voteRef = ref(db, `clubs/${clubId}/polls/${poll.id}/votes/${currentUser.uid}`);
-                    if (poll.allowMultiple) {
-                        const next = hasVoted ? myChoices.filter(i => i !== idx) : [...myChoices, idx];
-                        if (next.length) await set(voteRef, next);
-                        else await remove(voteRef);
-                    } else {
-                        if (hasVoted) await remove(voteRef);
-                        else await set(voteRef, idx);
-                    }
+                    const voteRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}/votes/${currentUser.uid}`);
+                    if (poll.allowMultiple) { const next = myChoices.includes(idx) ? myChoices.filter(i => i !== idx) : [...myChoices, idx]; next.length ? await set(voteRef, next) : await remove(voteRef); }
+                    else { myChoices.includes(idx) ? await remove(voteRef) : await set(voteRef, idx); }
                 };
-
                 choicesWrap.appendChild(btn);
             });
-
             card.appendChild(choicesWrap);
-
             if (currentRole === 'admin' || poll.createdBy === currentUser?.uid) {
-                const footer = document.createElement('div');
-                footer.className = 'poll-card-footer';
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn btn-danger';
-                delBtn.textContent = 'Umfrage löschen';
-                delBtn.style.padding = '0.28rem 0.6rem';
-                delBtn.onclick = async () => {
-                    if (!confirm('Umfrage wirklich löschen?')) return;
-                    await remove(ref(db, `clubs/${clubId}/polls/${poll.id}`));
-                };
-                footer.appendChild(delBtn);
-                card.appendChild(footer);
+                const footer = document.createElement('div'); footer.className = 'poll-card-footer';
+                const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Umfrage löschen'; del.style.padding = '0.28rem 0.6rem';
+                del.onclick = async () => { if (confirm('Umfrage wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}`)); };
+                footer.appendChild(del); card.appendChild(footer);
             }
-
             container.appendChild(card);
         });
     }
@@ -2112,620 +1554,253 @@
     /* --- Geburtstage --- */
     function renderBirthdaysTab() {
         const container = document.getElementById('birthdayCardContainer');
-        const now = new Date();
-        const todayIso = formatDateISO(now);
-        const todayMD = todayIso.slice(5);
-
-        const entries = Object.entries(membersMap || {})
-            .map(([uid, m]) => {
-                if (!m?.birthDate) return null;
-                const parts = m.birthDate.split('-');
-                if (parts.length !== 3) return null;
-                const md = `${parts[1]}-${parts[2]}`;
-                const nextYear = md < todayMD ? now.getFullYear() + 1 : now.getFullYear();
-                const nextDate = new Date(nextYear, Number(parts[1]) - 1, Number(parts[2]));
-                const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-                return {
-                    uid,
-                    name: getMemberDisplayName(uid, m.email || ''),
-                    displayDate: `${parts[2]}.${parts[1]}.`,
-                    diffDays,
-                    isToday: diffDays === 0
-                };
-            })
-            .filter(Boolean)
-            .sort((a, b) => a.diffDays - b.diffDays);
-
-        container.innerHTML = '';
-        const banner = document.createElement('div');
-        banner.className = 'birthday-date-banner';
-        banner.textContent = `Heute: ${formatDateDE(todayIso)}`;
-        container.appendChild(banner);
-
-        if (!entries.length) {
-            const p = document.createElement('p');
-            p.style.color = 'var(--text-muted)';
-            p.textContent = 'Keine Geburtsdaten hinterlegt.';
-            container.appendChild(p);
-            return;
-        }
-
-        const ul = document.createElement('ul');
-        ul.className = 'birthday-list';
-        entries.slice(0, 15).forEach((item) => {
-            const li = document.createElement('li');
-            li.className = 'birthday-row';
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'birthday-name';
-            nameSpan.textContent = item.name + (item.isToday ? ' 🎉' : '');
-            const dateSpan = document.createElement('span');
-            dateSpan.className = 'birthday-date';
-            dateSpan.textContent = item.isToday ? 'Heute!' : `${item.displayDate} (in ${item.diffDays} Tagen)`;
-            li.append(nameSpan, dateSpan);
-            ul.appendChild(li);
+        const now = new Date(); const todayIso = formatDateISO(now); const todayMD = todayIso.slice(5);
+        const entries = Object.entries(membersMap || {}).map(([uid, m]) => {
+            if (!m?.birthDate) return null;
+            const [y, mm, dd] = m.birthDate.split('-'); if (!mm || !dd) return null;
+            const md = `${mm}-${dd}`;
+            const nextDate = new Date(md < todayMD ? now.getFullYear() + 1 : now.getFullYear(), Number(mm) - 1, Number(dd));
+            const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+            return { uid, name: getMemberDisplayName(uid, m.email || ''), displayDate: `${dd}.${mm}.`, diffDays };
+        }).filter(Boolean).sort((a, b) => a.diffDays - b.diffDays);
+        container.innerHTML = `<div class="birthday-date-banner">Heute: ${formatDateDE(todayIso)}</div>`;
+        if (!entries.length) { container.innerHTML += '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>'; return; }
+        const ul = document.createElement('ul'); ul.className = 'birthday-list';
+        entries.slice(0, 15).forEach(item => {
+            ul.innerHTML += `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? ' 🎉' : ''}</span><span class="birthday-date">${item.diffDays === 0 ? 'Heute!' : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`;
         });
         container.appendChild(ul);
     }
 
     /* --- Downloads & Vorschau --- */
-    function clearPreviewBlobUrl() {
-        if (activePreviewBlobUrl) {
-            URL.revokeObjectURL(activePreviewBlobUrl);
-            activePreviewBlobUrl = null;
-        }
-    }
-
+    function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
     function closeDocPreview() {
-        previewToken++;
-        docPreviewModal.classList.remove('open');
-        docPreviewBody.innerHTML = '';
-        docPreviewBody.classList.remove('pdf-mode');
-        previewDownloadBtn.classList.add('hidden');
-        previewDownloadBtn.removeAttribute('href');
-        previewDownloadBtn.removeAttribute('download');
-        clearPreviewBlobUrl();
+        previewToken++; docPreviewModal.classList.remove('open'); docPreviewBody.innerHTML = ''; docPreviewBody.classList.remove('pdf-mode');
+        previewDownloadBtn.classList.add('hidden'); previewDownloadBtn.removeAttribute('href'); previewDownloadBtn.removeAttribute('download'); clearPreviewBlobUrl();
     }
-
     document.getElementById('closeDocPreviewModal').addEventListener('click', closeDocPreview);
-
     function openPdfBlobPreviewModal(title, blob, filename) {
-        closeDocPreview();
-        const token = ++previewToken;
-        clearPreviewBlobUrl();
-        activePreviewBlobUrl = URL.createObjectURL(blob);
-
-        docPreviewTitle.textContent = title;
-        docPreviewBody.classList.add('pdf-mode');
-        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
-
-        previewDownloadBtn.href = activePreviewBlobUrl;
-        previewDownloadBtn.download = filename;
-        previewDownloadBtn.classList.remove('hidden');
-        docPreviewModal.classList.add('open');
-
+        closeDocPreview(); const token = ++previewToken; clearPreviewBlobUrl(); activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title; docPreviewBody.classList.add('pdf-mode'); docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename; previewDownloadBtn.classList.remove('hidden'); docPreviewModal.classList.add('open');
         (async () => {
             try {
-                const arrayBuffer = await blob.arrayBuffer();
-                if (token !== previewToken) return;
-                const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                if (token !== previewToken) return;
-                docPreviewBody.innerHTML = '';
-
-                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-                    const page = await pdfDoc.getPage(pageNum);
-                    if (token !== previewToken) return;
+                const pdfDoc = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+                if (token !== previewToken) return; docPreviewBody.innerHTML = '';
+                for (let p = 1; p <= pdfDoc.numPages; p++) {
+                    const page = await pdfDoc.getPage(p); if (token !== previewToken) return;
                     const viewport = page.getViewport({ scale: 1.5 });
-                    const canvas = document.createElement('canvas');
-                    canvas.className = 'preview-pdf-page';
-                    canvas.width = viewport.width;
-                    canvas.height = viewport.height;
-                    const ctx = canvas.getContext('2d');
-                    await page.render({ canvasContext: ctx, viewport }).promise;
-                    if (token !== previewToken) return;
-
-                    const wrap = document.createElement('div');
-                    wrap.className = 'preview-pdf-page-wrap';
-                    const label = document.createElement('div');
-                    label.className = 'preview-pdf-page-label';
-                    label.textContent = `Seite ${pageNum} von ${pdfDoc.numPages}`;
-                    wrap.append(label, canvas);
-                    docPreviewBody.appendChild(wrap);
+                    const canvas = document.createElement('canvas'); canvas.className = 'preview-pdf-page'; canvas.width = viewport.width; canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                    const wrap = document.createElement('div'); wrap.className = 'preview-pdf-page-wrap';
+                    wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`; wrap.appendChild(canvas); docPreviewBody.appendChild(wrap);
                 }
-            } catch (err) {
-                console.error('PDF preview render error:', err);
-                if (token !== previewToken) return;
-                docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau konnte nicht geladen werden. Du kannst die Datei über „Herunterladen“ öffnen.</div>';
+            } catch (_) {
+                docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
             }
         })();
     }
-
     function openDownloadPreview(item) {
         if (!item?.dataUrl) return;
-        const mime = item.mimeType || '';
-        const title = item.title || item.fileName || 'Dokument';
-
+        const mime = item.mimeType || ''; const title = item.title || item.fileName || 'Dokument';
         if (mime.startsWith('image/')) {
-            closeDocPreview();
-            docPreviewTitle.textContent = title;
-            docPreviewBody.innerHTML = '';
-            const img = document.createElement('img');
-            img.src = item.dataUrl;
-            img.alt = title;
-            docPreviewBody.appendChild(img);
-            previewDownloadBtn.href = item.dataUrl;
-            previewDownloadBtn.download = item.fileName || 'download';
-            previewDownloadBtn.classList.remove('hidden');
-            docPreviewModal.classList.add('open');
-            return;
+            closeDocPreview(); docPreviewTitle.textContent = title; docPreviewBody.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = item.dataUrl; previewDownloadBtn.download = item.fileName || 'download'; previewDownloadBtn.classList.remove('hidden'); docPreviewModal.classList.add('open');
+        } else if (mime === 'application/pdf') {
+            fetch(item.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, item.fileName || 'dokument.pdf'));
+        } else {
+            const a = document.createElement('a'); a.href = item.dataUrl; a.download = item.fileName || 'download'; a.click();
         }
-
-        if (mime === 'application/pdf') {
-            fetch(item.dataUrl)
-                .then(r => r.blob())
-                .then(blob => openPdfBlobPreviewModal(title, blob, item.fileName || 'dokument.pdf'))
-                .catch(() => {
-                    const a = document.createElement('a');
-                    a.href = item.dataUrl;
-                    a.download = item.fileName || 'dokument.pdf';
-                    a.click();
-                });
-            return;
-        }
-
-        const a = document.createElement('a');
-        a.href = item.dataUrl;
-        a.download = item.fileName || 'download';
-        a.click();
     }
-
     async function cleanupExpiredDownloads() {
         if (!clubId || currentRole !== 'admin') return;
         const todayIso = formatDateISO(new Date());
-        for (const d of downloadsList) {
-            if (d?.id && d.expiresAt && d.expiresAt < todayIso) {
-                await remove(ref(db, `clubs/${clubId}/downloads/${d.id}`)).catch(() => {});
-            }
-        }
+        for (const d of downloadsList) { if (d?.id && d.expiresAt && d.expiresAt < todayIso) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${d.id}`)).catch(() => {}); }
     }
-
-    document.getElementById('openUploadDownloadBtn').addEventListener('click', () => {
-        const now = new Date();
-        const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, now.getDate());
-        document.getElementById('downloadExpires').value = formatDateISO(nextMonth);
-        setFeedback('downloadFeedback', '');
-        downloadUploadModal.classList.add('open');
-    });
+    document.getElementById('openUploadDownloadBtn').addEventListener('click', () => { document.getElementById('downloadExpires').value = formatDateISO(new Date(Date.now() + 30 * 86400000)); setFeedback('downloadFeedback', ''); downloadUploadModal.classList.add('open'); });
     document.getElementById('closeDownloadUploadModal').addEventListener('click', () => downloadUploadModal.classList.remove('open'));
-
     document.getElementById('downloadUploadForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (currentRole !== 'admin' || !clubId) return;
-        const title = document.getElementById('downloadTitle').value.trim();
-        const expiresAt = document.getElementById('downloadExpires').value;
-        const file = document.getElementById('downloadFile').files?.[0];
-        if (!file) return;
-        if (file.size > MAX_DOWNLOAD_BYTES) {
-            setFeedback('downloadFeedback', 'Datei ist größer als 2 MB.', true);
-            return;
-        }
-
-        const btn = document.getElementById('uploadDownloadBtn');
-        btn.disabled = true;
-        setFeedback('downloadFeedback', 'Wird hochgeladen…');
-
+        e.preventDefault(); if (currentRole !== 'admin' || !clubId) return;
+        const file = document.getElementById('downloadFile').files?.[0]; if (!file) return;
+        if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback('downloadFeedback', 'Datei ist größer als 2 MB.', true); return; }
         const reader = new FileReader();
         reader.onload = async () => {
-            try {
-                const id = 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-                await set(ref(db, `clubs/${clubId}/downloads/${id}`), {
-                    id,
-                    title,
-                    fileName: file.name,
-                    mimeType: file.type || 'application/octet-stream',
-                    size: file.size,
-                    expiresAt,
-                    uploadedAt: Date.now(),
-                    dataUrl: reader.result
-                });
-                downloadUploadModal.classList.remove('open');
-                document.getElementById('downloadUploadForm').reset();
-            } catch (err) {
-                console.error('Download upload error:', err);
-                setFeedback('downloadFeedback', 'Fehler beim Hochladen.', true);
-            } finally {
-                btn.disabled = false;
-            }
+            const id = 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${id}`), {
+                id, title: document.getElementById('downloadTitle').value.trim(), fileName: file.name, mimeType: file.type || 'application/octet-stream',
+                size: file.size, expiresAt: document.getElementById('downloadExpires').value, uploadedAt: Date.now(), dataUrl: reader.result
+            });
+            downloadUploadModal.classList.remove('open'); document.getElementById('downloadUploadForm').reset();
         };
         reader.readAsDataURL(file);
     });
-
     function renderDownloadsTab() {
-        const container = document.getElementById('downloadsListContainer');
-        container.innerHTML = '';
+        const container = document.getElementById('downloadsListContainer'); container.innerHTML = '';
         const todayIso = formatDateISO(new Date());
-        const valid = downloadsList
-            .filter(d => !d.expiresAt || d.expiresAt >= todayIso)
-            .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
-
-        if (!valid.length) {
-            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>';
-            return;
-        }
-
-        valid.forEach((item) => {
-            const row = document.createElement('div');
-            row.className = 'download-item';
-
-            const left = document.createElement('div');
-            const title = document.createElement('div');
-            title.className = 'download-title';
-            title.textContent = item.title || item.fileName;
-            const meta = document.createElement('div');
-            meta.className = 'download-meta';
-            meta.textContent = `${item.fileName || ''} · Gültig bis ${formatDateDE(item.expiresAt)}`;
-            left.append(title, meta);
-
-            const actions = document.createElement('div');
-            actions.className = 'download-actions';
-
-            const viewBtn = document.createElement('button');
-            viewBtn.type = 'button';
-            viewBtn.className = 'btn';
-            viewBtn.textContent = 'Öffnen';
-            viewBtn.onclick = () => openDownloadPreview(item);
-            actions.appendChild(viewBtn);
-
+        const valid = downloadsList.filter(d => !d.expiresAt || d.expiresAt >= todayIso).sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>'; return; }
+        valid.forEach(item => {
+            const row = document.createElement('div'); row.className = 'download-item';
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName || '')} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
+            const actions = document.createElement('div'); actions.className = 'download-actions';
+            const openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'btn'; openBtn.textContent = 'Öffnen'; openBtn.onclick = () => openDownloadPreview(item);
+            actions.appendChild(openBtn);
             if (currentRole === 'admin') {
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn btn-danger';
-                delBtn.textContent = 'Löschen';
-                delBtn.onclick = async () => {
-                    if (!confirm('Dokument wirklich löschen?')) return;
-                    await remove(ref(db, `clubs/${clubId}/downloads/${item.id}`));
-                };
-                actions.appendChild(delBtn);
+                const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen';
+                del.onclick = async () => { if (confirm('Dokument wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${item.id}`)); };
+                actions.appendChild(del);
             }
-
-            row.append(left, actions);
-            container.appendChild(row);
+            row.appendChild(actions); container.appendChild(row);
         });
     }
 
-    /* --- Berechtigungen, Anfragen & Sperrliste --- */
+    /* --- Berechtigungen --- */
     function renderMembers(members) {
-        const tbody = document.getElementById('membersTableBody');
-        tbody.innerHTML = '';
+        const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
         const entries = Object.entries(members || {});
-        if (!entries.length) {
-            tbody.innerHTML = '<tr><td colspan="3">Keine Mitglieder gefunden.</td></tr>';
-            return;
-        }
+        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3">Keine Mitglieder gefunden.</td></tr>'; return; }
         entries.forEach(([uid, m]) => {
             const tr = document.createElement('tr');
-            const tdUser = document.createElement('td');
-            tdUser.textContent = getMemberDisplayName(uid, m?.email || '') + (m?.email ? ` (${m.email})` : '');
-
-            const tdRole = document.createElement('td');
-            const sel = document.createElement('select');
-            ['admin', 'captain', 'reader'].forEach((r) => {
-                const opt = document.createElement('option');
-                opt.value = r;
-                opt.textContent = r === 'admin' ? 'Admin' : (r === 'captain' ? 'Captain' : 'Leser');
-                if ((m?.role || 'reader') === r) opt.selected = true;
-                sel.appendChild(opt);
-            });
-            sel.onchange = async () => {
-                const nextRole = sel.value;
-                await update(ref(db, `clubs/${clubId}/members/${uid}`), { role: nextRole });
-                await update(ref(db, `users/${uid}`), {
-                    [`memberships/${clubId}/role`]: nextRole,
-                    ...(uid === currentUser?.uid ? {} : {})
-                });
-                setFeedback('membersFeedback', 'Rolle aktualisiert.');
-            };
-            tdRole.appendChild(sel);
-
+            tr.innerHTML = `<td>${escapeHtml(getMemberDisplayName(uid, m?.email || ''))}${m?.email ? ` (${escapeHtml(m.email)})` : ''}</td>`;
+            const tdRole = document.createElement('td'); const sel = document.createElement('select');
+            ['admin', 'captain', 'reader'].forEach(r => { const opt = document.createElement('option'); opt.value = r; opt.textContent = r === 'admin' ? 'Admin' : (r === 'captain' ? 'Captain' : 'Leser'); if ((m?.role || 'reader') === r) opt.selected = true; sel.appendChild(opt); });
+            sel.onchange = async () => { await update(ref(db, `clubs/${clubId}/members/${uid}`), { role: sel.value }); await update(ref(db, `users/${uid}`), { [`memberships/${clubId}/role`]: sel.value }); setFeedback('membersFeedback', 'Rolle aktualisiert.'); };
+            tdRole.appendChild(sel); tr.appendChild(tdRole);
             const tdAct = document.createElement('td');
-            const wrap = document.createElement('div');
-            wrap.className = 'member-actions-cell';
             if (uid !== currentUser?.uid) {
-                const banBtn = document.createElement('button');
-                banBtn.type = 'button';
-                banBtn.className = 'btn btn-danger member-delete-btn';
-                banBtn.textContent = 'Sperren';
+                const banBtn = document.createElement('button'); banBtn.type = 'button'; banBtn.className = 'btn btn-danger member-delete-btn'; banBtn.textContent = 'Sperren';
                 banBtn.onclick = async () => {
                     if (!confirm('Mitglied wirklich für diesen Verein sperren?')) return;
-                    await set(ref(db, `clubs/${clubId}/bannedUsers/${uid}`), {
-                        uid,
-                        email: m?.email || '',
-                        bannedAt: Date.now()
-                    });
-                    await remove(ref(db, `clubs/${clubId}/members/${uid}`));
-                    await remove(ref(db, `users/${uid}/memberships/${clubId}`));
+                    await set(ref(db, `clubs/${clubId}/bannedUsers/${uid}`), { uid, email: m?.email || '', bannedAt: Date.now() });
+                    await remove(ref(db, `clubs/${clubId}/members/${uid}`)); await remove(ref(db, `users/${uid}/memberships/${clubId}`));
                     setFeedback('membersFeedback', 'Mitglied gesperrt.');
                 };
-                wrap.appendChild(banBtn);
+                tdAct.appendChild(banBtn);
             }
-            tdAct.appendChild(wrap);
-            tr.append(tdUser, tdRole, tdAct);
-            tbody.appendChild(tr);
+            tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
-
     function renderPendingRequests() {
-        const tbody = document.getElementById('pendingRequestsTableBody');
-        tbody.innerHTML = '';
+        const tbody = document.getElementById('pendingRequestsTableBody'); tbody.innerHTML = '';
         const entries = Object.entries(pendingRequestsMap || {}).filter(([, r]) => r && r.status === 'pending');
-        if (!entries.length) {
-            tbody.innerHTML = '<tr><td colspan="3">Keine offenen Beitrittsanfragen.</td></tr>';
-            return;
-        }
+        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3">Keine offenen Beitrittsanfragen.</td></tr>'; return; }
         entries.forEach(([uid, reqData]) => {
             const tr = document.createElement('tr');
-            const tdUser = document.createElement('td');
-            tdUser.textContent = reqData.email || uid;
-
-            const tdStatus = document.createElement('td');
-            tdStatus.innerHTML = '<span class="status-pending">Ausstehend</span>';
-
-            const tdAct = document.createElement('td');
-            const wrap = document.createElement('div');
-            wrap.className = 'member-actions-cell';
-
-            const approveBtn = document.createElement('button');
-            approveBtn.type = 'button';
-            approveBtn.className = 'btn btn-success member-delete-btn';
-            approveBtn.textContent = 'Freigeben';
-            approveBtn.onclick = async () => {
-                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
-                    uid,
-                    email: reqData.email || '',
-                    role: 'reader',
-                    joinedAt: Date.now()
-                });
-                await update(ref(db, `users/${uid}/memberships/${clubId}`), {
-                    clubId,
-                    clubName,
-                    role: 'reader',
-                    team: ''
-                });
+            tr.innerHTML = `<td>${escapeHtml(reqData.email || uid)}</td><td><span class="status-pending">Ausstehend</span></td>`;
+            const tdAct = document.createElement('td'); const wrap = document.createElement('div'); wrap.className = 'member-actions-cell';
+            const appBtn = document.createElement('button'); appBtn.type = 'button'; appBtn.className = 'btn btn-success member-delete-btn'; appBtn.textContent = 'Freigeben';
+            appBtn.onclick = async () => {
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email: reqData.email || '', role: 'reader', joinedAt: Date.now() });
+                await update(ref(db, `users/${uid}/memberships/${clubId}`), { clubId, clubName, role: 'reader', team: '' });
                 await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`));
-                setFeedback('pendingFeedback', 'Anfrage freigegeben.');
             };
-
-            const rejectBtn = document.createElement('button');
-            rejectBtn.type = 'button';
-            rejectBtn.className = 'btn btn-danger member-delete-btn';
-            rejectBtn.textContent = 'Ablehnen';
-            rejectBtn.onclick = async () => {
-                await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`));
-                setFeedback('pendingFeedback', 'Anfrage abgelehnt.');
-            };
-
-            wrap.append(approveBtn, rejectBtn);
-            tdAct.appendChild(wrap);
-            tr.append(tdUser, tdStatus, tdAct);
-            tbody.appendChild(tr);
+            const rejBtn = document.createElement('button'); rejBtn.type = 'button'; rejBtn.className = 'btn btn-danger member-delete-btn'; rejBtn.textContent = 'Ablehnen';
+            rejBtn.onclick = async () => { await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)); };
+            wrap.append(appBtn, rejBtn); tdAct.appendChild(wrap); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
-
     function renderBannedUsers(banned) {
-        const tbody = document.getElementById('bannedTableBody');
-        tbody.innerHTML = '';
+        const tbody = document.getElementById('bannedTableBody'); tbody.innerHTML = '';
         const entries = Object.entries(banned || {});
-        if (!entries.length) {
-            tbody.innerHTML = '<tr><td colspan="3">Keine gesperrten Nutzer.</td></tr>';
-            return;
-        }
+        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3">Keine gesperrten Nutzer.</td></tr>'; return; }
         entries.forEach(([uid, info]) => {
             const tr = document.createElement('tr');
-            const tdUser = document.createElement('td');
-            tdUser.textContent = info?.email ? `${info.email} (${uid})` : uid;
-
-            const tdDate = document.createElement('td');
-            tdDate.textContent = info?.bannedAt ? new Date(info.bannedAt).toLocaleDateString('de-DE') : '–';
-
-            const tdAct = document.createElement('td');
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'btn btn-primary member-delete-btn';
-            btn.textContent = 'Entsperren & zurückführen';
+            tr.innerHTML = `<td>${escapeHtml(info?.email ? `${info.email} (${uid})` : uid)}</td><td>${info?.bannedAt ? new Date(info.bannedAt).toLocaleDateString('de-DE') : '–'}</td>`;
+            const tdAct = document.createElement('td'); const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-primary member-delete-btn'; btn.textContent = 'Entsperren & zurückführen';
             btn.onclick = async () => {
                 await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
-                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
-                    uid,
-                    email: info?.email || '',
-                    role: 'reader',
-                    joinedAt: Date.now()
-                });
-                await update(ref(db, `users/${uid}/memberships/${clubId}`), {
-                    clubId,
-                    clubName,
-                    role: 'reader',
-                    team: ''
-                });
-                setFeedback('bannedFeedback', 'Nutzer entsperrt und zurückgeführt.');
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email: info?.email || '', role: 'reader', joinedAt: Date.now() });
+                await update(ref(db, `users/${uid}/memberships/${clubId}`), { clubId, clubName, role: 'reader', team: '' });
             };
-            tdAct.appendChild(btn);
-            tr.append(tdUser, tdDate, tdAct);
-            tbody.appendChild(tr);
+            tdAct.appendChild(btn); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
 
     /* --- Kalender & Termine --- */
-    function formatBlockedHallLabel(ev) {
-        const end = ev.endTime ? ` bis ${ev.endTime} Uhr` : '';
-        return `Halle gesperrt${end}`;
-    }
-
-    function formatFullMatchLabel(ev) {
-        const team = ev.team || '';
-        const opp = ev.opponent ? ` – ${ev.opponent}` : '';
-        const prefix = ev.type === 'Heim' ? 'Heim: ' : 'Auswärts: ';
-        return `${prefix}${team}${opp}`;
-    }
-
-    function getEventsForDate(isoDate) {
-        return events
-            .filter(ev => ev && ev.date === isoDate)
-            .slice()
-            .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-    }
-
+    function formatBlockedHallLabel(ev) { return `Halle gesperrt${ev.endTime ? ` bis ${ev.endTime} Uhr` : ''}`; }
+    function formatFullMatchLabel(ev) { return `${ev.type === 'Heim' ? 'Heim: ' : 'Auswärts: '}${ev.team || ''}${ev.opponent ? ` – ${ev.opponent}` : ''}`; }
+    function getEventsForDate(isoDate) { return events.filter(ev => ev && ev.date === isoDate).slice().sort((a, b) => (a.time || '').localeCompare(b.time || '')); }
     function createEventTicket(ev) {
-        const div = document.createElement('div');
-        div.className = 'event-ticket';
-        if (ev.type === 'Heim') div.classList.add('event-heim');
-        else if (ev.type === 'Auswärts') div.classList.add('event-auswaerts');
-        else div.classList.add('event-sperre');
-
-        const teamSpan = document.createElement('span');
-        teamSpan.className = 'event-team';
-        teamSpan.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev);
-
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'event-time';
-        timeSpan.textContent = (ev.type !== 'Sperre' && ev.time) ? `${ev.time}` : '';
-
-        div.append(teamSpan, timeSpan);
-        div.onclick = (e) => {
-            e.stopPropagation();
-            if (canEditEvents()) openEditModal(ev);
-            else openDayEventsModal(ev.date);
-        };
+        const div = document.createElement('div'); div.className = 'event-ticket ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
+        div.innerHTML = `<span class="event-team">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</span><span class="event-time">${ev.type !== 'Sperre' && ev.time ? escapeHtml(ev.time) : ''}</span>`;
+        div.onclick = (e) => { e.stopPropagation(); canEditEvents() ? openEditModal(ev) : openDayEventsModal(ev.date); };
         return div;
+    }
+    function openDayEventsModal(isoDate) {
+        const dayEvents = getEventsForDate(isoDate);
+        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
+        dayEventsModalList.innerHTML = dayEvents.length ? '' : '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Termine für diesen Tag eingetragen.</p>';
+        dayEvents.forEach(ev => {
+            const item = document.createElement('div'); item.className = 'day-modal-item ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
+            item.innerHTML = `<div class="day-modal-item-top"><span>${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</span><span>${ev.type !== 'Sperre' && ev.time ? `${escapeHtml(ev.time)} Uhr` : ''}</span></div>${ev.note ? `<div class="day-modal-item-note">${escapeHtml(ev.note)}</div>` : ''}`;
+            if (canEditEvents()) { item.style.cursor = 'pointer'; item.onclick = () => { dayEventsModal.classList.remove('open'); openEditModal(ev); }; }
+            dayEventsModalList.appendChild(item);
+        });
+        dayEventsModal.classList.add('open');
+    }
+    document.getElementById('closeDayEventsModal').addEventListener('click', () => dayEventsModal.classList.remove('open'));
+
+    function renderUpcomingEvents() {
+        const list = document.getElementById('upcomingEventsList'); if (!list) return; list.innerHTML = '';
+        const now = new Date(); const startISO = formatDateISO(now); const endISO = formatDateISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6));
+        const upcoming = events.filter(ev => ev && ev.date && ev.date >= startISO && ev.date <= endISO).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+        if (!upcoming.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Keine Termine in den nächsten 7 Tagen.</li>'; return; }
+        upcoming.forEach(ev => {
+            const li = document.createElement('li'); li.className = 'upcoming-item ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
+            li.innerHTML = `<div class="upcoming-item-main"><div class="upcoming-item-title">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</div>${ev.note ? `<div class="upcoming-item-note">${escapeHtml(ev.note)}</div>` : ''}</div><div class="upcoming-item-meta">${formatDateDE(ev.date)}${ev.type !== 'Sperre' && ev.time ? ` · ${escapeHtml(ev.time)} Uhr` : ''}</div>`;
+            li.style.cursor = 'pointer'; li.onclick = () => canEditEvents() ? openEditModal(ev) : openDayEventsModal(ev.date);
+            list.appendChild(li);
+        });
     }
 
     function render() {
-        const container = document.getElementById('calendarContainer');
-        const label = document.getElementById('periodLabel');
-        container.innerHTML = '';
-
+        const container = document.getElementById('calendarContainer'); const label = document.getElementById('periodLabel'); container.innerHTML = '';
+        const todayIso = formatDateISO(new Date());
         if (currentView === 'month') {
-            const year = currentDate.getFullYear();
-            const month = currentDate.getMonth();
+            const year = currentDate.getFullYear(); const month = currentDate.getMonth();
             label.textContent = `${monthNames[month]} ${year}`;
-
-            const grid = document.createElement('div');
-            grid.className = 'month-grid';
-            dayNamesShort.forEach((d) => {
-                const h = document.createElement('div');
-                h.className = 'day-header';
-                h.textContent = d;
-                grid.appendChild(h);
-            });
-
-            const firstDay = new Date(year, month, 1);
-            const start = getMonday(firstDay);
-            const todayIso = formatDateISO(new Date());
-
+            const grid = document.createElement('div'); grid.className = 'month-grid';
+            dayNamesShort.forEach(d => grid.innerHTML += `<div class="day-header">${d}</div>`);
+            const start = getMonday(new Date(year, month, 1));
             for (let i = 0; i < 42; i++) {
-                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-                const iso = formatDateISO(d);
-                const cell = document.createElement('div');
-                cell.className = 'day-cell';
-                if (d.getMonth() !== month) cell.classList.add('other-month');
-                if (iso === todayIso) cell.classList.add('today');
-
-                const num = document.createElement('div');
-                num.className = 'day-number';
-                num.textContent = String(d.getDate());
-                cell.appendChild(num);
-
+                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); const iso = formatDateISO(d);
+                const cell = document.createElement('div'); cell.className = 'day-cell' + (d.getMonth() !== month ? ' other-month' : '') + (iso === todayIso ? ' today' : '');
+                cell.innerHTML = `<div class="day-number">${d.getDate()}</div>`;
                 getEventsForDate(iso).forEach(ev => cell.appendChild(createEventTicket(ev)));
-                cell.onclick = () => {
-                    if (canEditEvents()) openNewModal(iso);
-                    else openDayEventsModal(iso);
-                };
+                cell.onclick = () => canEditEvents() ? openNewModal(iso) : openDayEventsModal(iso);
                 grid.appendChild(cell);
             }
             container.appendChild(grid);
         } else if (currentView === 'week') {
-            const monday = getMonday(currentDate);
-            const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+            const monday = getMonday(currentDate); const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
             label.textContent = `KW ${getCalendarWeek(monday)} · ${formatDateDE(formatDateISO(monday))} – ${formatDateDE(formatDateISO(sunday))}`;
-
-            const list = document.createElement('div');
-            list.className = 'week-list';
-            const todayIso = formatDateISO(new Date());
-
+            const list = document.createElement('div'); list.className = 'week-list';
             for (let i = 0; i < 7; i++) {
-                const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-                const iso = formatDateISO(d);
-                const row = document.createElement('div');
-                row.className = 'week-row' + (iso === todayIso ? ' today' : '');
-
-                const lbl = document.createElement('div');
-                lbl.className = 'week-day-label';
-                lbl.innerHTML = `<span>${weekdayNames[d.getDay()]}</span><span class="week-day-sub">${formatDateDE(iso)}</span>`;
-
-                const evWrap = document.createElement('div');
-                evWrap.className = 'week-row-events';
+                const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); const iso = formatDateISO(d);
+                const row = document.createElement('div'); row.className = 'week-row' + (iso === todayIso ? ' today' : '');
+                row.innerHTML = `<div class="week-day-label"><strong>${weekdayNames[d.getDay()]}</strong><span>${formatDateDE(iso)}</span></div>`;
+                const evWrap = document.createElement('div'); evWrap.className = 'week-row-events';
                 getEventsForDate(iso).forEach(ev => evWrap.appendChild(createEventTicket(ev)));
-
-                row.append(lbl, evWrap);
-                row.onclick = () => {
-                    if (canEditEvents()) openNewModal(iso);
-                    else openDayEventsModal(iso);
-                };
-                list.appendChild(row);
+                row.appendChild(evWrap); row.onclick = () => canEditEvents() ? openNewModal(iso) : openDayEventsModal(iso); list.appendChild(row);
             }
             container.appendChild(list);
         } else {
-            const iso = formatDateISO(currentDate);
-            label.textContent = `${weekdayNames[currentDate.getDay()]}, ${formatDateDE(iso)}`;
-
-            const view = document.createElement('div');
-            view.className = 'day-view';
-            const header = document.createElement('div');
-            header.className = 'day-view-header';
-            header.innerHTML = `<strong>${weekdayNames[currentDate.getDay()]}</strong><span>${formatDateDE(iso)}</span>`;
-            view.appendChild(header);
-
-            const evWrap = document.createElement('div');
-            evWrap.className = 'day-view-events';
+            const iso = formatDateISO(currentDate); label.textContent = `${weekdayNames[currentDate.getDay()]}, ${formatDateDE(iso)}`;
+            const view = document.createElement('div'); view.className = 'day-view';
+            view.innerHTML = `<div class="day-view-header"><strong>${weekdayNames[currentDate.getDay()]}</strong> · ${formatDateDE(iso)}</div>`;
+            const evWrap = document.createElement('div'); evWrap.className = 'day-view-events';
             const dayEvs = getEventsForDate(iso);
-            if (!dayEvs.length) {
-                const empty = document.createElement('p');
-                empty.style.color = 'var(--text-muted)';
-                empty.textContent = 'Keine Termine an diesem Tag.';
-                evWrap.appendChild(empty);
-            } else {
-                dayEvs.forEach(ev => evWrap.appendChild(createEventTicket(ev)));
-            }
-            view.appendChild(evWrap);
-            view.onclick = () => {
-                if (canEditEvents()) openNewModal(iso);
-            };
-            container.appendChild(view);
+            if (!dayEvs.length) evWrap.innerHTML = '<p style="color:var(--text-muted);">Keine Termine an diesem Tag.</p>';
+            else dayEvs.forEach(ev => evWrap.appendChild(createEventTicket(ev)));
+            view.appendChild(evWrap); view.onclick = () => { if (canEditEvents()) openNewModal(iso); }; container.appendChild(view);
         }
     }
 
-    document.querySelectorAll('.view-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            currentView = btn.dataset.view;
-            document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('btn-active', b === btn));
-            render();
-        });
-    });
-
-    document.getElementById('prevBtn').addEventListener('click', () => {
-        if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
-        else currentDate.setDate(currentDate.getDate() - 1);
-        render();
-    });
-    document.getElementById('nextBtn').addEventListener('click', () => {
-        if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
-        else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
-        else currentDate.setDate(currentDate.getDate() + 1);
-        render();
-    });
-    document.getElementById('todayBtn').addEventListener('click', () => {
-        currentDate = new Date();
-        render();
-    });
+    document.querySelectorAll('.view-btn').forEach(btn => btn.addEventListener('click', () => { currentView = btn.dataset.view; document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('btn-active', b === btn)); render(); }));
+    document.getElementById('prevBtn').addEventListener('click', () => { if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1); else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7); else currentDate.setDate(currentDate.getDate() - 1); render(); });
+    document.getElementById('nextBtn').addEventListener('click', () => { if (currentView === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1); else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7); else currentDate.setDate(currentDate.getDate() + 1); render(); });
+    document.getElementById('todayBtn').addEventListener('click', () => { currentDate = new Date(); render(); });
 
     /* --- Termin Modal --- */
     const eventModal = document.getElementById('eventModal');
@@ -2733,260 +1808,99 @@
     const matchFields = document.getElementById('matchFields');
     const endTimeGroup = document.getElementById('endTimeGroup');
     const sperreWarning = document.getElementById('sperreWarning');
-
-    function syncEventFormFields() {
-        const isSperre = eventTypeSelect.value === 'Sperre';
-        matchFields.style.display = isSperre ? 'none' : 'block';
-        endTimeGroup.style.display = isSperre ? 'block' : 'none';
-    }
+    function syncEventFormFields() { const isSperre = eventTypeSelect.value === 'Sperre'; matchFields.style.display = isSperre ? 'none' : 'block'; endTimeGroup.style.display = isSperre ? 'block' : 'none'; }
     eventTypeSelect.addEventListener('change', syncEventFormFields);
-
     function checkHallLock(dateStr, startTime, endTime = '') {
-        const sMin = timeToMinutes(startTime);
-        const eMin = endTime ? timeToMinutes(endTime) : sMin;
-        return events.some(ev => {
-            if (ev.type !== 'Sperre' || ev.date !== dateStr) return false;
-            const lockStart = timeToMinutes(ev.time || '00:00');
-            const lockEnd = ev.endTime ? timeToMinutes(ev.endTime) : 24 * 60;
-            return Math.max(sMin, lockStart) <= Math.min(eMin, lockEnd);
-        });
+        const sMin = timeToMinutes(startTime); const eMin = endTime ? timeToMinutes(endTime) : sMin;
+        return events.some(ev => ev.type === 'Sperre' && ev.date === dateStr && Math.max(sMin, timeToMinutes(ev.time || '00:00')) <= Math.min(eMin, ev.endTime ? timeToMinutes(ev.endTime) : 1440));
     }
-
     function openNewModal(isoDate) {
         if (!canEditEvents()) return;
-        document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen';
-        document.getElementById('eventCreatorInfo').style.display = 'none';
-        document.getElementById('eventId').value = '';
-        eventTypeSelect.value = 'Heim';
-        document.getElementById('eventTeam').value = teams[0] || '';
-        document.getElementById('eventOpponent').value = '';
-        document.getElementById('eventDate').value = isoDate || formatDateISO(currentDate);
-        document.getElementById('eventTime').value = '19:30';
-        document.getElementById('eventEndTime').value = '22:00';
-        document.getElementById('eventNote').value = '';
-        document.getElementById('deleteEventBtn').style.display = 'none';
-        sperreWarning.style.display = 'none';
-        syncEventFormFields();
-        eventModal.classList.add('open');
+        document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen'; document.getElementById('eventCreatorInfo').style.display = 'none';
+        document.getElementById('eventId').value = ''; eventTypeSelect.value = 'Heim'; document.getElementById('eventTeam').value = teams[0] || '';
+        document.getElementById('eventOpponent').value = ''; document.getElementById('eventDate').value = isoDate || formatDateISO(currentDate);
+        document.getElementById('eventTime').value = '19:30'; document.getElementById('eventEndTime').value = '22:00'; document.getElementById('eventNote').value = '';
+        document.getElementById('deleteEventBtn').style.display = 'none'; sperreWarning.style.display = 'none'; syncEventFormFields(); eventModal.classList.add('open');
     }
-
     function openEditModal(ev) {
         if (!canEditEvents()) return;
         document.getElementById('eventModalTitle').textContent = 'Termin bearbeiten';
-        const creatorLabel = getEventCreatorLabel(ev);
-        const creatorEl = document.getElementById('eventCreatorInfo');
-        if (creatorLabel) {
-            creatorEl.textContent = `Eingetragen von: ${creatorLabel}`;
-            creatorEl.style.display = 'block';
-        } else {
-            creatorEl.style.display = 'none';
-        }
-        document.getElementById('eventId').value = ev.id;
-        eventTypeSelect.value = ev.type || 'Heim';
-        if (ev.team && !teams.includes(ev.team)) {
-            const opt = document.createElement('option');
-            opt.value = ev.team;
-            opt.textContent = ev.team;
-            document.getElementById('eventTeam').appendChild(opt);
-        }
-        document.getElementById('eventTeam').value = ev.team || (teams[0] || '');
-        document.getElementById('eventOpponent').value = ev.opponent || '';
-        document.getElementById('eventDate').value = ev.date || '';
-        document.getElementById('eventTime').value = ev.time || '';
-        document.getElementById('eventEndTime').value = ev.endTime || '';
-        document.getElementById('eventNote').value = ev.note || '';
-        document.getElementById('deleteEventBtn').style.display = 'inline-flex';
-        sperreWarning.style.display = 'none';
-        syncEventFormFields();
-        eventModal.classList.add('open');
+        const creator = `${ev?.createdByName || ''}`.trim() || `${ev?.createdByEmail || ''}`.trim();
+        const cEl = document.getElementById('eventCreatorInfo'); cEl.textContent = creator ? `Eingetragen von: ${creator}` : ''; cEl.style.display = creator ? 'block' : 'none';
+        document.getElementById('eventId').value = ev.id; eventTypeSelect.value = ev.type || 'Heim';
+        document.getElementById('eventTeam').value = ev.team || (teams[0] || ''); document.getElementById('eventOpponent').value = ev.opponent || '';
+        document.getElementById('eventDate').value = ev.date || ''; document.getElementById('eventTime').value = ev.time || '';
+        document.getElementById('eventEndTime').value = ev.endTime || ''; document.getElementById('eventNote').value = ev.note || '';
+        document.getElementById('deleteEventBtn').style.display = 'inline-flex'; sperreWarning.style.display = 'none'; syncEventFormFields(); eventModal.classList.add('open');
     }
-
     document.getElementById('newEventBtn').addEventListener('click', () => openNewModal(formatDateISO(currentDate)));
     document.getElementById('closeEventModal').addEventListener('click', () => eventModal.classList.remove('open'));
-
     document.getElementById('eventForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!canEditEvents() || !clubId || !currentUser) return;
-
+        e.preventDefault(); if (!canEditEvents() || !clubId || !currentUser) return;
         const id = document.getElementById('eventId').value || ('ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-        const type = eventTypeSelect.value;
-        const team = type === 'Sperre' ? '' : document.getElementById('eventTeam').value;
-        const opponent = type === 'Sperre' ? '' : document.getElementById('eventOpponent').value.trim();
-        const date = document.getElementById('eventDate').value;
-        const time = document.getElementById('eventTime').value;
-        const endTime = type === 'Sperre' ? document.getElementById('eventEndTime').value : '';
-        const note = document.getElementById('eventNote').value.trim();
-
-        if (type === 'Heim' && checkHallLock(date, time, endTime)) {
-            sperreWarning.style.display = 'block';
-            return;
-        }
-
+        const type = eventTypeSelect.value; const date = document.getElementById('eventDate').value;
+        const time = document.getElementById('eventTime').value; const endTime = type === 'Sperre' ? document.getElementById('eventEndTime').value : '';
+        if (type === 'Heim' && checkHallLock(date, time, endTime)) { sperreWarning.style.display = 'block'; return; }
         const existing = events.find(x => x.id === id);
-        const payload = {
-            id, type, team, opponent, date, time, endTime, note,
-            createdBy: existing?.createdBy || currentUser.uid,
-            createdByName: existing?.createdByName || getCurrentUserDisplayName(),
-            createdByEmail: existing?.createdByEmail || currentUser.email || ''
-        };
-        await set(ref(db, `clubs/${clubId}/events/${id}`), payload);
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/events/${id}`), {
+            id, type, team: type === 'Sperre' ? '' : document.getElementById('eventTeam').value,
+            opponent: type === 'Sperre' ? '' : document.getElementById('eventOpponent').value.trim(),
+            date, time, endTime, note: document.getElementById('eventNote').value.trim(),
+            createdBy: existing?.createdBy || currentUser.uid, createdByName: existing?.createdByName || getCurrentUserDisplayName(), createdByEmail: existing?.createdByEmail || currentUser.email || ''
+        });
         eventModal.classList.remove('open');
     });
-
     document.getElementById('deleteEventBtn').addEventListener('click', async () => {
-        const id = document.getElementById('eventId').value;
-        if (!id || !canEditEvents() || !clubId) return;
-        if (!confirm('Termin wirklich löschen?')) return;
-        await remove(ref(db, `clubs/${clubId}/events/${id}`));
-        eventModal.classList.remove('open');
+        const id = document.getElementById('eventId').value; if (!id || !canEditEvents() || !clubId) return;
+        if (confirm('Termin wirklich löschen?')) { await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/events/${id}`)); eventModal.classList.remove('open'); }
     });
 
-    /* --- Export (Excel & PDF mit Vorschau) --- */
+    /* --- Export --- */
     const exportModal = document.getElementById('exportModal');
     document.getElementById('exportBtn').addEventListener('click', () => {
-        const myTeam = profileData.team || '';
-        document.getElementById('exportTeamHint').textContent = myTeam
-            ? `Spielplan für „${myTeam}“ in der Vorschau öffnen.`
-            : 'Kein Team im Profil hinterlegt – zeigt alle Spieltermine.';
+        document.getElementById('exportTeamHint').textContent = profileData.team ? `Spielplan für „${profileData.team}“ in der Vorschau öffnen.` : 'Kein Team im Profil hinterlegt – zeigt alle Spieltermine.';
         exportModal.classList.add('open');
     });
     document.getElementById('closeExportModal').addEventListener('click', () => exportModal.classList.remove('open'));
-
     document.getElementById('exportExcelAllBtn').addEventListener('click', () => {
-        const rows = events
-            .filter(ev => ev && ev.type !== 'Sperre')
-            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''))
-            .map(ev => ({
-                Datum: formatDateDE(ev.date),
-                Uhrzeit: ev.time || '',
-                Art: ev.type || '',
-                Mannschaft: ev.team || '',
-                Gegner: ev.opponent || '',
-                Bemerkung: ev.note || ''
-            }));
+        const rows = events.filter(ev => ev && ev.type !== 'Sperre').sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '')).map(ev => ({ Datum: formatDateDE(ev.date), Uhrzeit: ev.time || '', Art: ev.type || '', Mannschaft: ev.team || '', Gegner: ev.opponent || '', Bemerkung: ev.note || '' }));
         const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Hinweis: 'Keine Spieltermine vorhanden' }]);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Spieltermine');
-        XLSX.writeFile(wb, `${slugifyFilename(clubName)}-spieltermine.xlsx`);
-        exportModal.classList.remove('open');
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Spieltermine');
+        XLSX.writeFile(wb, `${slugifyFilename(clubName)}-spieltermine.xlsx`); exportModal.classList.remove('open');
     });
-
     async function renderHtmlToPdfBlob(element, jsPdfOptions) {
-        const wrapper = document.getElementById('pdfExportWrapper');
-        wrapper.classList.add('rendering');
-        try {
-            const worker = html2pdf().set({
-                margin: 0,
-                image: { type: 'jpeg', quality: 0.96 },
-                html2canvas: { scale: 2, useCORS: true, logging: false },
-                jsPDF: jsPdfOptions
-            }).from(element).toPdf();
-            const pdf = await worker.get('pdf');
-            return pdf.output('blob');
-        } finally {
-            wrapper.classList.remove('rendering');
-            document.getElementById('pdfExportSheet').innerHTML = '';
-        }
+        const wrapper = document.getElementById('pdfExportWrapper'); wrapper.classList.add('rendering');
+        try { const pdf = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: jsPdfOptions }).from(element).toPdf().get('pdf'); return pdf.output('blob'); }
+        finally { wrapper.classList.remove('rendering'); document.getElementById('pdfExportSheet').innerHTML = ''; }
     }
-
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
-        const year = currentDate.getFullYear();
-        const month = currentDate.getMonth();
-        const sheet = document.getElementById('pdfExportSheet');
-        sheet.innerHTML = '';
-
-        const page = document.createElement('div');
-        page.className = 'pdf-page';
-        page.innerHTML = `
-            <div class="pdf-page-header">
-                <div class="pdf-page-title">${escapeHtml(monthNames[month])} ${year}</div>
-                <div class="pdf-page-club">${escapeHtml(clubName)}</div>
-            </div>
-        `;
-
-        const grid = document.createElement('div');
-        grid.className = 'pdf-month-grid';
-        dayNamesShort.forEach(d => {
-            const h = document.createElement('div');
-            h.className = 'pdf-day-header';
-            h.textContent = d;
-            grid.appendChild(h);
-        });
-
+        const year = currentDate.getFullYear(); const month = currentDate.getMonth();
+        const sheet = document.getElementById('pdfExportSheet'); sheet.innerHTML = '';
+        const page = document.createElement('div'); page.className = 'pdf-page';
+        page.innerHTML = `<div class="pdf-page-header"><div class="pdf-page-title">${escapeHtml(monthNames[month])} ${year}</div><div class="pdf-page-club">${escapeHtml(clubName)}</div></div>`;
+        const grid = document.createElement('div'); grid.className = 'pdf-month-grid';
+        dayNamesShort.forEach(d => grid.innerHTML += `<div class="pdf-day-header">${d}</div>`);
         const start = getMonday(new Date(year, month, 1));
         for (let i = 0; i < 42; i++) {
-            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-            const iso = formatDateISO(d);
-            const cell = document.createElement('div');
-            cell.className = 'pdf-day-cell' + (d.getMonth() !== month ? ' other-month' : '');
-            const num = document.createElement('div');
-            num.className = 'pdf-day-num';
-            num.textContent = String(d.getDate());
-            cell.appendChild(num);
-
-            getEventsForDate(iso).forEach(ev => {
-                const item = document.createElement('div');
-                item.className = 'pdf-event ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
-                item.textContent = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : `${ev.time ? ev.time + ' ' : ''}${formatFullMatchLabel(ev)}`;
-                cell.appendChild(item);
-            });
+            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); const iso = formatDateISO(d);
+            const cell = document.createElement('div'); cell.className = 'pdf-day-cell' + (d.getMonth() !== month ? ' other-month' : '');
+            cell.innerHTML = `<div class="pdf-day-num">${d.getDate()}</div>`;
+            getEventsForDate(iso).forEach(ev => { cell.innerHTML += `<div class="pdf-event ${ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre')}">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : `${ev.time ? ev.time + ' ' : ''}${formatFullMatchLabel(ev)}`)}</div>`; });
             grid.appendChild(cell);
         }
-        page.appendChild(grid);
-        sheet.appendChild(page);
-
+        page.appendChild(grid); sheet.appendChild(page);
         const blob = await renderHtmlToPdfBlob(page, { unit: 'pt', format: 'a4', orientation: 'landscape' });
         openPdfBlobPreviewModal(`Monatsübersicht ${monthNames[month]} ${year}`, blob, `${slugifyFilename(clubName)}-${year}-${month + 1}.pdf`);
     });
-
     document.getElementById('exportTeamPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
         const myTeam = profileData.team || '';
-        const list = events
-            .filter(ev => ev && ev.type !== 'Sperre' && (!myTeam || ev.team === myTeam))
-            .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
-
-        const sheet = document.getElementById('pdfExportSheet');
-        sheet.innerHTML = '';
-
-        const wrap = document.createElement('div');
-        wrap.className = 'team-pdf-sheet';
-        wrap.innerHTML = `
-            <div class="team-pdf-header">
-                <div>
-                    <div class="team-pdf-title">${escapeHtml(clubName)}</div>
-                    <div class="team-pdf-badge">${escapeHtml(myTeam || 'Alle Mannschaften')}</div>
-                </div>
-                <div class="team-pdf-meta">Spielplan · ${new Date().toLocaleDateString('de-DE')}</div>
-            </div>
-            <table class="team-pdf-table">
-                <thead>
-                    <tr>
-                        <th style="width:15%;">Datum</th>
-                        <th style="width:11%;">Zeit</th>
-                        <th style="width:14%;">Art</th>
-                        <th style="width:20%;">Mannschaft</th>
-                        <th style="width:22%;">Gegner</th>
-                        <th style="width:18%;">Bemerkung</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${list.length ? list.map(ev => `
-                        <tr>
-                            <td>${escapeHtml(formatDateDE(ev.date))}</td>
-                            <td>${escapeHtml(ev.time || '')}</td>
-                            <td><span class="team-pdf-tag ${ev.type === 'Heim' ? 'heim' : 'auswaerts'}">${escapeHtml(ev.type)}</span></td>
-                            <td>${escapeHtml(ev.team || '')}</td>
-                            <td>${escapeHtml(ev.opponent || '')}</td>
-                            <td>${escapeHtml(ev.note || '')}</td>
-                        </tr>
-                    `).join('') : '<tr><td colspan="6">Keine Spieltermine gefunden.</td></tr>'}
-                </tbody>
-            </table>
-        `;
+        const list = events.filter(ev => ev && ev.type !== 'Sperre' && (!myTeam || ev.team === myTeam)).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+        const sheet = document.getElementById('pdfExportSheet'); sheet.innerHTML = '';
+        const wrap = document.createElement('div'); wrap.className = 'team-pdf-sheet';
+        wrap.innerHTML = `<div class="team-pdf-header"><div><div class="team-pdf-title">${escapeHtml(clubName)}</div><div class="team-pdf-badge">${escapeHtml(myTeam || 'Alle Mannschaften')}</div></div><div class="team-pdf-meta">Spielplan · ${new Date().toLocaleDateString('de-DE')}</div></div><table class="team-pdf-table"><thead><tr><th>Datum</th><th>Zeit</th><th>Art</th><th>Mannschaft</th><th>Gegner</th><th>Bemerkung</th></tr></thead><tbody>${list.length ? list.map(ev => `<tr><td>${escapeHtml(formatDateDE(ev.date))}</td><td>${escapeHtml(ev.time || '')}</td><td><span class="team-pdf-tag ${ev.type === 'Heim' ? 'heim' : 'auswaerts'}">${escapeHtml(ev.type)}</span></td><td>${escapeHtml(ev.team || '')}</td><td>${escapeHtml(ev.opponent || '')}</td><td>${escapeHtml(ev.note || '')}</td></tr>`).join('') : '<tr><td colspan="6">Keine Spieltermine gefunden.</td></tr>'}</tbody></table>`;
         sheet.appendChild(wrap);
-
         const blob = await renderHtmlToPdfBlob(wrap, { unit: 'pt', format: 'a4', orientation: 'portrait' });
         openPdfBlobPreviewModal(`Spielplan ${myTeam || 'Alle Mannschaften'}`, blob, `${slugifyFilename(clubName)}-spielplan.pdf`);
     });
@@ -2999,13 +1913,11 @@
 
         const uSnap = await get(ref(db, `users/${user.uid}`));
         const uData = uSnap.val() || {};
-        if (!uData?.clubId) {
-            await kickToLogin('Kein Verein zugeordnet.');
-            return;
-        }
+        userMemberships = { ...(uData.memberships || {}) };
 
-        clubId = uData.clubId;
-        clubName = uData.clubName || clubId;
+        const params = new URLSearchParams(window.location.search);
+        clubId = params.get('club') || uData.clubId;
+        if (!clubId) { await kickToLogin('Kein Verein zugeordnet.'); return; }
 
         try {
             const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId));
@@ -3013,56 +1925,33 @@
         } catch (_) {}
 
         const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
-        if (!dirSnap?.exists()) {
-            await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.');
-            return;
-        }
+        if (!dirSnap?.exists()) { await kickToLogin('Der Verein existiert nicht mehr oder wurde gelöscht.'); return; }
         const dirData = dirSnap.val() || {};
-        if (dirData.status === 'pending') {
-            await kickToLogin('Der Verein wartet noch auf die Freigabe durch den System-Admin.');
-            return;
-        }
-        if (dirData.status === 'rejected') {
-            await kickToLogin('Der Verein wurde vom System-Admin abgelehnt.');
-            return;
-        }
-        clubName = dirData.name || clubName;
+        if (dirData.status === 'pending') { await kickToLogin('Der Verein wartet noch auf die Freigabe durch den System-Admin.'); return; }
+        if (dirData.status === 'rejected') { await kickToLogin('Der Verein wurde vom System-Admin abgelehnt.'); return; }
+        clubName = dirData.name || uData.clubName || clubId;
 
         const banSnap = await get(ref(db, `clubs/${clubId}/bannedUsers/${user.uid}`)).catch(() => null);
-        if (banSnap?.exists()) {
-            await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
-            return;
-        }
+        if (banSnap?.exists()) { await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`); return; }
 
         if (stopClubGuardListener) stopClubGuardListener();
-        stopClubGuardListener = watchClubDirectoryGuard(
-            clubId,
-            guardState,
-            kickToLogin,
-            (nextName) => {
-                if (nextName && nextName !== clubName) {
-                    clubName = nextName;
-                    document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
-                    document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
-                    document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
-                    updateHeaderTitle();
-                }
+        stopClubGuardListener = watchClubDirectoryGuard(clubId, guardState, kickToLogin, (nextName) => {
+            if (nextName && nextName !== clubName) {
+                clubName = nextName;
+                document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
+                document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
+                document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+                updateHeaderTitle();
             }
-        );
+        });
 
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         const mData = mSnap.val() || {};
-        currentRole = mData.role || uData.role || 'reader';
+        currentRole = mData.role || userMemberships[clubId]?.role || uData.role || 'reader';
 
-        const clubTeam = mData.team || uData.memberships?.[clubId]?.team || '';
-        userMemberships = { ...(uData.memberships || {}) };
-        userMemberships[clubId] = {
-            clubId,
-            clubName,
-            role: currentRole,
-            team: clubTeam
-        };
-        renderClubSwitcher();
+        const clubTeam = mData.team || userMemberships[clubId]?.team || '';
+        userMemberships[clubId] = { clubId, clubName, role: currentRole, team: clubTeam };
+        renderSidebarClubs();
 
         profileData = {
             email: user.email || uData.email || '',
@@ -3081,106 +1970,69 @@
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
         document.getElementById('roleBadge').textContent = currentRole === 'admin' ? 'Admin' : (currentRole === 'captain' ? 'Captain' : 'Leser');
-
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
         document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', currentRole !== 'admin');
-        navAdmin.classList.toggle('hidden', currentRole !== 'admin');
         renderThemePicker();
-
         initPollDefaults();
 
-        ({
-            teamsRef,
-            hallsRef,
-            schedulesRef,
-            sessionsRef,
-            eventsRef,
-            logoRef,
-            themeRef,
-            downloadsRef,
-            pollsRef,
-            joinRequestsRef,
-            bannedRef
-        } = createClubRefs(clubId));
+        const baseRefs = createClubRefs(clubId, DEFAULT_DEPARTMENT_ID);
+        logoRef = baseRefs.logoRef;
+        themeRef = baseRefs.themeRef;
+        hallsRef = baseRefs.hallsRef;
+        joinRequestsRef = baseRefs.joinRequestsRef;
+        bannedRef = baseRefs.bannedRef;
 
-        onValue(themeRef, (snapshot) => {
-            applyClubTheme(snapshot.val() || 'blue', clubId, themeState, renderThemePicker);
+        activeDepartmentId = params.get('dept') || DEFAULT_DEPARTMENT_ID;
+
+        onValue(baseRefs.departmentsRef, async (snap) => {
+            const raw = snap.val();
+            departments = normalizeDepartments(raw);
+            if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
+                await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
+                    id: DEFAULT_DEPARTMENT_ID,
+                    name: DEFAULT_DEPARTMENT_NAME,
+                    icon: DEFAULT_DEPARTMENT_ICON,
+                    order: 0,
+                    isDefault: true
+                }).catch(() => {});
+            }
+            if (!departments.some(d => d.id === activeDepartmentId)) {
+                activeDepartmentId = departments[0]?.id || DEFAULT_DEPARTMENT_ID;
+                bindDepartmentListeners();
+            } else {
+                renderSidebarDepartments();
+                updateHeaderTitle();
+            }
         });
-        onValue(teamsRef, (snapshot) => {
-            const data = snapshot.val();
-            teams = data ? (Array.isArray(data) ? data : Object.values(data)) : ['1. Herren', '2. Herren', '1. Jugend'];
-            renderTeams();
-            syncScheduleTargetOptions();
-        });
+
+        onValue(themeRef, (snapshot) => applyClubTheme(snapshot.val() || 'blue', clubId, themeState, renderThemePicker));
+        onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
         onValue(hallsRef, (snapshot) => {
             const data = snapshot.val();
             halls = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
             renderHalls();
         });
-        onValue(schedulesRef, (snapshot) => {
-            const data = snapshot.val();
-            trainingSchedules = data ? Object.values(data) : [];
-            renderTrainingSchedules();
-        });
-        onValue(sessionsRef, (snapshot) => {
-            const data = snapshot.val();
-            trainingSessions = data ? Object.values(data) : [];
-            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
-            renderAttendeesModal();
-        });
-        onValue(eventsRef, (snapshot) => {
-            const data = snapshot.val();
-            events = data ? Object.values(data) : [];
-            render();
-            if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
-        });
-        onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
-
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
-            if (currentRole === 'admin') {
-                renderMembers(membersMap);
-                renderPendingRequests();
-            }
+            if (currentRole === 'admin') { renderMembers(membersMap); renderPendingRequests(); }
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
-            renderAttendeesModal();
-            renderPollVotersModal();
+            renderAttendeesModal(); renderPollVotersModal();
         });
-
-        onValue(joinRequestsRef, (snap) => {
-            pendingRequestsMap = snap.val() || {};
-            if (currentRole === 'admin') renderPendingRequests();
-        });
-
+        onValue(joinRequestsRef, (snap) => { pendingRequestsMap = snap.val() || {}; if (currentRole === 'admin') renderPendingRequests(); });
         onValue(bannedRef, async (snap) => {
             bannedUsersMap = snap.val() || {};
-            if (currentUser && bannedUsersMap[currentUser.uid]) {
-                await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`);
-                return;
-            }
+            if (currentUser && bannedUsersMap[currentUser.uid]) { await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`); return; }
             if (currentRole === 'admin') renderBannedUsers(bannedUsersMap);
         });
 
-        onValue(downloadsRef, async (snap) => {
-            const data = snap.val() || {};
-            downloadsList = Object.values(data);
-            await cleanupExpiredDownloads();
-            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-        });
+        bindDepartmentListeners();
 
-        onValue(pollsRef, async (snap) => {
-            const data = snap.val() || {};
-            pollsList = Object.values(data);
-            await cleanupExpiredPolls();
-            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
-            renderAttendeesModal();
-            renderPollVotersModal();
-        });
-
-        switchTab('club');
-        render();
-        renderUpcomingEvents();
+        const requestedView = params.get('view');
+        const requestedTab = params.get('tab');
+        if (requestedTab === 'settings') switchTab('settings');
+        else if (requestedView === 'calendar' || requestedView === 'admin' || requestedView === 'club') switchTab(requestedView);
+        else switchTab('club');
     });
 </script>
 </body>
