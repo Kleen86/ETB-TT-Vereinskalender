@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mein Verein</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="appShell"></div>
+
+<nav class="subtabs-bar">
+    <div class="subtabs-inner" id="clubSubTabs">
+        <button type="button" class="subtab-btn active" data-tab="training">Training</button>
+        <button type="button" class="subtab-btn" data-tab="polls">Umfragen</button>
+        <button type="button" class="subtab-btn" data-tab="birthdays">Geburtstage</button>
+        <button type="button" class="subtab-btn" data-tab="downloads">Downloads</button>
+    </div>
+</nav>
+
+<main>
+    <section id="panel-training">
+        <div class="club-page-header">
+            <div><h2 id="trainingHeading">Training der nächsten 7 Tage</h2><p class="club-page-sub" id="rangeLabel"></p></div>
+            <button type="button" class="btn btn-primary" id="openSpecialBtn">+ Sondertraining</button>
+        </div>
+        <div class="hall-sections" id="hallSections"></div>
+    </section>
+
+    <section id="panel-polls" class="hidden">
+        <div class="club-page-header"><h2>Umfragen</h2><button type="button" class="btn btn-primary" id="openPollBtn">+ Umfrage</button></div>
+        <div class="polls-stack" id="pollsContainer"></div>
+    </section>
+
+    <section id="panel-birthdays" class="hidden">
+        <div class="club-page-header"><h2>Geburtstage</h2></div>
+        <div class="birthday-card" id="birthdaysContainer"></div>
+    </section>
+
+    <section id="panel-downloads" class="hidden">
+        <div class="club-page-header"><h2>Downloads</h2></div>
+        <div class="panel-card"><div class="download-list" id="downloadsContainer"></div></div>
+    </section>
+</main>
+
+<div class="modal-overlay" id="specialModal">
+    <div class="modal">
+        <h2>Sondertraining anlegen</h2>
+        <form id="specialForm">
+            <div class="form-group"><label for="spDate">Datum</label><input type="date" id="spDate" required></div>
+            <div class="form-row">
+                <div class="form-group"><label for="spStart">Start</label><input type="time" id="spStart" value="19:00" required></div>
+                <div class="form-group"><label for="spEnd">Ende</label><input type="time" id="spEnd" value="21:00" required></div>
+            </div>
+            <div class="form-group"><label for="spHall">Halle</label><input id="spHall" value="Haupthalle" required></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeSpecialModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="module">
+    import { initAppShell, db, formatDateISO, formatDateDE } from './app-shell.js';
+    import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const TABS = ['training', 'polls', 'birthdays', 'downloads'];
+    const switchTab = t => {
+        document.querySelectorAll('#clubSubTabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+        TABS.forEach(k => document.getElementById(`panel-${k}`).classList.toggle('hidden', k !== t));
+    };
+    document.querySelectorAll('#clubSubTabs .subtab-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    initAppShell({
+        pageKind: 'divClub',
+        onReady: async (ctx) => {
+            document.getElementById('headerSubtitle').textContent = `${ctx.division.icon} ${ctx.division.name} · Mein Verein`;
+            const basePath = `clubs/${ctx.clubId}/divisionsData/${ctx.divisionId}`;
+            const now = new Date(); now.setHours(0, 0, 0, 0);
+            const end = new Date(now); end.setDate(now.getDate() + 6);
+            document.getElementById('rangeLabel').textContent = `${formatDateDE(formatDateISO(now))} – ${formatDateDE(formatDateISO(end))}`;
+
+            let halls = ['Haupthalle'], schedules = [], sessions = [];
+            const renderTraining = () => {
+                const wrap = document.getElementById('hallSections'); wrap.innerHTML = '';
+                (halls.length ? halls : ['Haupthalle']).forEach(hall => {
+                    const card = document.createElement('div'); card.className = 'hall-calendar-card';
+                    card.innerHTML = `<div class="hall-calendar-header">${hall}</div>`;
+                    for (let i = 0; i < 7; i++) {
+                        const d = new Date(now); d.setDate(now.getDate() + i);
+                        const iso = formatDateISO(d);
+                        const daySch = schedules.filter(s => Number(s.weekday) === d.getDay() && (s.hall || 'Haupthalle') === hall);
+                        const daySp = sessions.filter(s => s.isSpecial && s.date === iso && (s.hall || 'Haupthalle') === hall);
+                        if (!daySch.length && !daySp.length) continue;
+                        const row = document.createElement('div'); row.className = 'hall-day-row';
+                        row.innerHTML = `<div class="hall-day-label">${formatDateDE(iso)}</div><div class="hall-day-sessions"></div>`;
+                        const box = row.querySelector('.hall-day-sessions');
+                        [...daySch.map(s => ({ ...s, key: `std_${iso}_${s.id}`, isSpecial: false })), ...daySp].forEach(sess => {
+                            const att = sessions.find(x => x.key === sess.key)?.attendees || {};
+                            const isIn = Boolean(att[ctx.user.uid]);
+                            const div = document.createElement('div'); div.className = 'training-session-card';
+                            div.innerHTML = `<div class="training-session-top"><strong>${sess.startTime}–${sess.endTime} · ${sess.isSpecial ? 'Sondertraining' : 'Regeltraining'}</strong><span>Teilnehmer: ${Object.keys(att).length}</span></div>`;
+                            const btn = document.createElement('button'); btn.className = `btn ${isIn ? 'btn-danger' : 'btn-success'}`;
+                            btn.textContent = isIn ? 'Abmelden' : 'Anmelden';
+                            btn.onclick = async () => {
+                                const next = { ...att };
+                                if (isIn) delete next[ctx.user.uid];
+                                else next[ctx.user.uid] = { name: ctx.user.email };
+                                await set(ref(db, `${basePath}/trainingSessions/${sess.key}`), { ...sess, date: iso, attendees: next });
+                            };
+                            div.appendChild(btn); box.appendChild(div);
+                        });
+                        card.appendChild(row);
+                    }
+                    wrap.appendChild(card);
+                });
+            };
+
+            onValue(ref(db, `clubs/${ctx.clubId}/halls`), s => { const v = s.val(); halls = v ? (Array.isArray(v) ? v : Object.values(v)) : []; renderTraining(); });
+            onValue(ref(db, `clubs/${ctx.clubId}/trainingSchedules`), s => { schedules = Object.values(s.val() || {}); renderTraining(); });
+            onValue(ref(db, `${basePath}/trainingSessions`), s => { sessions = Object.values(s.val() || {}); renderTraining(); });
+
+            onValue(ref(db, `${basePath}/polls`), s => {
+                const polls = Object.values(s.val() || {});
+                const wrap = document.getElementById('pollsContainer'); wrap.innerHTML = '';
+                polls.forEach(p => {
+                    const card = document.createElement('div'); card.className = 'poll-card';
+                    card.innerHTML = `<div class="poll-card-header"><strong>${p.question}</strong></div><div class="poll-choices"></div>`;
+                    const choices = card.querySelector('.poll-choices');
+                    Object.values(p.options || {}).forEach(opt => {
+                        const votes = p.votes || {};
+                        const count = Object.values(votes).filter(v => v === opt.id || (Array.isArray(v) && v.includes(opt.id))).length;
+                        const btn = document.createElement('button'); btn.className = 'poll-choice-btn' + (votes[ctx.user.uid] === opt.id ? ' voted' : '');
+                        btn.innerHTML = `<span>${opt.label}</span><span>${count} Stimmen</span>`;
+                        btn.onclick = () => set(ref(db, `${basePath}/polls/${p.id}/votes/${ctx.user.uid}`), opt.id);
+                        choices.appendChild(btn);
+                    });
+                    wrap.appendChild(card);
+                });
+            });
+
+            onValue(ref(db, `clubs/${ctx.clubId}/members`), s => {
+                const members = Object.values(s.val() || {}).filter(m => m.birthDate);
+                const wrap = document.getElementById('birthdaysContainer');
+                wrap.innerHTML = members.length ? members.map(m => `<div class="birthday-row"><span>${m.email}</span><strong>${formatDateDE(m.birthDate)}</strong></div>`).join('') : '<p class="admin-note">Keine Geburtsdaten hinterlegt.</p>';
+            });
+
+            onValue(ref(db, `${basePath}/downloads`), s => {
+                const docs = Object.values(s.val() || {});
+                const wrap = document.getElementById('downloadsContainer');
+                wrap.innerHTML = docs.length ? docs.map(d => `<div class="download-item"><strong>${d.title}</strong><a class="btn btn-primary" href="${d.dataUrl}" download="${d.fileName || 'datei'}">Download</a></div>`).join('') : '<p class="admin-note">Keine Dokumente vorhanden.</p>';
+            });
+
+            document.getElementById('openSpecialBtn').onclick = () => { document.getElementById('spDate').value = formatDateISO(now); document.getElementById('specialModal').classList.add('open'); };
+            document.getElementById('closeSpecialModal').onclick = () => document.getElementById('specialModal').classList.remove('open');
+            document.getElementById('specialForm').onsubmit = async e => {
+                e.preventDefault();
+                const key = `special_${Date.now()}`;
+                await set(ref(db, `${basePath}/trainingSessions/${key}`), {
+                    key, isSpecial: true, date: document.getElementById('spDate').value,
+                    startTime: document.getElementById('spStart').value, endTime: document.getElementById('spEnd').value,
+                    hall: document.getElementById('spHall').value, attendees: {}
+                });
+                document.getElementById('specialModal').classList.remove('open');
+            };
+        }
+    });
+</script>
+</body>
+</html>
