@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinsverwaltung</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav class="subtabs-bar" aria-label="Bereiche Vereinsverwaltung">
+    <div class="subtabs-inner">
+        <button type="button" class="subtab-btn hidden" data-tab="verwaltung" id="tabVerwaltung">Verwaltung</button>
+        <button type="button" class="subtab-btn hidden" data-tab="berechtigungen" id="tabBerechtigungen">Berechtigungen</button>
+        <button type="button" class="subtab-btn active" data-tab="sparten" id="tabSparten">Sparten</button>
+        <button type="button" class="subtab-btn" data-tab="dokumente" id="tabDokumente">Dokumente</button>
+        <button type="button" class="subtab-btn hidden" data-tab="kassenbuch" id="tabKassenbuch">Kassenbuch</button>
+    </div>
+</nav>
+
+<main>
+    <div class="page-stack">
+        <!-- REITER 1: VERWALTUNG (Vereinsadmin) -->
+        <section id="panelVerwaltung" class="hidden">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <h2>Vereinslogo</h2>
+                    <div class="logo-preview-box">
+                        <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                        <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                            <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Logo hochladen</label>
+                            <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                            <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Entfernen</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Vereinsfarbe (Grundansicht)</h2>
+                    <div class="theme-picker-grid" id="clubThemePicker"></div>
+                    <div class="profile-feedback" id="themeFeedback"></div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Sparten verwalten</h2>
+                    <div class="schedule-form-grid">
+                        <div class="field-group">
+                            <label for="newDivName">Name der Sparte</label>
+                            <input type="text" id="newDivName" placeholder="z. B. Tischtennis, Fußball">
+                        </div>
+                        <div class="field-group">
+                            <label for="newDivIcon">Sportart-Icon</label>
+                            <select id="newDivIcon"></select>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="addDivisionBtn">Sparte anlegen</button>
+                    </div>
+                    <div class="profile-feedback" id="divisionFeedback"></div>
+                    <ul class="team-list" id="adminDivisionList"></ul>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Sporthallen verwalten</h2>
+                    <div style="display:flex; gap:0.45rem;">
+                        <input type="text" id="newHallInput" placeholder="z. B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                        <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                    </div>
+                    <div class="profile-feedback" id="hallFeedback"></div>
+                    <ul class="team-list" id="hallList"></ul>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Trainingstage (Regeltraining-Wochenplan)</h2>
+                    <form id="trainingScheduleForm" class="schedule-form-grid">
+                        <div class="field-group">
+                            <label for="scheduleDivision">Sparte</label>
+                            <select id="scheduleDivision" required></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleWeekday">Wochentag</label>
+                            <select id="scheduleWeekday">
+                                <option value="1">Montag</option><option value="2">Dienstag</option>
+                                <option value="3">Mittwoch</option><option value="4">Donnerstag</option>
+                                <option value="5">Freitag</option><option value="6">Samstag</option>
+                                <option value="0">Sonntag</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleStart">Startzeit</label>
+                            <input type="time" id="scheduleStart" value="20:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleEnd">Endzeit</label>
+                            <input type="time" id="scheduleEnd" value="22:00" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleHall">Halle</label>
+                            <select id="scheduleHall"></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="scheduleTarget">Für wen?</label>
+                            <input type="text" id="scheduleTarget" placeholder="Alle / Freitext">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Hinzufügen</button>
+                    </form>
+                    <div class="profile-feedback" id="scheduleFeedback"></div>
+                    <ul class="schedule-list" id="trainingScheduleList"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- REITER 2: BERECHTIGUNGEN (Vereinsadmin) -->
+        <section id="panelBerechtigungen" class="hidden">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <h2>Mitglieder &amp; Spartenzuteilung</h2>
+                    <p class="admin-note">Rollen <strong>Vereinsadmin</strong> und <strong>Kassenwart</strong> können nur von einem Vereinsadmin vergeben werden.</p>
+                    <div class="profile-feedback" id="membersFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr><th>Mitglied</th><th>Vereinsrolle</th><th>Sparten</th><th>Aktion</th></tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Offene Freigaben (Sparte Verwaltung)</h2>
+                    <p class="admin-note">Hier erscheinen nur Nutzer, die sich für die Sparte <strong>Verwaltung</strong> registriert haben. Sparten-Freigaben erfolgen direkt in der jeweiligen Sparte.</p>
+                    <div class="profile-feedback" id="pendingFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead><tr><th>Nutzer</th><th>Status</th><th>Aktion</th></tr></thead>
+                            <tbody id="pendingRequestsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Sperrliste</h2>
+                    <div class="profile-feedback" id="bannedFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead><tr><th>Gesperrter Nutzer</th><th>Gesperrt am</th><th>Aktion</th></tr></thead>
+                            <tbody id="bannedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- REITER 3: SPARTEN (für alle Mitglieder sichtbar) -->
+        <section id="panelSparten">
+            <div class="panel-card">
+                <h2>Sparten des Vereins</h2>
+                <p class="admin-note">Hier kannst du dich für weitere Sparten des Vereins registrieren lassen. Deine Anfrage erscheint in der Freigabeliste der jeweiligen Sparte.</p>
+                <div class="profile-feedback" id="selfRegFeedback"></div>
+                <div class="divisions-grid" id="publicDivisionsGrid"></div>
+            </div>
+        </section>
+
+        <!-- REITER 4: DOKUMENTE (für alle Mitglieder sichtbar) -->
+        <section id="panelDokumente" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Vereinsdokumente</h2>
+                    <p class="club-page-sub">Dokumente werden nach Ablauf des Gültigkeitsdatums automatisch entfernt.</p>
+                </div>
+                <button type="button" class="btn btn-primary hidden" id="openUploadDocBtn">+ Dokument hochladen</button>
+            </div>
+            <div class="panel-card">
+                <div class="download-list" id="clubDocsListContainer"></div>
+            </div>
+        </section>
+
+        <!-- REITER 5: KASSENBUCH (nur Kassenwart) -->
+        <section id="panelKassenbuch" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Kassenbuch</h2>
+                    <p class="club-page-sub">Nur für den Kassenwart sichtbar.</p>
+                </div>
+                <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+                    <span class="cash-total-box" id="cashTotalBox">Summe: 0,00 €</span>
+                    <button type="button" class="btn btn-primary" id="openCashModalBtn">+ Kassenbuchung anlegen</button>
+                </div>
+            </div>
+            <div class="panel-card">
+                <div class="table-wrap">
+                    <table class="members-table">
+                        <thead>
+                            <tr><th>Bezeichnung</th><th>Rechnungsdatum</th><th>Wert (€)</th><th>Beleg</th><th>Aktion</th></tr>
+                        </thead>
+                        <tbody id="cashTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- Dokument hochladen Modal -->
+<div class="modal-overlay" id="docUploadModal">
+    <div class="modal">
+        <h2>Dokument hochladen</h2>
+        <form id="docUploadForm">
+            <div class="form-group">
+                <label for="docTitle">Bezeichnung</label>
+                <input type="text" id="docTitle" required>
+            </div>
+            <div class="form-group">
+                <label for="docExpires">Gültig bis</label>
+                <input type="date" id="docExpires" required>
+            </div>
+            <div class="form-group">
+                <label for="docFile">Datei (max. 2 MB)</label>
+                <input type="file" id="docFile" required>
+            </div>
+            <div class="profile-feedback" id="docFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeDocUploadModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="uploadDocSubmitBtn">Hochladen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Kassenbuchung Modal -->
+<div class="modal-overlay" id="cashModal">
+    <div class="modal">
+        <h2>Kassenbuchung anlegen</h2>
+        <form id="cashForm">
+            <div class="form-group">
+                <label for="cashLabel">Bezeichnung der Buchung</label>
+                <input type="text" id="cashLabel" placeholder="z. B. Hallenmiete Januar" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="cashDate">Datum der Rechnung</label>
+                    <input type="date" id="cashDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="cashAmount">Rechnungsbetrag in €</label>
+                    <input type="number" id="cashAmount" step="0.01" placeholder="z. B. 125.50 oder -49.90" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="cashFile">Dokumentenablage (PDF / Bild, max. 2 MB)</label>
+                <input type="file" id="cashFile" accept="application/pdf,image/*">
+            </div>
+            <div class="profile-feedback" id="cashFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeCashModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveCashBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="module">
+    import {
+        db, ref, get, set, update, remove, onValue,
+        CLUB_THEMES, SPORT_ICONS, MAX_DOWNLOAD_BYTES, weekdayNames,
+        applyClubTheme, formatDateDE, formatDateISO, formatFileSize,
+        setFeedback, slugifyDivisionId, isClubAdmin, isTreasurer,
+        openDocumentPreview, renderAppShell, initApp
+    } from './app-core.js';
+
+    initApp((ctx) => {
+        const clubAdmin = isClubAdmin(ctx);
+        const treasurer = isTreasurer(ctx);
+        const canUploadClubDocs = clubAdmin || treasurer;
+
+        renderAppShell(ctx, 'verwaltung', 'Vereinsverwaltung');
+
+        const tabVerwaltung = document.getElementById('tabVerwaltung');
+        const tabBerechtigungen = document.getElementById('tabBerechtigungen');
+        const tabSparten = document.getElementById('tabSparten');
+        const tabDokumente = document.getElementById('tabDokumente');
+        const tabKassenbuch = document.getElementById('tabKassenbuch');
+
+        tabVerwaltung.classList.toggle('hidden', !clubAdmin);
+        tabBerechtigungen.classList.toggle('hidden', !clubAdmin);
+        // Kassenbuch nur für Kassenwart sichtbar (nicht für Vereinsadmin!)
+        tabKassenbuch.classList.toggle('hidden', !treasurer);
+        document.getElementById('openUploadDocBtn').classList.toggle('hidden', !canUploadClubDocs);
+
+        const panels = {
+            verwaltung: document.getElementById('panelVerwaltung'),
+            berechtigungen: document.getElementById('panelBerechtigungen'),
+            sparten: document.getElementById('panelSparten'),
+            dokumente: document.getElementById('panelDokumente'),
+            kassenbuch: document.getElementById('panelKassenbuch')
+        };
+
+        function switchTab(name) {
+            Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
+            document.querySelectorAll('[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === name));
+        }
+        document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+        // Start-Reiter nach Rolle
+        if (treasurer && !clubAdmin) switchTab('kassenbuch');
+        else if (clubAdmin) switchTab('verwaltung');
+        else switchTab('sparten');
+
+        // Icon-Auswahl füllen
+        const iconSel = document.getElementById('newDivIcon');
+        SPORT_ICONS.forEach(ic => {
+            const opt = document.createElement('option');
+            opt.value = ic.key; opt.textContent = `${ic.key} ${ic.label}`;
+            iconSel.appendChild(opt);
+        });
+
+        // Theme-Picker
+        function renderThemes(activeKey) {
+            const box = document.getElementById('clubThemePicker');
+            box.innerHTML = '';
+            CLUB_THEMES.forEach(t => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'theme-choice-btn' + (t.key === activeKey ? ' active' : '');
+                btn.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg,${t.dark},${t.main},${t.soft})"></span><span>${t.label}</span>`;
+                btn.onclick = async () => {
+                    applyClubTheme(t.key, ctx.clubId);
+                    await set(ref(db, `clubs/${ctx.clubId}/theme`), t.key);
+                    setFeedback('themeFeedback', `Vereinsfarbe „${t.label}“ gespeichert.`);
+                };
+                box.appendChild(btn);
+            });
+        }
+        onValue(ref(db, `clubs/${ctx.clubId}/theme`), (s) => renderThemes(s.val() || 'blue'));
+
+        // Logo
+        onValue(ref(db, `clubs/${ctx.clubId}/logo`), (s) => {
+            const p = document.getElementById('previewLogoImg');
+            if (s.val()) { p.src = s.val(); p.classList.add('visible'); }
+            else { p.removeAttribute('src'); p.classList.remove('visible'); }
+        });
+        document.getElementById('logoFileInput').onchange = (e) => {
+            if (!clubAdmin) return;
+            const file = e.target.files?.[0]; if (!file) return;
+            const r = new FileReader();
+            r.onload = () => {
+                const img = new Image();
+                img.onload = async () => {
+                    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+                    const g = c.getContext('2d');
+                    const sc = Math.min(256 / img.width, 256 / img.height);
+                    g.drawImage(img, (256 - img.width * sc) / 2, (256 - img.height * sc) / 2, img.width * sc, img.height * sc);
+                    const url = c.toDataURL('image/png', 0.9);
+                    await set(ref(db, `clubs/${ctx.clubId}/logo`), url);
+                    await set(ref(db, `clubDirectory/${ctx.clubId}/logo`), url).catch(() => {});
+                };
+                img.src = r.result;
+            };
+            r.readAsDataURL(file); e.target.value = '';
+        };
+        document.getElementById('removeLogoBtn').onclick = async () => {
+            if (!clubAdmin) return;
+            await remove(ref(db, `clubs/${ctx.clubId}/logo`));
+            await remove(ref(db, `clubDirectory/${ctx.clubId}/logo`)).catch(() => {});
+        };
+
+        // Sparten live
+        let liveDivs = ctx.divisions;
+        let halls = [];
+        let membersMap = {};
+        let joinRequestsMap = {};
+
+        function renderDivisionsUI() {
+            const adminList = document.getElementById('adminDivisionList');
+            const schedDivSel = document.getElementById('scheduleDivision');
+            const pubGrid = document.getElementById('publicDivisionsGrid');
+            adminList.innerHTML = ''; schedDivSel.innerHTML = ''; pubGrid.innerHTML = '';
+
+            liveDivs.forEach(div => {
+                const opt = document.createElement('option');
+                opt.value = div.id; opt.textContent = `${div.icon || '🏅'} ${div.name}`;
+                schedDivSel.appendChild(opt);
+
+                const li = document.createElement('li');
+                li.className = 'team-item';
+                li.innerHTML = `<span class="team-name">${div.icon || '🏅'} ${div.name}</span>`;
+                if (clubAdmin) {
+                    const del = document.createElement('button');
+                    del.className = 'btn team-move-btn'; del.textContent = '✕';
+                    del.onclick = async () => {
+                        if (!confirm(`Sparte „${div.name}“ wirklich löschen?`)) return;
+                        await remove(ref(db, `clubs/${ctx.clubId}/divisions/${div.id}`));
+                    };
+                    li.appendChild(del);
+                }
+                adminList.appendChild(li);
+
+                // Öffentliche Sparten-Karte inkl. Selbst-Registrierung
+                const card = document.createElement('div');
+                card.className = 'division-card';
+                const isMember = ctx.userDivisionIds.includes(div.id);
+                const isPending = Boolean(joinRequestsMap[ctx.user.uid]?.divisionId === div.id || false);
+
+                const title = document.createElement('div');
+                title.className = 'division-card-title';
+                title.textContent = `${div.icon || '🏅'} ${div.name}`;
+
+                const footer = document.createElement('div');
+                if (isMember) {
+                    const openBtn = document.createElement('a');
+                    openBtn.className = 'btn btn-primary';
+                    openBtn.href = `verein.html?div=${encodeURIComponent(div.id)}`;
+                    openBtn.textContent = 'Öffnen';
+                    footer.appendChild(openBtn);
+                } else if (isPending) {
+                    footer.innerHTML = '<span class="status-pending">Anfrage offen</span>';
+                } else {
+                    const reqBtn = document.createElement('button');
+                    reqBtn.className = 'btn';
+                    reqBtn.textContent = 'Für Sparte anmelden';
+                    reqBtn.onclick = async () => {
+                        const reqId = `${ctx.user.uid}_${div.id}`;
+                        await set(ref(db, `clubs/${ctx.clubId}/divisionJoinRequests/${div.id}/${ctx.user.uid}`), {
+                            uid: ctx.user.uid,
+                            email: ctx.profileData.email,
+                            firstName: ctx.profileData.firstName,
+                            lastName: ctx.profileData.lastName,
+                            divisionId: div.id,
+                            divisionName: div.name,
+                            status: 'pending',
+                            createdAt: new Date().toISOString()
+                        });
+                        setFeedback('selfRegFeedback', `Anfrage für „${div.name}“ wurde an die Sparte gesendet.`);
+                    };
+                    footer.appendChild(reqBtn);
+                }
+                card.append(title, footer);
+                pubGrid.appendChild(card);
+            });
+            if (clubAdmin) renderMembersTable();
+        }
+
+        document.getElementById('addDivisionBtn').onclick = async () => {
+            if (!clubAdmin) return;
+            const name = document.getElementById('newDivName').value.trim();
+            const icon = document.getElementById('newDivIcon').value || '🏅';
+            if (!name) return;
+            const id = slugifyDivisionId(name);
+            await set(ref(db, `clubs/${ctx.clubId}/divisions/${id}`), { id, name, icon, createdAt: Date.now() });
+            document.getElementById('newDivName').value = '';
+            setFeedback('divisionFeedback', `Sparte „${name}“ angelegt.`);
+        };
+
+        onValue(ref(db, `clubs/${ctx.clubId}/divisions`), (s) => {
+            const raw = s.val() || {};
+            liveDivs = Object.entries(raw).map(([id, v]) => ({ id, name: v?.name || id, icon: v?.icon || '🏅' }))
+                .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+            renderDivisionsUI();
+        });
+
+        // Sporthallen
+        function renderHalls() {
+            const list = document.getElementById('hallList');
+            const sel = document.getElementById('scheduleHall');
+            list.innerHTML = ''; sel.innerHTML = '';
+            const eff = halls.length ? halls : ['Haupthalle'];
+            halls.forEach((h, i) => {
+                const li = document.createElement('li'); li.className = 'team-item';
+                li.innerHTML = `<span class="team-name">${h}</span>`;
+                const del = document.createElement('button'); del.className = 'btn team-move-btn'; del.textContent = '✕';
+                del.onclick = () => set(ref(db, `clubs/${ctx.clubId}/halls`), halls.filter((_, idx) => idx !== i));
+                li.appendChild(del); list.appendChild(li);
+            });
+            eff.forEach(h => {
+                const o = document.createElement('option'); o.value = h; o.textContent = h; sel.appendChild(o);
+            });
+        }
+        onValue(ref(db, `clubs/${ctx.clubId}/halls`), (s) => {
+            const d = s.val(); halls = d ? (Array.isArray(d) ? d : Object.values(d)) : []; renderHalls();
+        });
+        document.getElementById('addHallBtn').onclick = async () => {
+            if (!clubAdmin) return;
+            const inp = document.getElementById('newHallInput'); const v = inp.value.trim();
+            if (!v || halls.includes(v)) return;
+            await set(ref(db, `clubs/${ctx.clubId}/halls`), [...halls, v]);
+            inp.value = ''; setFeedback('hallFeedback', 'Halle gespeichert.');
+        };
+
+        // Trainingstage mit Sparten-Dropdown
+        onValue(ref(db, `clubs/${ctx.clubId}/trainingSchedules`), (s) => {
+            const list = document.getElementById('trainingScheduleList'); list.innerHTML = '';
+            Object.values(s.val() || {}).forEach(sch => {
+                if (!sch) return;
+                const dName = liveDivs.find(d => d.id === sch.divisionId)?.name || sch.divisionId || 'Alle Sparten';
+                const li = document.createElement('li'); li.className = 'schedule-item';
+                li.innerHTML = `<span><strong>${dName}</strong> · ${weekdayNames[Number(sch.weekday)]} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${sch.targetGroup || 'Alle'}</span>`;
+                const del = document.createElement('button'); del.className = 'btn team-move-btn'; del.textContent = '✕';
+                del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/trainingSchedules/${sch.id}`));
+                li.appendChild(del); list.appendChild(li);
+            });
+        });
+        document.getElementById('trainingScheduleForm').onsubmit = async (e) => {
+            e.preventDefault(); if (!clubAdmin) return;
+            const divisionId = document.getElementById('scheduleDivision').value;
+            const weekday = Number(document.getElementById('scheduleWeekday').value);
+            const startTime = document.getElementById('scheduleStart').value;
+            const endTime = document.getElementById('scheduleEnd').value;
+            const hall = document.getElementById('scheduleHall').value || 'Haupthalle';
+            const targetGroup = document.getElementById('scheduleTarget').value.trim() || 'Alle';
+            const id = `${divisionId}_${weekday}_${startTime.replace(':', '')}_${Date.now()}`;
+            await set(ref(db, `clubs/${ctx.clubId}/trainingSchedules/${id}`), { id, divisionId, weekday, startTime, endTime, hall, targetGroup });
+            document.getElementById('scheduleTarget').value = '';
+            setFeedback('scheduleFeedback', 'Trainingstag gespeichert.');
+        };
+
+        // Berechtigungen (Vereinsadmin)
+        function renderMembersTable() {
+            const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
+            Object.entries(membersMap).forEach(([uid, m]) => {
+                if (m?.status === 'pending' || m?.pending === true) return;
+                const tr = document.createElement('tr');
+                const fullName = `${m.firstName || ''} ${m.lastName || ''}`.trim();
+                const tdUser = document.createElement('td');
+                tdUser.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
+
+                const tdRole = document.createElement('td');
+                const sel = document.createElement('select');
+                [['reader', 'Mitglied'], ['vereinsadmin', 'Vereinsadmin'], ['kassenwart', 'Kassenwart']].forEach(([val, label]) => {
+                    const o = document.createElement('option'); o.value = val; o.textContent = label;
+                    if ((m.role || 'reader') === val) o.selected = true;
+                    sel.appendChild(o);
+                });
+                sel.onchange = async () => {
+                    await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/role`), sel.value);
+                    await update(ref(db, `users/${uid}/memberships/${ctx.clubId}`), { role: sel.value });
+                    if (uid === ctx.user.uid) await set(ref(db, `users/${uid}/role`), sel.value);
+                };
+                tdRole.appendChild(sel);
+
+                const tdDivs = document.createElement('td');
+                const wrap = document.createElement('div'); wrap.className = 'div-chips-wrap';
+                liveDivs.forEach(div => {
+                    const lbl = document.createElement('label'); lbl.className = 'div-chip-label';
+                    const cb = document.createElement('input'); cb.type = 'checkbox';
+                    cb.checked = Boolean(m.divisions?.[div.id]);
+                    cb.onchange = async () => {
+                        await set(ref(db, `clubs/${ctx.clubId}/members/${uid}/divisions/${div.id}`), cb.checked ? true : null);
+                    };
+                    lbl.append(cb, ` ${div.icon || ''} ${div.name}`);
+                    wrap.appendChild(lbl);
+                });
+                tdDivs.appendChild(wrap);
+
+                const tdAct = document.createElement('td');
+                const banBtn = document.createElement('button'); banBtn.className = 'btn btn-danger member-delete-btn';
+                banBtn.textContent = 'Sperren';
+                banBtn.onclick = async () => {
+                    if (!confirm(`${m.email || uid} wirklich sperren?`)) return;
+                    await set(ref(db, `clubs/${ctx.clubId}/bannedUsers/${uid}`), { ...m, uid, bannedAt: new Date().toISOString() });
+                    await remove(ref(db, `clubs/${ctx.clubId}/members/${uid}`));
+                };
+                tdAct.appendChild(banBtn);
+
+                tr.append(tdUser, tdRole, tdDivs, tdAct);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPendingAdminRequests() {
+            const tbody = document.getElementById('pendingRequestsTableBody'); tbody.innerHTML = '';
+            // Nur Anfragen für Sparte "Verwaltung"
+            const entries = Object.entries(joinRequestsMap).filter(([, r]) =>
+                String(r?.division || r?.divisionId || '').toLowerCase() === 'verwaltung'
+            );
+            if (!entries.length) {
+                tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Verwaltungs-Anfragen.</td></tr>';
+                return;
+            }
+            entries.forEach(([uid, r]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${r.firstName || ''} ${r.lastName || ''} (${r.email || uid})</td><td><span class="status-pending">Ausstehend</span></td>`;
+                const tdA = document.createElement('td');
+                const ok = document.createElement('button'); ok.className = 'btn btn-success member-delete-btn'; ok.textContent = 'Freigeben';
+                ok.onclick = async () => {
+                    await update(ref(db, `clubs/${ctx.clubId}/members/${uid}`), { uid, email: r.email || '', firstName: r.firstName || '', lastName: r.lastName || '', role: 'reader', status: 'approved', approved: true });
+                    await set(ref(db, `users/${uid}/memberships/${ctx.clubId}`), { clubId: ctx.clubId, clubName: ctx.clubName, role: 'reader' });
+                    await remove(ref(db, `clubs/${ctx.clubId}/joinRequests/${uid}`));
+                };
+                const no = document.createElement('button'); no.className = 'btn btn-danger member-delete-btn'; no.textContent = 'Ablehnen';
+                no.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/joinRequests/${uid}`));
+                tdA.append(ok, ' ', no); tr.appendChild(tdA); tbody.appendChild(tr);
+            });
+        }
+
+        if (clubAdmin) {
+            onValue(ref(db, `clubs/${ctx.clubId}/members`), (s) => { membersMap = s.val() || {}; renderMembersTable(); });
+            onValue(ref(db, `clubs/${ctx.clubId}/joinRequests`), (s) => { joinRequestsMap = s.val() || {}; renderPendingAdminRequests(); renderDivisionsUI(); });
+            onValue(ref(db, `clubs/${ctx.clubId}/bannedUsers`), (s) => {
+                const tbody = document.getElementById('bannedTableBody'); tbody.innerHTML = '';
+                const entries = Object.entries(s.val() || {});
+                if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine gesperrten Nutzer.</td></tr>'; return; }
+                entries.forEach(([uid, b]) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${b.email || uid}</td><td>${b.bannedAt ? new Date(b.bannedAt).toLocaleDateString('de-DE') : '–'}</td>`;
+                    const tdA = document.createElement('td');
+                    const res = document.createElement('button'); res.className = 'btn btn-success member-delete-btn'; res.textContent = 'Entsperren';
+                    res.onclick = async () => {
+                        await remove(ref(db, `clubs/${ctx.clubId}/bannedUsers/${uid}`));
+                        await set(ref(db, `clubs/${ctx.clubId}/members/${uid}`), { ...b, uid, role: b.role || 'reader', status: 'approved' });
+                    };
+                    tdA.appendChild(res); tr.appendChild(tdA); tbody.appendChild(tr);
+                });
+            });
+        }
+
+        // Vereinsdokumente
+        const docModal = document.getElementById('docUploadModal');
+        document.getElementById('openUploadDocBtn').onclick = () => docModal.classList.add('open');
+        document.getElementById('closeDocUploadModal').onclick = () => docModal.classList.remove('open');
+
+        onValue(ref(db, `clubs/${ctx.clubId}/documents`), (s) => {
+            const box = document.getElementById('clubDocsListContainer'); box.innerHTML = '';
+            const today = formatDateISO(new Date());
+            const docs = Object.values(s.val() || {}).filter(d => !d.expiresAt || d.expiresAt >= today)
+                .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+            if (!docs.length) { box.innerHTML = '<p style="color:var(--text-muted);">Keine Vereinsdokumente vorhanden.</p>'; return; }
+            docs.forEach(doc => {
+                const row = document.createElement('div'); row.className = 'download-item';
+                row.innerHTML = `<div><div class="download-title">${doc.title || doc.fileName}</div><div class="download-meta">${doc.fileName || ''} · ${formatFileSize(doc.size)} · Gültig bis ${formatDateDE(doc.expiresAt)}</div></div>`;
+                const act = document.createElement('div'); act.className = 'download-actions';
+                const view = document.createElement('button'); view.className = 'btn btn-primary'; view.textContent = 'Ansehen';
+                view.onclick = () => openDocumentPreview(doc);
+                act.appendChild(view);
+                if (canUploadClubDocs) {
+                    const del = document.createElement('button'); del.className = 'btn btn-danger'; del.textContent = 'Löschen';
+                    del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/documents/${doc.id}`));
+                    act.appendChild(del);
+                }
+                row.appendChild(act); box.appendChild(row);
+            });
+        });
+
+        document.getElementById('docUploadForm').onsubmit = async (e) => {
+            e.preventDefault(); if (!canUploadClubDocs) return;
+            const title = document.getElementById('docTitle').value.trim();
+            const expiresAt = document.getElementById('docExpires').value;
+            const file = document.getElementById('docFile').files?.[0];
+            if (!file || file.size > MAX_DOWNLOAD_BYTES) { setFeedback('docFeedback', 'Datei fehlt oder größer als 2 MB.', true); return; }
+            const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+            const id = `doc_${Date.now()}`;
+            await set(ref(db, `clubs/${ctx.clubId}/documents/${id}`), { id, title, fileName: file.name, mimeType: file.type, size: file.size, expiresAt, dataUrl, uploadedAt: Date.now() });
+            document.getElementById('docUploadForm').reset(); docModal.classList.remove('open');
+        };
+
+        // Kassenbuch (nur Kassenwart)
+        if (treasurer) {
+            const cashModal = document.getElementById('cashModal');
+            document.getElementById('openCashModalBtn').onclick = () => {
+                document.getElementById('cashDate').value = formatDateISO(new Date());
+                cashModal.classList.add('open');
+            };
+            document.getElementById('closeCashModal').onclick = () => cashModal.classList.remove('open');
+
+            onValue(ref(db, `clubs/${ctx.clubId}/cashbook`), (s) => {
+                const tbody = document.getElementById('cashTableBody'); tbody.innerHTML = '';
+                const entries = Object.values(s.val() || {}).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                let sum = 0;
+                entries.forEach(item => {
+                    sum += Number(item.amount || 0);
+                    const tr = document.createElement('tr');
+                    const amountStr = Number(item.amount || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    tr.innerHTML = `<td><strong>${item.label || ''}</strong></td><td>${formatDateDE(item.date)}</td><td>${amountStr} €</td>`;
+                    const tdDoc = document.createElement('td');
+                    if (item.dataUrl) {
+                        const pdfBtn = document.createElement('button');
+                        pdfBtn.className = 'pdf-icon-btn';
+                        pdfBtn.textContent = '📄 PDF';
+                        pdfBtn.onclick = () => openDocumentPreview({ title: item.label, fileName: item.fileName || 'beleg.pdf', mimeType: item.mimeType || 'application/pdf', dataUrl: item.dataUrl });
+                        tdDoc.appendChild(pdfBtn);
+                    } else tdDoc.textContent = '–';
+
+                    const tdDel = document.createElement('td');
+                    const del = document.createElement('button'); del.className = 'btn btn-danger member-delete-btn'; del.textContent = 'Löschen';
+                    del.onclick = () => remove(ref(db, `clubs/${ctx.clubId}/cashbook/${item.id}`));
+                    tdDel.appendChild(del);
+
+                    tr.append(tdDoc, tdDel); tbody.appendChild(tr);
+                });
+                document.getElementById('cashTotalBox').textContent = `Summe: ${sum.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+            });
+
+            document.getElementById('cashForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const label = document.getElementById('cashLabel').value.trim();
+                const date = document.getElementById('cashDate').value;
+                const amount = Number(document.getElementById('cashAmount').value);
+                const file = document.getElementById('cashFile').files?.[0];
+                let fileObj = {};
+                if (file) {
+                    if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback('cashFeedback', 'Datei ist größer als 2 MB.', true); return; }
+                    const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+                    fileObj = { dataUrl, fileName: file.name, mimeType: file.type || 'application/pdf' };
+                }
+                const id = `cash_${Date.now()}`;
+                await set(ref(db, `clubs/${ctx.clubId}/cashbook/${id}`), { id, label, date, amount, ...fileObj, createdAt: Date.now() });
+                document.getElementById('cashForm').reset(); cashModal.classList.remove('open');
+            };
+        }
+    });
+</script>
+</body>
+</html>
