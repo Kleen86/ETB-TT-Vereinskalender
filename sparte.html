@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spartenbereich</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        :root, :root[data-theme="blue"] { --crest-blue:#0b5ba8; --crest-dark:#08437d; --crest-soft:#eef5fc; --crest-border:#c5dcf2; --body-start:#e7f1fb; --body-end:#f7faff; --grad:linear-gradient(135deg,#08437d,#0b5ba8,#1d70b8); }
+        :root[data-theme="yellow"] { --crest-blue:#ca8a04; --crest-dark:#854d0e; --crest-soft:#fefce8; --crest-border:#fde047; --body-start:#fef9c3; --body-end:#fffef5; --grad:linear-gradient(135deg,#854d0e,#ca8a04,#eab308); }
+        :root[data-theme="green"] { --crest-blue:#15803d; --crest-dark:#14532d; --crest-soft:#f0fdf4; --crest-border:#bbf7d0; --body-start:#dcfce7; --body-end:#f7fef9; --grad:linear-gradient(135deg,#14532d,#15803d,#22c55e); }
+        :root[data-theme="red"] { --crest-blue:#b91c1c; --crest-dark:#7f1d1d; --crest-soft:#fef2f2; --crest-border:#fecaca; --body-start:#fee2e2; --body-end:#fff8f8; --grad:linear-gradient(135deg,#7f1d1d,#b91c1c,#ef4444); }
+        :root[data-theme="brown"] { --crest-blue:#78350f; --crest-dark:#451a03; --crest-soft:#fdf8f6; --crest-border:#e7d5c9; --body-start:#f5ebe3; --body-end:#fcfaf8; --grad:linear-gradient(135deg,#451a03,#78350f,#b45309); }
+        :root[data-theme="purple"] { --crest-blue:#6d28d9; --crest-dark:#4c1d95; --crest-soft:#f5f3ff; --crest-border:#ddd6fe; --body-start:#ede9fe; --body-end:#faf9ff; --grad:linear-gradient(135deg,#4c1d95,#6d28d9,#8b5cf6); }
+        :root[data-theme="magenta"] { --crest-blue:#a21caf; --crest-dark:#701a75; --crest-soft:#fdf4ff; --crest-border:#f5d0fe; --body-start:#fae8ff; --body-end:#fefaff; --grad:linear-gradient(135deg,#701a75,#a21caf,#d946ef); }
+        * { box-sizing:border-box; margin:0; padding:0; font-family:'Inter',system-ui,sans-serif; }
+        body { min-height:100vh; display:flex; flex-direction:column; background:linear-gradient(180deg,var(--body-start),var(--body-end)); color:#0c2d4e; }
+        header { background:var(--grad); color:#fff; padding:0.65rem 1.1rem; display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #fff; position:sticky; top:0; z-index:100; }
+        .header-left { display:flex; align-items:center; gap:0.7rem; }
+        .burger-btn { background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.45); color:#fff; font-size:1.2rem; border-radius:9px; padding:0.28rem 0.55rem; cursor:pointer; }
+        .role-pill { font-size:0.74rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px; background:rgba(255,255,255,0.22); }
+        .header-logo-wrap { width:40px; height:40px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; color:var(--crest-dark); font-weight:900; font-size:0.7rem; }
+        .header-logo-wrap img { width:100%; height:100%; object-fit:cover; display:none; }
+        .header-logo-wrap img.visible { display:block; }
+        .sidebar-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:200; display:none; }
+        .sidebar { position:fixed; top:0; left:0; bottom:0; width:250px; background:#fff; z-index:201; transform:translateX(-100%); transition:transform 0.2s; padding:0.85rem; display:flex; flex-direction:column; gap:0.45rem; overflow-y:auto; }
+        .sidebar.open { transform:translateX(0); }
+        .club-buttons-wrap { display:flex; flex-direction:column; gap:0.35rem; padding-bottom:0.5rem; border-bottom:1px solid var(--crest-border); }
+        .club-switch-btn { width:100%; text-align:left; padding:0.48rem 0.6rem; border-radius:8px; border:1px solid var(--crest-border); background:var(--crest-soft); color:var(--crest-dark); font-weight:800; cursor:pointer; }
+        .club-switch-btn.active { background:var(--grad); color:#fff; }
+        .nav-item, .division-toggle-btn { width:100%; text-align:left; padding:0.5rem 0.6rem; border-radius:8px; border:none; background:transparent; color:var(--crest-dark); font-weight:700; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+        .nav-item.active, .division-toggle-btn.active { background:var(--grad); color:#fff; }
+        .division-submenu { display:none; flex-direction:column; padding-left:0.9rem; gap:0.2rem; margin-top:0.2rem; }
+        .division-submenu.open { display:flex; }
+        .division-sub-item { text-align:left; padding:0.36rem 0.5rem; border-radius:7px; border:none; background:var(--crest-soft); color:var(--crest-dark); font-size:0.82rem; font-weight:600; cursor:pointer; }
+        .sidebar-spacer { flex:1; }
+        .subtabs-bar { background:#fff; border-bottom:1px solid var(--crest-border); padding:0.5rem 1.1rem; display:flex; gap:0.45rem; overflow-x:auto; }
+        .subtab-btn { padding:0.42rem 0.85rem; border-radius:999px; border:1px solid var(--crest-border); background:var(--crest-soft); color:var(--crest-dark); font-weight:700; cursor:pointer; white-space:nowrap; }
+        .subtab-btn.active { background:var(--grad); color:#fff; }
+        main { max-width:1050px; width:100%; margin:0 auto; padding:1rem 1.1rem 2rem; display:flex; flex-direction:column; gap:1rem; }
+        .card { background:#fff; border:1.5px solid var(--crest-border); border-radius:14px; padding:1.1rem; }
+        .btn { padding:0.42rem 0.78rem; border-radius:9px; border:1px solid var(--crest-border); background:#fff; color:var(--crest-dark); font-weight:700; cursor:pointer; font-size:0.84rem; text-decoration:none; }
+        .btn-primary { background:var(--grad); color:#fff; border-color:var(--crest-dark); }
+        .btn-danger { background:#dc2626; color:#fff; border-color:#dc2626; }
+        .btn-success { background:#15803d; color:#fff; border-color:#15803d; }
+        table { width:100%; border-collapse:collapse; }
+        th, td { padding:0.55rem; border-bottom:1px solid var(--crest-border); text-align:left; font-size:0.86rem; }
+        th { background:var(--crest-soft); color:var(--crest-dark); }
+        .row-flex { display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; }
+        input, select { padding:0.48rem 0.65rem; border-radius:8px; border:1px solid var(--crest-border); background:var(--crest-soft); }
+        .hidden { display:none !important; }
+        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; z-index:300; padding:1rem; }
+        .modal-overlay.open { display:flex; }
+        .modal { background:#fff; border-radius:14px; padding:1.25rem; width:100%; max-width:820px; height:82vh; display:flex; flex-direction:column; gap:0.75rem; }
+        .preview-body { flex:1; overflow:auto; background:var(--crest-soft); border-radius:10px; padding:0.75rem; }
+        .preview-pdf-page { width:100%; height:auto; display:block; margin-bottom:0.75rem; background:#fff; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-left">
+        <button class="burger-btn" id="openSidebar">☰</button>
+        <div>
+            <div id="headerTitle" style="font-weight:800;">Verein</div>
+            <div id="divisionSubtitle" style="font-size:0.78rem; opacity:0.9;">Sparte</div>
+        </div>
+    </div>
+    <div class="row-flex">
+        <span class="role-pill" id="roleBadge">–</span>
+        <div class="header-logo-wrap"><img id="headerLogoImg" alt="Logo"><span id="headerLogoFallback">V</span></div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="row-flex" style="justify-content:space-between;"><strong>Menü</strong><button class="btn" id="closeSidebar">✕</button></div>
+    <div class="club-buttons-wrap" id="clubButtonsList"></div>
+    <div id="clubAdminNavSection"><button type="button" class="nav-item" id="navClubAdmin">Vereinsverwaltung</button></div>
+    <button type="button" class="nav-item" id="navCalendar">Termine</button>
+    <div id="divisionsNavList"></div>
+    <div class="sidebar-spacer"></div>
+    <button type="button" class="nav-item" id="navSettings">Einstellungen</button>
+    <div id="sidebarUserEmail" style="font-size:0.75rem; color:#547291;"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn">Logout</button>
+</aside>
+
+<nav class="subtabs-bar" id="sparteTabs">
+    <button type="button" class="subtab-btn active" data-tab="training">Training</button>
+    <button type="button" class="subtab-btn" data-tab="polls">Umfragen</button>
+    <button type="button" class="subtab-btn" data-tab="birthdays">Geburtstage</button>
+    <button type="button" class="subtab-btn" data-tab="documents">Dokumente</button>
+    <button type="button" class="subtab-btn" data-tab="divisions">Sparten</button>
+    <button type="button" class="subtab-btn" data-tab="teams">Mannschaften</button>
+    <button type="button" class="subtab-btn" data-tab="permissions">Berechtigungen</button>
+</nav>
+
+<main>
+    <section id="panel-training" class="card"><h2>Training (nächste 7 Tage)</h2><div id="trainingList" style="margin-top:0.7rem;display:flex;flex-direction:column;gap:0.5rem;"></div></section>
+    <section id="panel-polls" class="card hidden"><h2>Umfragen</h2><div id="pollsBox" style="margin-top:0.7rem;color:#547291;">Sparten-Umfragen aktiv.</div></section>
+    <section id="panel-birthdays" class="card hidden"><h2>Geburtstage</h2><ul id="birthdayList" style="margin-top:0.7rem;list-style:none;display:flex;flex-direction:column;gap:0.4rem;"></ul></section>
+
+    <section id="panel-documents" class="card hidden">
+        <div class="row-flex" style="justify-content:space-between; margin-bottom:0.7rem;">
+            <h2>Spartendokumente</h2>
+            <div class="row-flex">
+                <input type="text" id="divDocTitle" placeholder="Bezeichnung">
+                <input type="date" id="divDocExpires">
+                <input type="file" id="divDocFile">
+                <button type="button" class="btn btn-primary" id="uploadDivDocBtn">Hochladen</button>
+            </div>
+        </div>
+        <div id="divDocsList" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+    </section>
+
+    <section id="panel-divisions" class="card hidden">
+        <h2 style="margin-bottom:0.65rem;">Weitere Sparte registrieren</h2>
+        <div class="row-flex">
+            <select id="requestDivisionSelect"></select>
+            <button type="button" class="btn btn-primary" id="requestDivisionBtn">Für Sparte registrieren</button>
+        </div>
+        <div id="divRequestFeedback" style="margin-top:0.5rem;font-size:0.85rem;color:#15803d;"></div>
+    </section>
+
+    <section id="panel-teams" class="card hidden">
+        <h2 style="margin-bottom:0.65rem;">Mannschaften</h2>
+        <div class="row-flex" style="margin-bottom:0.7rem;">
+            <input type="text" id="newTeamInput" placeholder="z. B. 1. Herren">
+            <button type="button" class="btn btn-primary" id="addTeamBtn">Hinzufügen</button>
+        </div>
+        <ul id="teamList" style="list-style:none;display:flex;flex-direction:column;gap:0.4rem;"></ul>
+    </section>
+
+    <section id="panel-permissions" class="card hidden" style="display:flex;flex-direction:column;gap:1rem;">
+        <div>
+            <h2 style="margin-bottom:0.5rem;">Freigaben der Sparte</h2>
+            <table><thead><tr><th>Nutzer</th><th>Aktion</th></tr></thead><tbody id="divRequestsBody"></tbody></table>
+        </div>
+        <div>
+            <h2 style="margin-bottom:0.5rem;">Mitglieder der Sparte</h2>
+            <table><thead><tr><th>Mitglied</th><th>Rolle</th><th>Mannschaft</th><th>Sperren</th></tr></thead><tbody id="divMembersBody"></tbody></table>
+        </div>
+    </section>
+</main>
+
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal">
+        <h3 id="docPreviewTitle">Vorschau</h3>
+        <div class="preview-body" id="docPreviewBody"></div>
+        <div class="row-flex" style="justify-content:space-between;">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import {
+        db, WEEKDAY_NAMES, MAX_DOC_BYTES, bindSidebarShell,
+        formatDateISO, formatDateDE, getSportIconEmoji, hasDivisionAdminAccess, openDocumentPreviewModal
+    } from "./js/app-core.js";
+    import { ref, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const params = new URLSearchParams(window.location.search);
+    const divId = params.get("div") || "";
+    let activeTab = params.get("tab") || "training";
+    let teams = [], members = {}, allDivisions = {};
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll("#sparteTabs .subtab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+        document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== `panel-${tab}`));
+    }
+    document.querySelectorAll("#sparteTabs .subtab-btn").forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
+    switchTab(activeTab);
+
+    bindSidebarShell({ pageKey: "sparte", activeDivisionId: divId }, (session) => {
+        const canManage = hasDivisionAdminAccess(session.role);
+
+        onValue(ref(db, `clubs/${session.clubId}/divisions`), (s) => {
+            allDivisions = s.val() || {};
+            const cur = allDivisions[divId];
+            if (cur) document.getElementById("divisionSubtitle").textContent = `${getSportIconEmoji(cur.icon)} ${cur.name}`;
+            const reqSel = document.getElementById("requestDivisionSelect");
+            reqSel.innerHTML = "";
+            Object.values(allDivisions).forEach(d => {
+                const o = document.createElement("option"); o.value = d.id; o.textContent = d.name; reqSel.appendChild(o);
+            });
+        });
+
+        requestDivisionBtn.onclick = async () => {
+            const targetId = requestDivisionSelect.value;
+            if (!targetId) return;
+            await set(ref(db, `clubs/${session.clubId}/divisions/${targetId}/joinRequests/${session.user.uid}`), {
+                uid: session.user.uid, email: session.user.email, status: "pending", requestedAt: new Date().toISOString()
+            });
+            divRequestFeedback.textContent = "Registrierungsanfrage für die Sparte wurde gesendet.";
+        };
+
+        // Mannschaften
+        onValue(ref(db, `clubs/${session.clubId}/divisions/${divId}/teams`), (s) => {
+            const v = s.val();
+            teams = v ? (Array.isArray(v) ? v : Object.values(v)) : [];
+            const ul = document.getElementById("teamList"); ul.innerHTML = "";
+            teams.forEach((t, i) => {
+                const li = document.createElement("li"); li.className = "row-flex"; li.style.justifyContent = "space-between";
+                li.innerHTML = `<span>${t}</span>`;
+                const del = document.createElement("button"); del.className = "btn btn-danger"; del.textContent = "✕"; del.disabled = !canManage;
+                del.onclick = () => set(ref(db, `clubs/${session.clubId}/divisions/${divId}/teams`), teams.filter((_, idx) => idx !== i));
+                li.appendChild(del); ul.appendChild(li);
+            });
+            renderDivPermissions();
+        });
+        addTeamBtn.onclick = async () => {
+            if (!canManage) return;
+            const name = newTeamInput.value.trim();
+            if (!name) return;
+            await set(ref(db, `clubs/${session.clubId}/divisions/${divId}/teams`), [...teams, name]);
+            newTeamInput.value = "";
+        };
+
+        // Trainingstage dieser Sparte (nächste 7 Tage)
+        onValue(ref(db, `clubs/${session.clubId}/trainingSchedules`), (s) => {
+            const schedules = Object.values(s.val() || {}).filter(sch => sch.divisionId === divId);
+            const box = document.getElementById("trainingList"); box.innerHTML = "";
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(); d.setDate(d.getDate() + i);
+                const iso = formatDateISO(d);
+                schedules.filter(sch => Number(sch.weekday) === d.getDay()).forEach(sch => {
+                    const row = document.createElement("div"); row.className = "row-flex"; row.style.justifyContent = "space-between";
+                    row.innerHTML = `<strong>${WEEKDAY_NAMES[d.getDay()]} (${formatDateDE(iso)})</strong><span>${sch.startTime}–${sch.endTime} · ${sch.hall}</span>`;
+                    box.appendChild(row);
+                });
+            }
+        });
+
+        // Dokumente der Sparte
+        onValue(ref(db, `clubs/${session.clubId}/divisions/${divId}/documents`), (s) => {
+            const docs = Object.values(s.val() || {});
+            const list = document.getElementById("divDocsList"); list.innerHTML = "";
+            docs.forEach(d => {
+                const row = document.createElement("div"); row.className = "row-flex"; row.style.justifyContent = "space-between";
+                row.innerHTML = `<div><strong>${d.title}</strong> <span style="font-size:0.8rem;color:#547291;">(${formatDateDE(d.expiresAt)})</span></div>`;
+                const btn = document.createElement("button"); btn.className = "btn btn-primary"; btn.textContent = "Ansehen";
+                btn.onclick = () => openDocumentPreviewModal(d);
+                row.appendChild(btn); list.appendChild(row);
+            });
+        });
+        uploadDivDocBtn.onclick = () => {
+            const f = divDocFile.files?.[0];
+            if (!f || f.size > MAX_DOC_BYTES) return alert("Max. 2 MB.");
+            const r = new FileReader();
+            r.onload = async () => {
+                const id = `ddoc_${Date.now()}`;
+                await set(ref(db, `clubs/${session.clubId}/divisions/${divId}/documents/${id}`), {
+                    id, title: divDocTitle.value.trim() || f.name, expiresAt: divDocExpires.value, fileName: f.name, mimeType: f.type, dataUrl: r.result
+                });
+                divDocTitle.value = ""; divDocFile.value = "";
+            };
+            r.readAsDataURL(f);
+        };
+
+        // Berechtigungen der Sparte: nur Mitglieder dieser Sparte, Reihenfolge: Rolle -> Mannschaft -> Sperren
+        onValue(ref(db, `clubs/${session.clubId}/members`), (s) => { members = s.val() || {}; renderDivPermissions(); renderBirthdays(); });
+        onValue(ref(db, `clubs/${session.clubId}/divisions/${divId}/joinRequests`), (s) => {
+            const reqs = s.val() || {};
+            const body = document.getElementById("divRequestsBody"); body.innerHTML = "";
+            Object.entries(reqs).filter(([, r]) => r?.status === "pending").forEach(([uid, r]) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `<td>${r.email || uid}</td><td></td>`;
+                const ok = document.createElement("button"); ok.className = "btn btn-success"; ok.textContent = "Freigeben";
+                ok.disabled = !canManage;
+                ok.onclick = async () => {
+                    await set(ref(db, `clubs/${session.clubId}/members/${uid}/divisions/${divId}`), true);
+                    await remove(ref(db, `clubs/${session.clubId}/divisions/${divId}/joinRequests/${uid}`));
+                };
+                tr.lastChild.appendChild(ok); body.appendChild(tr);
+            });
+        });
+
+        function renderDivPermissions() {
+            const body = document.getElementById("divMembersBody"); body.innerHTML = "";
+            Object.entries(members).filter(([, m]) => {
+                const divs = Array.isArray(m.divisions) ? m.divisions : Object.keys(m.divisions || {});
+                return divs.includes(divId);
+            }).forEach(([uid, m]) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `<td>${m.email || uid}</td><td></td><td></td><td></td>`;
+
+                const roleSel = document.createElement("select");
+                ["reader", "captain", "admin"].forEach(r => {
+                    const o = document.createElement("option"); o.value = r; o.textContent = r;
+                    if (m.role === r) o.selected = true;
+                    roleSel.appendChild(o);
+                });
+                roleSel.disabled = !canManage;
+                roleSel.onchange = () => set(ref(db, `clubs/${session.clubId}/members/${uid}/role`), roleSel.value);
+                tr.children[1].appendChild(roleSel);
+
+                const teamSel = document.createElement("select");
+                const emptyOpt = document.createElement("option"); emptyOpt.value = ""; emptyOpt.textContent = "Keine"; teamSel.appendChild(emptyOpt);
+                teams.forEach(t => {
+                    const o = document.createElement("option"); o.value = t; o.textContent = t;
+                    if (m.divisionTeams?.[divId] === t) o.selected = true;
+                    teamSel.appendChild(o);
+                });
+                teamSel.disabled = !canManage;
+                teamSel.onchange = () => set(ref(db, `clubs/${session.clubId}/members/${uid}/divisionTeams/${divId}`), teamSel.value);
+                tr.children[2].appendChild(teamSel);
+
+                const banBtn = document.createElement("button"); banBtn.className = "btn btn-danger"; banBtn.textContent = "Sperren";
+                banBtn.disabled = !canManage;
+                banBtn.onclick = async () => {
+                    await set(ref(db, `clubs/${session.clubId}/bannedUsers/${uid}`), { uid, email: m.email || uid, bannedAt: new Date().toISOString() });
+                    await remove(ref(db, `clubs/${session.clubId}/members/${uid}/divisions/${divId}`));
+                };
+                tr.children[3].appendChild(banBtn);
+                body.appendChild(tr);
+            });
+        }
+
+        function renderBirthdays() {
+            const ul = document.getElementById("birthdayList"); ul.innerHTML = "";
+            Object.values(members).filter(m => m.birthDate).forEach(m => {
+                const li = document.createElement("li");
+                li.textContent = `${m.firstName || ""} ${m.lastName || m.email || ""} – ${formatDateDE(m.birthDate)}`;
+                ul.appendChild(li);
+            });
+        }
+    });
+</script>
+</body>
+</html>
