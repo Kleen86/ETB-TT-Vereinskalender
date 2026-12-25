@@ -76,19 +76,20 @@
             <div class="panel-card">
                 <h2>Sparten verwalten</h2>
                 <p class="admin-note">
-                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht, aber umbenannt werden. Weitere Sparten lassen sich sortieren, umbenennen und löschen.
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
                 </p>
 
-                <form id="createDeptForm" class="dept-create-row" style="margin-top:0.75rem;">
+                <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
                     <button type="button" class="icon-picker-btn" id="newDeptIconBtn" title="Sport-Icon wählen" aria-expanded="false">🏅</button>
-                    <input type="text" id="newDeptNameInput" placeholder="Name der Sparte, z. B. Fußball" required style="flex:1; min-width:200px; padding:0.55rem 0.7rem; border:1px solid var(--crest-border); border-radius:9px; background:var(--crest-soft);">
-                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">Sparte speichern</button>
+                    <input type="text" id="newDeptNameInput" placeholder="z. B. Fußball" required style="flex:1; min-width:200px; padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">Add</button>
                 </form>
 
                 <div class="icon-picker-popover hidden" id="newDeptIconPopover" role="listbox" aria-label="Sport-Icons"></div>
+                <div class="icon-picker-popover hidden" id="editDeptIconPopover" role="listbox" aria-label="Sport-Icon ändern"></div>
                 <div class="profile-feedback" id="deptFeedback"></div>
 
-                <ul class="dept-manage-list" id="departmentsManageList"></ul>
+                <ul class="team-list" id="departmentsManageList"></ul>
             </div>
         </section>
 
@@ -147,6 +148,8 @@
     let memberships = {};
     let departments = [];
     let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+    let editingIconDeptId = null;
+    let draggedDeptIndex = null;
     let activeMgmtTab = "verwaltung";
     let stopGuard = null;
     const guardState = { isKickingOut: false };
@@ -301,7 +304,11 @@
 
     const newDeptIconBtn = document.getElementById("newDeptIconBtn");
     const newDeptIconPopover = document.getElementById("newDeptIconPopover");
+    const editDeptIconPopover = document.getElementById("editDeptIconPopover");
+
     newDeptIconBtn.addEventListener("click", () => {
+        editingIconDeptId = null;
+        editDeptIconPopover.classList.add("hidden");
         const willOpen = newDeptIconPopover.classList.contains("hidden");
         newDeptIconPopover.classList.toggle("hidden", !willOpen);
         newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
@@ -323,79 +330,93 @@
         await update(ref(db), updates);
     }
 
+    async function moveDepartment(fromIdx, toIdx) {
+        if (currentRole !== "admin" || !clubId) return;
+        if (toIdx < 0 || toIdx >= departments.length || fromIdx === toIdx) return;
+        if (departments[fromIdx]?.id === DEFAULT_DEPARTMENT_ID || departments[toIdx]?.id === DEFAULT_DEPARTMENT_ID) return;
+        const copy = departments.slice();
+        const [moved] = copy.splice(fromIdx, 1);
+        copy.splice(toIdx, 0, moved);
+        await persistDepartmentOrder(copy);
+    }
+
     function renderDepartmentsManager() {
         const listEl = document.getElementById("departmentsManageList");
         listEl.innerHTML = "";
 
         departments.forEach((dept, idx) => {
             const li = document.createElement("li");
-            li.className = "dept-manage-item";
+            li.className = "team-item";
+            const isDefault = dept.id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
+            li.draggable = currentRole === "admin" && !isDefault;
 
-            const left = document.createElement("div");
-            left.className = "dept-manage-left";
-
-            const iconBtn = document.createElement("button");
-            iconBtn.type = "button";
-            iconBtn.className = "icon-picker-btn";
-            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON;
-            iconBtn.title = "Sport-Icon ändern";
-            iconBtn.disabled = currentRole !== "admin";
-
-            const nameInput = document.createElement("input");
-            nameInput.type = "text";
-            nameInput.value = dept.name;
-            nameInput.disabled = currentRole !== "admin";
-            nameInput.style.cssText = "flex:1; padding:0.42rem 0.6rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);";
-
-            left.append(iconBtn, nameInput);
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "team-name";
+            nameSpan.textContent = `${idx + 1}. ${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
 
             const actions = document.createElement("div");
-            actions.className = "dept-manage-actions";
+            actions.className = "team-actions";
 
             if (currentRole === "admin") {
-                const saveBtn = document.createElement("button");
-                saveBtn.type = "button";
-                saveBtn.className = "btn btn-primary";
-                saveBtn.textContent = "Speichern";
-                saveBtn.onclick = async () => {
-                    const nextName = nameInput.value.trim();
-                    if (!nextName) return;
-                    await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), {
-                        name: nextName,
-                        icon: iconBtn.textContent
+                const iconBtn = document.createElement("button");
+                iconBtn.type = "button";
+                iconBtn.className = "btn team-move-btn";
+                iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON;
+                iconBtn.title = "Sport-Icon ändern";
+                iconBtn.onclick = () => {
+                    newDeptIconPopover.classList.add("hidden");
+                    if (editingIconDeptId === dept.id && !editDeptIconPopover.classList.contains("hidden")) {
+                        editingIconDeptId = null;
+                        editDeptIconPopover.classList.add("hidden");
+                        return;
+                    }
+                    editingIconDeptId = dept.id;
+                    editDeptIconPopover.classList.remove("hidden");
+                    buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, async (chosen) => {
+                        await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
+                        editingIconDeptId = null;
+                        editDeptIconPopover.classList.add("hidden");
+                        document.getElementById("deptFeedback").textContent = `Icon für „${dept.name}“ aktualisiert.`;
                     });
-                    document.getElementById("deptFeedback").textContent = `Sparte „${nextName}“ gespeichert.`;
+                };
+
+                const renameBtn = document.createElement("button");
+                renameBtn.type = "button";
+                renameBtn.className = "btn team-move-btn";
+                renameBtn.textContent = "✎";
+                renameBtn.title = "Sparte umbenennen";
+                renameBtn.onclick = async () => {
+                    const nextName = prompt("Neuer Name für die Sparte:", dept.name);
+                    if (nextName === null) return;
+                    const trimmed = nextName.trim();
+                    if (!trimmed || trimmed === dept.name) return;
+                    await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { name: trimmed });
+                    document.getElementById("deptFeedback").textContent = `Sparte umbenannt in „${trimmed}“.`;
                 };
 
                 const upBtn = document.createElement("button");
                 upBtn.type = "button";
-                upBtn.className = "btn";
+                upBtn.className = "btn team-move-btn";
                 upBtn.textContent = "▲";
-                upBtn.disabled = idx === 0 || (idx === 1 && departments[0].id === DEFAULT_DEPARTMENT_ID);
-                upBtn.onclick = async () => {
-                    const copy = departments.slice();
-                    [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                    await persistDepartmentOrder(copy);
-                };
+                upBtn.disabled = isDefault || idx <= 1;
+                upBtn.onclick = () => moveDepartment(idx, idx - 1);
 
                 const downBtn = document.createElement("button");
                 downBtn.type = "button";
-                downBtn.className = "btn";
+                downBtn.className = "btn team-move-btn";
                 downBtn.textContent = "▼";
-                downBtn.disabled = idx === departments.length - 1 || dept.id === DEFAULT_DEPARTMENT_ID;
-                downBtn.onclick = async () => {
-                    const copy = departments.slice();
-                    [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
-                    await persistDepartmentOrder(copy);
-                };
+                downBtn.disabled = isDefault || idx >= departments.length - 1;
+                downBtn.onclick = () => moveDepartment(idx, idx + 1);
 
-                actions.append(saveBtn, upBtn, downBtn);
+                actions.append(iconBtn, renameBtn, upBtn, downBtn);
 
-                if (dept.id !== DEFAULT_DEPARTMENT_ID && !dept.isDefault) {
+                if (!isDefault) {
                     const delBtn = document.createElement("button");
                     delBtn.type = "button";
-                    delBtn.className = "btn btn-danger";
-                    delBtn.textContent = "Löschen";
+                    delBtn.className = "btn";
+                    delBtn.textContent = "✕";
+                    delBtn.style.padding = "0.2rem 0.45rem";
+                    delBtn.title = "Sparte löschen";
                     delBtn.onclick = async () => {
                         if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
                         await remove(ref(db, `clubs/${clubId}/departments/${dept.id}`));
@@ -404,25 +425,26 @@
                     actions.appendChild(delBtn);
                 }
 
-                const rowPopover = document.createElement("div");
-                rowPopover.className = "icon-picker-popover hidden";
-                rowPopover.style.width = "100%";
-                iconBtn.onclick = () => {
-                    const open = rowPopover.classList.contains("hidden");
-                    rowPopover.classList.toggle("hidden", !open);
-                    if (open) {
-                        buildIconPopover(rowPopover, iconBtn.textContent, async (chosen) => {
-                            iconBtn.textContent = chosen;
-                            rowPopover.classList.add("hidden");
-                            await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
-                        });
-                    }
-                };
-                li.append(left, actions, rowPopover);
-            } else {
-                li.append(left);
+                if (!isDefault) {
+                    li.addEventListener("dragstart", () => {
+                        draggedDeptIndex = idx;
+                        li.classList.add("dragging");
+                    });
+                    li.addEventListener("dragend", () => {
+                        draggedDeptIndex = null;
+                        li.classList.remove("dragging");
+                    });
+                    li.addEventListener("dragover", (e) => e.preventDefault());
+                    li.addEventListener("drop", async (e) => {
+                        e.preventDefault();
+                        if (draggedDeptIndex !== null && draggedDeptIndex !== idx) {
+                            await moveDepartment(draggedDeptIndex, idx);
+                        }
+                    });
+                }
             }
 
+            li.append(nameSpan, actions);
             listEl.appendChild(li);
         });
     }
@@ -453,6 +475,7 @@
         input.value = "";
         selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
         newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
+        newDeptIconPopover.classList.add("hidden");
         document.getElementById("deptFeedback").textContent = `Sparte „${name}“ angelegt.`;
     });
 
