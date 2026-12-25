@@ -1197,7 +1197,7 @@
         if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
-    /* --- Mein Verein: Training (spartenbezogen) --- */
+    /* --- Mein Verein: Training (spartenbezogen, nur Tage mit Training, Ausfall möglich) --- */
     function getSessionKey(dateStr, startTime, hall, scheduleId = '') {
         const safeHall = encodeURIComponent(hall || '');
         const safeStart = (startTime || '').replace(':', '');
@@ -1243,6 +1243,7 @@
             deptSchedules.filter(sch => Number(sch.weekday) === weekday).forEach((sch) => {
                 const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
                 const stored = sessionByKey.get(key);
+                if (stored?.cancelled) return;
                 result.push({
                     key,
                     date: iso,
@@ -1254,6 +1255,7 @@
                     targetGroup: stored?.targetGroup || sch.targetGroup || 'Alle',
                     title: stored?.title || '',
                     isSpecial: false,
+                    cancelled: false,
                     sessionId: stored?.id || null,
                     attendees: stored?.attendees || {}
                 });
@@ -1261,7 +1263,7 @@
         });
         const daySet = new Set(days.map(d => d.iso));
         trainingSessions
-            .filter(s => s && s.isSpecial && daySet.has(s.date) && ((s.departmentId || activeDepartmentId) === activeDepartmentId))
+            .filter(s => s && s.isSpecial && !s.cancelled && daySet.has(s.date) && ((s.departmentId || activeDepartmentId) === activeDepartmentId))
             .forEach((s) => {
                 result.push({
                     key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id),
@@ -1274,6 +1276,7 @@
                     targetGroup: s.targetGroup || '',
                     title: s.title || 'Sondertraining',
                     isSpecial: true,
+                    cancelled: false,
                     sessionId: s.id,
                     createdBy: s.createdBy,
                     attendees: s.attendees || {}
@@ -1303,54 +1306,143 @@
     }
     document.getElementById('closeAttendeesModal').addEventListener('click', () => { attendeesModal.classList.remove('open'); activeAttendeesModalKey = null; });
 
+    async function cancelOrDeleteTrainingSession(session) {
+        if (!currentUser || !clubId) return;
+        const canDeleteSpecial = session.isSpecial && (currentRole === 'admin' || session.createdBy === currentUser.uid);
+        const canCancelRegular = !session.isSpecial && currentRole === 'admin';
+        if (!canDeleteSpecial && !canCancelRegular) return;
+
+        if (session.isSpecial) {
+            if (!confirm('Sondertraining wirklich löschen?')) return;
+            await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${session.sessionId}`));
+            return;
+        }
+
+        const msg = `Regeltraining am ${formatDateDE(session.date)} (${session.startTime}–${session.endTime} Uhr) als ausgefallen löschen?`;
+        if (!confirm(msg)) return;
+
+        const sessionId = session.sessionId || ('ses_' + session.key.replace(/[^a-zA-Z0-9_-]/g, '_'));
+        const sRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${sessionId}`);
+        const snap = await get(sRef);
+        const existing = snap.val() || {
+            id: sessionId,
+            key: session.key,
+            date: session.date,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            hall: session.hall,
+            departmentId: activeDepartmentId,
+            departmentName: getActiveDepartmentObj().name,
+            targetGroup: session.targetGroup || 'Alle',
+            title: session.title || '',
+            isSpecial: false,
+            attendees: {}
+        };
+        await set(sRef, {
+            ...existing,
+            cancelled: true,
+            cancelledAt: Date.now(),
+            cancelledBy: currentUser.uid
+        });
+    }
+
     function renderClubView() {
         const container = document.getElementById('hallSectionsContainer');
         const days = getNext7Days();
         document.getElementById('clubRangeLabel').textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
         container.innerHTML = '';
+
         const allSessions = buildSessionsForRange(days);
         const hallNames = Array.from(new Set([...halls, ...allSessions.map(s => s.hall).filter(Boolean)]));
         if (!hallNames.length) {
             container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Noch keine Sporthallen oder Trainingstage angelegt.</p></div>';
             return;
         }
+
+        let renderedAnyHall = false;
+
         hallNames.forEach((hallName) => {
-            const hallCard = document.createElement('div'); hallCard.className = 'hall-calendar-card';
+            const daysWithSessions = days
+                .map(({ date, iso }) => ({
+                    date,
+                    iso,
+                    sessions: allSessions
+                        .filter(s => s.hall === hallName && s.date === iso)
+                        .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
+                }))
+                .filter(entry => entry.sessions.length > 0);
+
+            if (!daysWithSessions.length) return;
+            renderedAnyHall = true;
+
+            const hallCard = document.createElement('div');
+            hallCard.className = 'hall-calendar-card';
             hallCard.innerHTML = `<div class="hall-calendar-header"><div class="hall-calendar-title">${escapeHtml(hallName)}</div></div>`;
-            days.forEach(({ date, iso }) => {
-                const row = document.createElement('div'); row.className = 'hall-day-row';
+
+            daysWithSessions.forEach(({ date, iso, sessions: daySessions }) => {
+                const row = document.createElement('div');
+                row.className = 'hall-day-row';
                 row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span></div>`;
-                const cell = document.createElement('div'); cell.className = 'hall-day-sessions';
-                const daySessions = allSessions.filter(s => s.hall === hallName && s.date === iso).sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-                if (!daySessions.length) {
-                    cell.innerHTML = '<span class="training-meta">Kein Training in dieser Sparte</span>';
-                } else {
-                    daySessions.forEach((s) => {
-                        const card = document.createElement('div'); card.className = 'training-session-card' + (s.isSpecial ? ' special' : '');
-                        const top = document.createElement('div'); top.className = 'training-session-top';
-                        const left = document.createElement('div');
-                        const targetText = !s.isSpecial && s.targetGroup && s.targetGroup !== 'Alle' ? ` · Für: ${s.targetGroup}` : '';
-                        left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ''}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? ' special' : ''}">${s.isSpecial ? 'Sondertraining' : 'Regeltraining'}</span>`;
-                        const attendeesObj = s.attendees || {};
-                        const isJoined = Boolean(currentUser && attendeesObj[currentUser.uid]);
-                        const actions = document.createElement('div'); actions.className = 'training-actions';
-                        const joinBtn = document.createElement('button'); joinBtn.type = 'button'; joinBtn.className = isJoined ? 'btn' : 'btn btn-success';
-                        joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen'; joinBtn.onclick = () => toggleTrainingAttendance(s);
-                        const listBtn = document.createElement('button'); listBtn.type = 'button'; listBtn.className = 'btn';
-                        listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`; listBtn.onclick = () => openAttendeesModal(s.key);
-                        actions.append(joinBtn, listBtn);
-                        if (s.isSpecial && (currentRole === 'admin' || s.createdBy === currentUser?.uid)) {
-                            const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = '✕';
-                            del.onclick = async () => { if (confirm('Sondertraining wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${s.sessionId}`)); };
-                            actions.appendChild(del);
-                        }
-                        top.append(left, actions); card.appendChild(top); cell.appendChild(card);
-                    });
-                }
-                row.appendChild(cell); hallCard.appendChild(row);
+
+                const cell = document.createElement('div');
+                cell.className = 'hall-day-sessions';
+
+                daySessions.forEach((s) => {
+                    const card = document.createElement('div');
+                    card.className = 'training-session-card' + (s.isSpecial ? ' special' : '');
+                    const top = document.createElement('div');
+                    top.className = 'training-session-top';
+
+                    const left = document.createElement('div');
+                    const targetText = !s.isSpecial && s.targetGroup && s.targetGroup !== 'Alle' ? ` · Für: ${s.targetGroup}` : '';
+                    left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ''}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? ' special' : ''}">${s.isSpecial ? 'Sondertraining' : 'Regeltraining'}</span>`;
+
+                    const attendeesObj = s.attendees || {};
+                    const isJoined = Boolean(currentUser && attendeesObj[currentUser.uid]);
+                    const actions = document.createElement('div');
+                    actions.className = 'training-actions';
+
+                    const joinBtn = document.createElement('button');
+                    joinBtn.type = 'button';
+                    joinBtn.className = isJoined ? 'btn' : 'btn btn-success';
+                    joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen';
+                    joinBtn.onclick = () => toggleTrainingAttendance(s);
+
+                    const listBtn = document.createElement('button');
+                    listBtn.type = 'button';
+                    listBtn.className = 'btn';
+                    listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
+                    listBtn.onclick = () => openAttendeesModal(s.key);
+
+                    actions.append(joinBtn, listBtn);
+
+                    const canDelete = (s.isSpecial && (currentRole === 'admin' || s.createdBy === currentUser?.uid))
+                        || (!s.isSpecial && currentRole === 'admin');
+                    if (canDelete) {
+                        const del = document.createElement('button');
+                        del.type = 'button';
+                        del.className = 'btn btn-danger';
+                        del.textContent = '✕';
+                        del.title = s.isSpecial ? 'Sondertraining löschen' : 'Trainingstermin als ausgefallen löschen';
+                        del.onclick = () => cancelOrDeleteTrainingSession(s);
+                        actions.appendChild(del);
+                    }
+
+                    top.append(left, actions);
+                    card.appendChild(top);
+                    cell.appendChild(card);
+                });
+
+                row.appendChild(cell);
+                hallCard.appendChild(row);
             });
+
             container.appendChild(hallCard);
         });
+
+        if (!renderedAnyHall) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">In den nächsten 7 Tagen finden in dieser Sparte keine Trainings statt.</p></div>';
+        }
     }
 
     async function toggleTrainingAttendance(session) {
@@ -1370,6 +1462,7 @@
             targetGroup: session.targetGroup || 'Alle',
             title: session.title || '',
             isSpecial: Boolean(session.isSpecial),
+            cancelled: false,
             attendees: {}
         };
         const attendees = { ...(existing.attendees || {}) };
@@ -1404,6 +1497,7 @@
             departmentName: deptObj.name,
             title,
             isSpecial: true,
+            cancelled: false,
             createdBy: currentUser.uid,
             attendees: {}
         });
