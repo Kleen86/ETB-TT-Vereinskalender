@@ -59,9 +59,14 @@
     <div class="page-stack">
         <section id="tabPanelVerwaltung">
             <div class="panel-card">
-                <h2>Gesamtverein – Übersicht</h2>
+                <h2>Verwaltung des Vereins</h2>
                 <p id="clubOverviewText" style="color:var(--text-muted); font-size:0.9rem; margin-top:0.35rem;"></p>
-                <div class="logo-preview-box" style="margin-top:0.85rem;">
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
+                <h2>Vereinslogo</h2>
+                <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht (nur Admin).</p>
+                <div class="logo-preview-box" style="margin-top:0.65rem;">
                     <img id="previewLogoImg" alt="Vorschau Vereinslogo">
                     <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
                         <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Vereinslogo hochladen</label>
@@ -69,6 +74,20 @@
                         <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Logo entfernen</button>
                     </div>
                 </div>
+                <div class="profile-feedback" id="logoFeedback"></div>
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
+                <h2>Vereinsfarbe</h2>
+                <p class="admin-note">Farbschema für den gesamten Verein (nur Admin).</p>
+                <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
+                    <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
+                    <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
+                    <button type="button" class="theme-btn" data-theme="red"><span class="theme-swatch" style="background:#b91c1c;"></span>Rot</button>
+                    <button type="button" class="theme-btn" data-theme="amber"><span class="theme-swatch" style="background:#b45309;"></span>Amber</button>
+                    <button type="button" class="theme-btn" data-theme="slate"><span class="theme-swatch" style="background:#334155;"></span>Slate</button>
+                </div>
+                <div class="profile-feedback" id="themeFeedback"></div>
             </div>
         </section>
 
@@ -76,7 +95,7 @@
             <div class="panel-card">
                 <h2>Sparten verwalten</h2>
                 <p class="admin-note">
-                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht oder verschoben werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
                 </p>
 
                 <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
@@ -145,12 +164,14 @@
     let clubId = null;
     let clubName = "Verein";
     let currentRole = "reader";
+    let currentTheme = "blue";
     let memberships = {};
     let departments = [];
     let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
     let editingIconDeptId = null;
-    let draggedDeptIndex = null;
+    let draggedDeptId = null;
     let activeMgmtTab = "verwaltung";
+    let isPersistingOrder = false;
     let stopGuard = null;
     const guardState = { isKickingOut: false };
     const collapsedDepts = new Set();
@@ -205,6 +226,41 @@
 
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
         btn.addEventListener("click", () => switchMgmtTab(btn.dataset.mgmtTab));
+    });
+
+    function updateThemePickerUI(themeKey) {
+        currentTheme = themeKey || "blue";
+        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.theme === currentTheme);
+        });
+    }
+
+    function applyAdminControlsState() {
+        const isAdmin = currentRole === "admin";
+        document.getElementById("logoFileInput").disabled = !isAdmin;
+        document.getElementById("removeLogoBtn").disabled = !isAdmin;
+        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+            btn.disabled = !isAdmin;
+        });
+        document.getElementById("newDeptIconBtn").disabled = !isAdmin;
+        document.getElementById("newDeptNameInput").disabled = !isAdmin;
+        document.getElementById("saveDeptBtn").disabled = !isAdmin;
+    }
+
+    document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            if (currentRole !== "admin" || !clubId) return;
+            const chosenTheme = btn.dataset.theme;
+            if (!chosenTheme) return;
+            applyClubTheme(chosenTheme, clubId, {});
+            updateThemePickerUI(chosenTheme);
+            try {
+                await set(ref(db, `clubs/${clubId}/theme`), chosenTheme);
+                document.getElementById("themeFeedback").textContent = "Vereinsfarbe gespeichert.";
+            } catch (err) {
+                document.getElementById("themeFeedback").textContent = `Fehler beim Speichern: ${err?.message || err}`;
+            }
+        });
     });
 
     function renderSidebarClubs() {
@@ -307,6 +363,7 @@
     const editDeptIconPopover = document.getElementById("editDeptIconPopover");
 
     newDeptIconBtn.addEventListener("click", () => {
+        if (currentRole !== "admin") return;
         editingIconDeptId = null;
         editDeptIconPopover.classList.add("hidden");
         const willOpen = newDeptIconPopover.classList.contains("hidden");
@@ -322,18 +379,63 @@
         }
     });
 
-    async function persistDepartmentOrder(list) {
-        const updates = {};
-        list.forEach((d, idx) => {
-            updates[`clubs/${clubId}/departments/${d.id}/order`] = idx;
+    function sortDepartmentsWithDefaultFirst(list) {
+        const normalized = normalizeDepartments(list).map((d, i) => ({
+            ...d,
+            order: typeof d.order === "number" ? d.order : i
+        }));
+        normalized.sort((a, b) => {
+            const aDef = a.id === DEFAULT_DEPARTMENT_ID || Boolean(a.isDefault);
+            const bDef = b.id === DEFAULT_DEPARTMENT_ID || Boolean(b.isDefault);
+            if (aDef && !bDef) return -1;
+            if (!aDef && bDef) return 1;
+            return (a.order ?? 0) - (b.order ?? 0);
         });
-        await update(ref(db), updates);
+        return normalized.map((d, idx) => ({ ...d, order: idx }));
     }
 
-    async function moveDepartment(fromIdx, toIdx) {
+    async function persistDepartmentOrder(list) {
+        const ordered = sortDepartmentsWithDefaultFirst(list);
+        departments = ordered;
+        renderDepartmentsManager();
+        renderSidebarDepartments();
+
+        const updates = {};
+        ordered.forEach((d, idx) => {
+            updates[`clubs/${clubId}/departments/${d.id}/order`] = idx;
+        });
+
+        isPersistingOrder = true;
+        try {
+            await update(ref(db), updates);
+            document.getElementById("deptFeedback").textContent = "Reihenfolge der Sparten gespeichert.";
+        } catch (err) {
+            document.getElementById("deptFeedback").textContent = `Fehler beim Sortieren: ${err?.message || err}`;
+        } finally {
+            setTimeout(() => { isPersistingOrder = false; }, 120);
+        }
+    }
+
+    async function moveDepartmentById(deptId, delta) {
         if (currentRole !== "admin" || !clubId) return;
-        if (toIdx < 0 || toIdx >= departments.length || fromIdx === toIdx) return;
+        const fromIdx = departments.findIndex(d => d.id === deptId);
+        if (fromIdx === -1) return;
+        const toIdx = fromIdx + delta;
+        if (toIdx < 1 || toIdx >= departments.length) return;
         if (departments[fromIdx]?.id === DEFAULT_DEPARTMENT_ID || departments[toIdx]?.id === DEFAULT_DEPARTMENT_ID) return;
+
+        const copy = departments.slice();
+        const [moved] = copy.splice(fromIdx, 1);
+        copy.splice(toIdx, 0, moved);
+        await persistDepartmentOrder(copy);
+    }
+
+    async function moveDepartmentBetweenIds(sourceId, targetId) {
+        if (currentRole !== "admin" || !clubId || !sourceId || !targetId || sourceId === targetId) return;
+        const fromIdx = departments.findIndex(d => d.id === sourceId);
+        const toIdx = departments.findIndex(d => d.id === targetId);
+        if (fromIdx < 1 || toIdx < 1) return;
+
         const copy = departments.slice();
         const [moved] = copy.splice(fromIdx, 1);
         copy.splice(toIdx, 0, moved);
@@ -398,15 +500,17 @@
                 upBtn.type = "button";
                 upBtn.className = "btn team-move-btn";
                 upBtn.textContent = "▲";
+                upBtn.title = "Nach oben";
                 upBtn.disabled = isDefault || idx <= 1;
-                upBtn.onclick = () => moveDepartment(idx, idx - 1);
+                upBtn.onclick = () => moveDepartmentById(dept.id, -1);
 
                 const downBtn = document.createElement("button");
                 downBtn.type = "button";
                 downBtn.className = "btn team-move-btn";
                 downBtn.textContent = "▼";
+                downBtn.title = "Nach unten";
                 downBtn.disabled = isDefault || idx >= departments.length - 1;
-                downBtn.onclick = () => moveDepartment(idx, idx + 1);
+                downBtn.onclick = () => moveDepartmentById(dept.id, 1);
 
                 actions.append(iconBtn, renameBtn, upBtn, downBtn);
 
@@ -426,19 +530,26 @@
                 }
 
                 if (!isDefault) {
-                    li.addEventListener("dragstart", () => {
-                        draggedDeptIndex = idx;
+                    li.addEventListener("dragstart", (e) => {
+                        draggedDeptId = dept.id;
                         li.classList.add("dragging");
+                        if (e.dataTransfer) {
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", dept.id);
+                        }
                     });
                     li.addEventListener("dragend", () => {
-                        draggedDeptIndex = null;
+                        draggedDeptId = null;
                         li.classList.remove("dragging");
                     });
-                    li.addEventListener("dragover", (e) => e.preventDefault());
+                    li.addEventListener("dragover", (e) => {
+                        if (!isDefault) e.preventDefault();
+                    });
                     li.addEventListener("drop", async (e) => {
                         e.preventDefault();
-                        if (draggedDeptIndex !== null && draggedDeptIndex !== idx) {
-                            await moveDepartment(draggedDeptIndex, idx);
+                        const sourceId = draggedDeptId || e.dataTransfer?.getData("text/plain");
+                        if (!isDefault && sourceId && sourceId !== dept.id) {
+                            await moveDepartmentBetweenIds(sourceId, dept.id);
                         }
                     });
                 }
@@ -506,6 +617,7 @@
                 const w = img.width * scale, h = img.height * scale;
                 ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
                 await set(ref(db, `clubs/${clubId}/logo`), canvas.toDataURL("image/png", 0.9));
+                document.getElementById("logoFeedback").textContent = "Vereinslogo gespeichert.";
             };
             img.src = reader.result;
         };
@@ -516,6 +628,7 @@
     document.getElementById("removeLogoBtn").addEventListener("click", async () => {
         if (currentRole !== "admin" || !clubId) return;
         await remove(ref(db, `clubs/${clubId}/logo`));
+        document.getElementById("logoFeedback").textContent = "Vereinslogo entfernt.";
     });
 
     onAuthStateChanged(auth, async (user) => {
@@ -541,15 +654,19 @@
         }
         clubName = dirSnap.val()?.name || uData.clubName || clubId;
         document.getElementById("headerTitle").textContent = clubName;
-        document.getElementById("clubOverviewText").textContent = `Gesamtverein-Verwaltung für ${clubName}.`;
+        document.getElementById("clubOverviewText").textContent = `Allgemeine Verwaltung und Einstellungen für ${clubName}.`;
 
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         currentRole = mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader";
         document.getElementById("roleBadge").textContent = currentRole === "admin" ? "Admin" : (currentRole === "captain" ? "Captain" : "Leser");
+        applyAdminControlsState();
 
         try {
             const cached = localStorage.getItem(getThemeCacheKey(clubId));
-            if (cached) applyClubTheme(cached, clubId, {});
+            if (cached) {
+                applyClubTheme(cached, clubId, {});
+                updateThemePickerUI(cached);
+            }
         } catch (_) {}
 
         stopGuard = watchClubDirectoryGuard(clubId, guardState, (msg) => kickToLogin(msg, guardState, stopGuard), (n) => {
@@ -560,12 +677,17 @@
         renderSidebarClubs();
 
         const refs = createClubRefs(clubId);
-        onValue(refs.themeRef, (snap) => applyClubTheme(snap.val() || "blue", clubId, {}));
+        onValue(refs.themeRef, (snap) => {
+            const t = snap.val() || "blue";
+            applyClubTheme(t, clubId, {});
+            updateThemePickerUI(t);
+        });
         onValue(refs.logoRef, (snap) => applyLogo(snap.val() || ""));
 
         onValue(refs.departmentsRef, async (snap) => {
+            if (isPersistingOrder) return;
             const raw = snap.val();
-            departments = normalizeDepartments(raw);
+            departments = sortDepartmentsWithDefaultFirst(raw);
             if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
                 await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
                     id: DEFAULT_DEPARTMENT_ID,
