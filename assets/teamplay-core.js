@@ -1,8 +1,15 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {
+    getAuth,
+    onAuthStateChanged,
+    signOut,
+    EmailAuthProvider,
+    reauthenticateWithCredential,
+    updatePassword
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-const firebaseConfig = {
+export const firebaseConfig = {
     apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
     authDomain: "etb---tt-vereinskalender-2ba3f.firebaseapp.com",
     databaseURL: "https://etb---tt-vereinskalender-2ba3f-default-rtdb.europe-west1.firebasedatabase.app",
@@ -12,156 +19,139 @@ const firebaseConfig = {
     appId: "1:661167104896:web:2811bc38be441467115765"
 };
 
-const THEME_KEYS = new Set(['blue', 'yellow', 'green', 'red', 'brown', 'purple', 'magenta']);
+export const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+export const POLL_MIN_OPTIONS = 1;
+export const POLL_MAX_OPTIONS = 20;
+export const POLL_DEFAULT_OPTIONS = 3;
+export const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getDatabase(app);
+export const CLUB_THEMES = [
+    { key: 'blue',    label: 'Blau',    dark: '#08437d', main: '#0b5ba8', light: '#1d70b8', soft: '#eef5fc' },
+    { key: 'yellow',  label: 'Gelb',    dark: '#854d0e', main: '#ca8a04', light: '#eab308', soft: '#fefce8' },
+    { key: 'green',   label: 'Grün',    dark: '#14532d', main: '#15803d', light: '#22c55e', soft: '#f0fdf4' },
+    { key: 'red',     label: 'Rot',     dark: '#7f1d1d', main: '#b91c1c', light: '#ef4444', soft: '#fef2f2' },
+    { key: 'brown',   label: 'Braun',   dark: '#451a03', main: '#78350f', light: '#b45309', soft: '#fdf8f6' },
+    { key: 'purple',  label: 'Lila',    dark: '#4c1d95', main: '#6d28d9', light: '#8b5cf6', soft: '#f5f3ff' },
+    { key: 'magenta', label: 'Magenta', dark: '#701a75', main: '#a21caf', light: '#d946ef', soft: '#fdf4ff' }
+];
+export const THEME_KEYS = new Set(CLUB_THEMES.map(t => t.key));
 
-export function applyTheme(themeKey, clubId = null) {
-    const safe = THEME_KEYS.has(themeKey) ? themeKey : 'blue';
-    document.documentElement.dataset.theme = safe;
-    if (clubId) {
-        try { localStorage.setItem(`clubTheme_${clubId}`, safe); } catch (_) {}
+export const weekdayNames = {
+    0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
+    4: 'Donnerstag', 5: 'Freitag', 6: 'Samstag'
+};
+export const dayNamesShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+export const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+export function createTeamplayClient() {
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    return { app, auth, db };
+}
+
+export function getThemeCacheKey(clubId) {
+    return `clubTheme_${clubId || 'default'}`;
+}
+
+export function applyClubTheme(themeKey, persistClubId = null, onAfterApply = null) {
+    const safeKey = THEME_KEYS.has(themeKey) ? themeKey : 'blue';
+    document.documentElement.dataset.theme = safeKey;
+    if (persistClubId) {
+        try { localStorage.setItem(getThemeCacheKey(persistClubId), safeKey); } catch (_) {}
     }
+    if (typeof onAfterApply === 'function') onAfterApply(safeKey);
+    return safeKey;
 }
 
-export function getQueryParams() {
-    const p = new URLSearchParams(window.location.search);
-    return {
-        clubId: p.get('club') || '',
-        divisionId: p.get('div') || '',
-        section: p.get('section') || 'club'
-    };
+export function getClubShortCode(name) {
+    const words = (name || 'Verein').trim().split(/\s+/).filter(w => !/^\d+$/.test(w));
+    return (words.map(w => w[0]).join('').slice(0, 3) || 'V').toUpperCase();
 }
 
-export function escapeHtml(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export function formatDateISO(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
-export function setupSidebarControls() {
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('sidebarOverlay');
-    const open = (v) => {
-        sidebar.classList.toggle('open', v);
-        overlay.style.display = v ? 'block' : 'none';
-    };
-    document.getElementById('openSidebar')?.addEventListener('click', () => open(true));
-    document.getElementById('closeSidebar')?.addEventListener('click', () => open(false));
-    overlay?.addEventListener('click', () => open(false));
-    document.getElementById('logoutBtn')?.addEventListener('click', async () => {
-        await signOut(auth);
-        window.location.href = 'index.html';
+export function formatDateDE(iso) {
+    if (!iso || !iso.includes('-')) return iso || '';
+    const [y, m, d] = iso.split('-');
+    return `${d}.${m}.${y}`;
+}
+
+export function getMonday(d) {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(date.setDate(diff));
+}
+
+export function getNext7Days() {
+    const res = [];
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(base);
+        d.setDate(base.getDate() + i);
+        res.push({ date: d, iso: formatDateISO(d), weekday: d.getDay() });
+    }
+    return res;
+}
+
+export function safeFileSlug(name) {
+    return (name || 'Verein').replace(/[^a-zA-Z0-9_-]+/g, '_');
+}
+
+export function buildDivisionUrl(clubId, divisionId, section = 'club', extraParams = {}) {
+    const url = new URL('sparte.html', window.location.href);
+    if (clubId) url.searchParams.set('club', clubId);
+    if (divisionId) url.searchParams.set('division', divisionId);
+    if (section) url.searchParams.set('section', section);
+    Object.entries(extraParams).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
     });
+    return url.toString();
 }
 
-export async function initMultiDivisionShell({ onReady }) {
-    setupSidebarControls();
-    const params = getQueryParams();
-
-    onAuthStateChanged(auth, async (user) => {
-        if (!user) { window.location.href = 'index.html'; return; }
-        document.getElementById('sidebarUserEmail').textContent = user.email || '';
-
-        const uSnap = await get(ref(db, `users/${user.uid}`));
-        const uData = uSnap.val() || {};
-        const memberships = uData.memberships && typeof uData.memberships === 'object'
-            ? uData.memberships
-            : (uData.clubId ? { [uData.clubId]: { clubId: uData.clubId, clubName: uData.clubName || uData.clubId, role: uData.role || 'reader' } } : {});
-
-        const clubEntries = Object.entries(memberships);
-        if (!clubEntries.length) { window.location.href = 'index.html'; return; }
-
-        const activeClubId = (params.clubId && memberships[params.clubId])
-            ? params.clubId
-            : (uData.clubId && memberships[uData.clubId] ? uData.clubId : clubEntries[0][0]);
-
-        const clubSnap = await get(ref(db, `clubs/${activeClubId}`));
-        const clubData = clubSnap.val() || {};
-        const activeClubName = clubData.name || memberships[activeClubId]?.clubName || activeClubId;
-
-        const cachedTheme = (() => { try { return localStorage.getItem(`clubTheme_${activeClubId}`); } catch (_) { return null; } })();
-        applyTheme(clubData.theme || cachedTheme || 'blue', activeClubId);
-
-        const memberSnap = await get(ref(db, `clubs/${activeClubId}/members/${user.uid}`));
-        const memberData = memberSnap.val() || {};
-        const role = memberData.role || memberships[activeClubId]?.role || uData.role || 'reader';
-        const isAdmin = role === 'admin' || role === 'vereinsadmin';
-
-        document.getElementById('headerTitle').textContent = activeClubName;
-        document.getElementById('roleBadge').textContent = isAdmin ? 'Admin' : (role === 'captain' || role === 'spartenleiter' ? 'Spartenleiter' : 'Leser');
-
-        const logoImg = document.getElementById('headerLogoImg');
-        const logoFallback = document.getElementById('headerLogoFallback');
-        if (clubData.logo) {
-            logoImg.src = clubData.logo; logoImg.classList.add('visible'); logoFallback.style.display = 'none';
-        } else {
-            logoImg.removeAttribute('src'); logoImg.classList.remove('visible');
-            logoFallback.textContent = activeClubName.slice(0, 2).toUpperCase();
-        }
-
-        // Vereins-Buttons im Burger-Menü (oben in der Vereinsverwaltung)
-        const clubListEl = document.getElementById('sidebarClubButtons');
-        clubListEl.innerHTML = '';
-        clubEntries.forEach(([id, info]) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'club-btn' + (id === activeClubId ? ' active' : '');
-            btn.textContent = info?.clubName || id;
-            btn.onclick = async () => {
-                await update(ref(db, `users/${user.uid}`), { clubId: id, clubName: info?.clubName || id });
-                window.location.href = `verein.html?club=${encodeURIComponent(id)}`;
-            };
-            clubListEl.appendChild(btn);
-        });
-
-        // Sparten-Blöcke mit je 3 Untermenüs (Mein Verein, Termine, Administration)
-        const divContainer = document.getElementById('sidebarDivisionMenus');
-        const renderDivisions = (rawDivs) => {
-            divContainer.innerHTML = '';
-            const divs = Object.entries(rawDivs || {}).map(([id, d]) => ({
-                id,
-                name: d?.name || id,
-                icon: d?.icon || '🏅'
-            }));
-            const list = divs.length ? divs : [{ id: 'hauptsparte', name: 'Hauptsparte', icon: '🏅' }];
-
-            list.forEach((div) => {
-                const block = document.createElement('div');
-                block.className = 'division-block';
-
-                const heading = document.createElement('div');
-                heading.className = 'division-heading';
-                heading.textContent = `${div.icon} ${div.name}`;
-                block.appendChild(heading);
-
-                const links = [
-                    { key: 'club', label: 'Mein Verein', adminOnly: false },
-                    { key: 'calendar', label: 'Termine', adminOnly: false },
-                    { key: 'admin', label: 'Administration', adminOnly: true }
-                ];
-
-                links.forEach((item) => {
-                    if (item.adminOnly && !isAdmin) return;
-                    const a = document.createElement('a');
-                    a.className = 'nav-item' + (
-                        window.location.pathname.endsWith('sparte.html') &&
-                        params.divisionId === div.id &&
-                        params.section === item.key ? ' active' : ''
-                    );
-                    a.href = `sparte.html?club=${encodeURIComponent(activeClubId)}&div=${encodeURIComponent(div.id)}&section=${item.key}`;
-                    a.textContent = item.label;
-                    block.appendChild(a);
-                });
-
-                divContainer.appendChild(block);
-            });
-        };
-
-        onValue(ref(db, `clubs/${activeClubId}/divisions`), (snap) => renderDivisions(snap.val() || {}));
-
-        await onReady({ user, clubId: activeClubId, clubName: activeClubName, clubData, role, isAdmin, params });
-    });
+export function buildClubUrl(clubId) {
+    const url = new URL('verein.html', window.location.href);
+    if (clubId) url.searchParams.set('club', clubId);
+    return url.toString();
 }
+
+export function normalizeDivisions(rawDivisions) {
+    if (!rawDivisions || typeof rawDivisions !== 'object') {
+        return [{ id: 'hauptsparte', name: 'Hauptsparte', icon: '🏅', description: '' }];
+    }
+    const list = Object.entries(rawDivisions).map(([id, val]) => ({
+        id,
+        name: val?.name || id,
+        icon: val?.icon || '🏅',
+        description: val?.description || ''
+    }));
+    return list.length ? list : [{ id: 'hauptsparte', name: 'Hauptsparte', icon: '🏅', description: '' }];
+}
+
+export async function kickToLogin(auth, notice, stopGuardFn = null) {
+    if (typeof stopGuardFn === 'function') stopGuardFn();
+    try { sessionStorage.setItem('authNotice', notice); } catch (_) {}
+    await signOut(auth).catch(() => {});
+    window.location.href = 'index.html';
+}
+
+export {
+    ref,
+    get,
+    set,
+    update,
+    remove,
+    onValue,
+    onAuthStateChanged,
+    signOut,
+    EmailAuthProvider,
+    reauthenticateWithCredential,
+    updatePassword
+};
