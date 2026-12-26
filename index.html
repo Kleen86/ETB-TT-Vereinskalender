@@ -511,7 +511,8 @@
     const ADMIN_DASH_FLAG = 'openAdminDash';
     const TARGET_PAGE = 'sparte.html';
     const SCOPE_STORAGE_KEY = 'teamplayActiveScope';
-    const DEFAULT_MEMBER_ROLE = 'reader'; // Leser: Freigabe durch Sparte, Rollenänderung zentral im Verein
+    const DEFAULT_MEMBER_ROLE = 'reader';
+    const VALID_ROLES = new Set(['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'editor', 'reader']);
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -567,6 +568,24 @@
     let allClubsForAdmin = [];
     let stopClubsListener = null;
 
+    async function safeGet(path, label) {
+        try {
+            return await get(ref(db, path));
+        } catch (err) {
+            console.error(`[DB GET ERROR] ${label} (${path}):`, err.code || err.message);
+            throw new Error(`${label} (${path}): ${err.code || err.message}`);
+        }
+    }
+
+    async function safeUpdate(path, payload, label) {
+        try {
+            await update(ref(db, path), payload);
+        } catch (err) {
+            console.error(`[DB UPDATE ERROR] ${label} (${path}):`, err.code || err.message);
+            throw new Error(`${label} (${path}): ${err.code || err.message}`);
+        }
+    }
+
     function normalizeScope(value, fallback = 'sparte') {
         const raw = String(value || '').trim().toLowerCase();
         if (raw === 'verwaltung' || raw === 'administration' || raw === 'admin' || raw === 'vorstand') {
@@ -580,7 +599,7 @@
 
     function normalizeRole(value, fallback = DEFAULT_MEMBER_ROLE) {
         const raw = String(value || '').trim().toLowerCase();
-        if (raw === 'admin' || raw === 'editor' || raw === 'reader') return raw;
+        if (VALID_ROLES.has(raw)) return raw;
         if (raw === 'leser') return 'reader';
         return fallback;
     }
@@ -673,7 +692,6 @@
         return base || 'verein';
     }
 
-    /* Entkoppeltes Plattform-Logo (nur platformConfig/logo) */
     function applyPlatformLogo(logoDataUrl) {
         const authImg = document.getElementById('authLogoImg');
         const authTxt = document.getElementById('authCrestText');
@@ -750,7 +768,6 @@
         }
     });
 
-    /* Suchfeld-Logik für vorhandene Vereine (ab 2 Buchstaben) */
     function renderClubSearchResults(query) {
         const q = (query || '').trim().toLowerCase();
         clubSearchResults.innerHTML = '';
@@ -826,14 +843,11 @@
 
         combined.sort((a, b) => a.name.localeCompare(b.name, 'de'));
         allClubsForAdmin = combined;
-
         clubsList = combined.filter(c => c.status === 'approved');
 
         if (prevSelected) {
             const stillExists = clubsList.find(c => c.id === prevSelected);
-            if (!stillExists) {
-                regExistingClub.value = '';
-            }
+            if (!stillExists) regExistingClub.value = '';
         } else if (regExistingClubSearch.value.trim()) {
             const typed = regExistingClubSearch.value.trim().toLowerCase();
             const exact = clubsList.find(c => c.name.toLowerCase() === typed);
@@ -898,7 +912,6 @@
         msgBox.className = 'msg';
     });
 
-    /* Passwort vergessen (Login) */
     document.getElementById('openResetModalBtn').addEventListener('click', () => {
         resetMsgBox.className = 'msg';
         const val = document.getElementById('loginEmail').value.trim();
@@ -923,7 +936,6 @@
         }
     });
 
-    /* System-Admin Login & Dashboard */
     openPlatformAdminBtn.addEventListener('click', async () => {
         if (auth.currentUser) {
             const adminSnap = await get(ref(db, `platformAdmins/${auth.currentUser.uid}`)).catch(() => null);
@@ -971,10 +983,10 @@
 
             let adminSnap;
             try {
-                adminSnap = await get(ref(db, `platformAdmins/${cred.user.uid}`));
+                adminSnap = await safeGet(`platformAdmins/${cred.user.uid}`, 'Admin-Check');
             } catch (dbErr) {
                 await signOut(auth);
-                showAdminLoginMsg(`Keine Admin-Leserechte (${dbErr.code || dbErr.message}).`, 'error');
+                showAdminLoginMsg(`Keine Admin-Leserechte (${dbErr.message}).`, 'error');
                 return;
             }
 
@@ -1209,7 +1221,7 @@
             sessionStorage.removeItem(ADMIN_DASH_FLAG);
         }
 
-        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uSnap = await safeGet(`users/${user.uid}`, 'Nutzerprofil lesen');
         const uData = uSnap.val() || {};
 
         let activeClubId = uData.clubId || '';
@@ -1228,7 +1240,7 @@
             return;
         }
 
-        const clubStatusSnap = await get(ref(db, `clubDirectory/${activeClubId}/status`)).catch(() => null);
+        const clubStatusSnap = await safeGet(`clubDirectory/${activeClubId}/status`, 'Vereinsstatus lesen').catch(() => null);
         const clubStatus = clubStatusSnap?.val() || clubsRaw[activeClubId]?.status || 'missing';
         if (clubStatus === 'missing') {
             await signOut(auth);
@@ -1274,12 +1286,12 @@
         const memberData = memberSnap?.val() || null;
         const membershipData = uData.memberships?.[activeClubId] || {};
 
-        let activeScope = normalizeScope(
+        const activeScope = normalizeScope(
             permData?.scope || permData?.department || memberData?.scope || memberData?.department || membershipData.scope || uData.scope,
             'sparte'
         );
         let activeRole = normalizeRole(
-            permData?.role || memberData?.role || membershipData.role || uData.role,
+            memberData?.role || permData?.role || membershipData.role || uData.role,
             DEFAULT_MEMBER_ROLE
         );
 
@@ -1304,10 +1316,10 @@
                     status: 'approved',
                     joinedAt: nowIso
                 }
-            });
+            }).catch((err) => console.warn('[Login bootstrap skipped]', err.code || err.message));
             activeRole = DEFAULT_MEMBER_ROLE;
         } else {
-            const entry = permData || memberData || {};
+            const entry = memberData || permData || {};
             const entryStatus = entry.status || 'approved';
 
             if (entryStatus === 'pending') {
@@ -1322,20 +1334,9 @@
                 loginBtn.disabled = false;
                 return;
             }
-
-            if (!permData) {
-                await set(permRef, buildPermissionRecord({
-                    email: user.email,
-                    role: activeRole,
-                    scope: activeScope,
-                    status: entryStatus,
-                    timestamp: entry.joinedAt || new Date().toISOString(),
-                    source: 'member-migration'
-                }));
-            }
         }
 
-        await update(ref(db, `users/${user.uid}`), {
+        await safeUpdate(`users/${user.uid}`, {
             email: user.email,
             clubId: activeClubId,
             clubName: activeClubName || activeClubId,
@@ -1353,7 +1354,7 @@
                 team: memberData?.team || membershipData.team || ''
             },
             bannedFromClub: null
-        });
+        }, 'Nutzerprofil aktualisieren');
 
         sessionStorage.setItem(SCOPE_STORAGE_KEY, activeScope);
         const targetUrl = new URL(TARGET_PAGE, window.location.href);
@@ -1409,7 +1410,7 @@
 
             let targetClubId = '';
             let targetClubName = '';
-            const assignedRole = DEFAULT_MEMBER_ROLE; // Immer Leser bis zur Freigabe / zentralen Rollenänderung
+            const assignedRole = DEFAULT_MEMBER_ROLE;
 
             if (isNewClub) {
                 targetClubName = document.getElementById('regNewClubName').value.trim();
@@ -1548,7 +1549,6 @@
                 source: 'member-register'
             });
 
-            // Zentral in permissions/{uid} erfassen + kompatibel in members/{uid} spiegeln
             await update(ref(db), {
                 [`clubs/${targetClubId}/permissions/${uid}`]: pendingPerm,
                 [`clubs/${targetClubId}/members/${uid}`]: {
