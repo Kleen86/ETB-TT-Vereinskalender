@@ -299,7 +299,7 @@
                     <input type="hidden" id="regExistingClub">
                     <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
-                <span class="hint">Du startest nach Freigabe in der gewählten Sparte/Ansicht mit der Rolle Leser.</span>
+                <span class="hint">Du startest nach Freigabe im gewählten Teilbereich mit der Rolle Leser.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
@@ -312,7 +312,7 @@
                     <option value="sparte">Sparte (Sportbetrieb &amp; Teams)</option>
                     <option value="verwaltung">Verwaltung (Vorstand &amp; Administration)</option>
                 </select>
-                <span class="hint" id="regScopeHint">Deine Anfrage landet dort zur Freigabe; Rollenänderungen erfolgen zentral über den Verein.</span>
+                <span class="hint" id="regScopeHint">Jeder Teilbereich hat eigene Rollen. Deine Anfrage landet im gewählten Bereich zur Freigabe.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -356,7 +356,7 @@
                 Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>, Rolle: <strong>Leser</strong>) wurde eingereicht und wartet auf Freigabe.
             </p>
             <p>
-                Die Freigabe erfolgt in der gewählten Sparte/Ansicht. Eine Änderung der Rolle wird anschließend zentral durch den Verein vorgenommen.
+                Die Freigabe erfolgt im gewählten Teilbereich. Rollen in anderen Bereichen (z. B. Verwaltung oder Kasse) werden unabhängig davon vergeben.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromMemberInfoBtn">Zurück zu Anmelden</button>
@@ -512,6 +512,7 @@
     const TARGET_PAGE = 'sparte.html';
     const SCOPE_STORAGE_KEY = 'teamplayActiveScope';
     const DEFAULT_MEMBER_ROLE = 'reader';
+    const SUB_SCOPES = ['sparte', 'verwaltung', 'kasse'];
     const VALID_ROLES = new Set(['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'editor', 'reader']);
 
     const app = initializeApp(firebaseConfig);
@@ -588,13 +589,16 @@
 
     function normalizeScope(value, fallback = 'sparte') {
         const raw = String(value || '').trim().toLowerCase();
-        if (raw === 'verwaltung' || raw === 'administration' || raw === 'admin' || raw === 'vorstand') {
+        if (raw === 'verwaltung' || raw === 'administration' || raw === 'vorstand') {
             return 'verwaltung';
+        }
+        if (raw === 'kasse' || raw === 'kassenwart' || raw === 'finanzen' || raw === 'cashbook') {
+            return 'kasse';
         }
         if (raw === 'sparte' || raw === 'sport' || raw === 'team' || raw === 'teams') {
             return 'sparte';
         }
-        return fallback === 'verwaltung' ? 'verwaltung' : 'sparte';
+        return SUB_SCOPES.includes(fallback) ? fallback : 'sparte';
     }
 
     function normalizeRole(value, fallback = DEFAULT_MEMBER_ROLE) {
@@ -605,23 +609,141 @@
     }
 
     function getScopeLabel(scope) {
-        return normalizeScope(scope) === 'verwaltung' ? 'Verwaltung' : 'Sparte';
+        const norm = normalizeScope(scope);
+        if (norm === 'verwaltung') return 'Verwaltung';
+        if (norm === 'kasse') return 'Kasse';
+        return 'Sparte';
     }
 
-    function buildPermissionRecord({ email, role, scope, status, timestamp, source }) {
+    function normalizeScopeRoleMap(rawMap, fallbackScope, fallbackRole) {
+        const baseRole = normalizeRole(fallbackRole, DEFAULT_MEMBER_ROLE);
+        const activeScope = normalizeScope(fallbackScope, 'sparte');
+        const out = {
+            sparte: DEFAULT_MEMBER_ROLE,
+            verwaltung: DEFAULT_MEMBER_ROLE,
+            kasse: DEFAULT_MEMBER_ROLE
+        };
+        if (rawMap && typeof rawMap === 'object') {
+            SUB_SCOPES.forEach((sc) => {
+                if (rawMap[sc]) out[sc] = normalizeRole(rawMap[sc], out[sc]);
+            });
+        }
+        if (!rawMap?.[activeScope]) {
+            out[activeScope] = baseRole;
+        }
+        return out;
+    }
+
+    function normalizeScopeStatusMap(rawMap, fallbackScope, fallbackStatus) {
+        const baseStatus = fallbackStatus || 'pending';
+        const activeScope = normalizeScope(fallbackScope, 'sparte');
+        const out = {
+            sparte: 'pending',
+            verwaltung: 'pending',
+            kasse: 'pending'
+        };
+        if (rawMap && typeof rawMap === 'object') {
+            SUB_SCOPES.forEach((sc) => {
+                if (rawMap[sc]) out[sc] = String(rawMap[sc]);
+            });
+        }
+        if (!rawMap?.[activeScope]) {
+            out[activeScope] = baseStatus;
+        }
+        return out;
+    }
+
+    function resolveRoleForScope(record, membershipRecord, userRecord, scope) {
+        const normScope = normalizeScope(scope, 'sparte');
+        return normalizeRole(
+            record?.scopes?.[normScope]?.role ||
+            record?.roles?.[normScope] ||
+            membershipRecord?.roles?.[normScope] ||
+            (normalizeScope(record?.scope, '') === normScope ? record?.role : '') ||
+            (normalizeScope(membershipRecord?.scope, '') === normScope ? membershipRecord?.role : '') ||
+            (normalizeScope(userRecord?.scope, '') === normScope ? userRecord?.role : ''),
+            DEFAULT_MEMBER_ROLE
+        );
+    }
+
+    function resolveStatusForScope(record, membershipRecord, scope) {
+        const normScope = normalizeScope(scope, 'sparte');
+        return (
+            record?.scopes?.[normScope]?.status ||
+            record?.statuses?.[normScope] ||
+            membershipRecord?.statuses?.[normScope] ||
+            record?.status ||
+            membershipRecord?.status ||
+            'approved'
+        );
+    }
+
+    function buildScopePermissionRecord({
+        email,
+        scope,
+        role,
+        status,
+        timestamp,
+        source,
+        existingRecord = null
+    }) {
         const normScope = normalizeScope(scope, 'sparte');
         const normRole = normalizeRole(role, DEFAULT_MEMBER_ROLE);
-        return {
-            email: email || '',
+        const normStatus = status || 'pending';
+        const nowIso = timestamp || new Date().toISOString();
+
+        const prevScopes = existingRecord?.scopes && typeof existingRecord.scopes === 'object'
+            ? existingRecord.scopes
+            : {};
+
+        const nextScopes = {
+            sparte: prevScopes.sparte || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
+            verwaltung: prevScopes.verwaltung || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
+            kasse: prevScopes.kasse || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso }
+        };
+
+        nextScopes[normScope] = {
             role: normRole,
-            roleManagedBy: 'club',
+            status: normStatus,
+            updatedAt: nowIso
+        };
+
+        const roles = normalizeScopeRoleMap(
+            {
+                ...(existingRecord?.roles || {}),
+                sparte: nextScopes.sparte.role,
+                verwaltung: nextScopes.verwaltung.role,
+                kasse: nextScopes.kasse.role
+            },
+            normScope,
+            normRole
+        );
+
+        const statuses = normalizeScopeStatusMap(
+            {
+                ...(existingRecord?.statuses || {}),
+                sparte: nextScopes.sparte.status,
+                verwaltung: nextScopes.verwaltung.status,
+                kasse: nextScopes.kasse.status
+            },
+            normScope,
+            normStatus
+        );
+
+        return {
+            email: email || existingRecord?.email || '',
+            role: normRole,
+            roles,
+            scopes: nextScopes,
+            statuses,
+            roleManagedBy: 'club-scopes',
             approvalScope: normScope,
             scope: normScope,
             department: normScope,
             area: normScope,
-            status: status || 'pending',
+            status: normStatus,
             source: source || 'index',
-            updatedAt: timestamp || new Date().toISOString()
+            updatedAt: nowIso
         };
     }
 
@@ -1051,20 +1173,40 @@
         if (status === 'approved' && club.ownerUid) {
             const ownerScope = normalizeScope(club.ownerScope, 'verwaltung');
             const nowIso = new Date().toISOString();
-            const permRecord = buildPermissionRecord({
+            const existingPermSnap = await get(ref(db, `clubs/${club.id}/permissions/${club.ownerUid}`)).catch(() => null);
+            const existingPerm = existingPermSnap?.val() || null;
+
+            const permRecord = buildScopePermissionRecord({
                 email: club.ownerEmail || '',
-                role: 'admin',
                 scope: ownerScope,
+                role: 'admin',
                 status: 'approved',
                 timestamp: nowIso,
-                source: 'platform-approve'
+                source: 'platform-approve',
+                existingRecord: existingPerm
             });
+
+            // Im anderen Teilbereich startet der Gründer mit Leser, falls dort noch nichts hinterlegt ist
+            const otherScope = ownerScope === 'verwaltung' ? 'sparte' : 'verwaltung';
+            if (!existingPerm?.scopes?.[otherScope]) {
+                permRecord.scopes[otherScope] = {
+                    role: DEFAULT_MEMBER_ROLE,
+                    status: 'approved',
+                    updatedAt: nowIso
+                };
+                permRecord.roles[otherScope] = DEFAULT_MEMBER_ROLE;
+                permRecord.statuses[otherScope] = 'approved';
+            }
+
             updates[`clubs/${club.id}/permissions/${club.ownerUid}`] = permRecord;
             updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = 'admin';
+            updates[`clubs/${club.id}/members/${club.ownerUid}/roles`] = permRecord.roles;
+            updates[`clubs/${club.id}/members/${club.ownerUid}/statuses`] = permRecord.statuses;
             updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = 'approved';
             updates[`clubs/${club.id}/members/${club.ownerUid}/scope`] = ownerScope;
             updates[`clubs/${club.id}/members/${club.ownerUid}/department`] = ownerScope;
             updates[`clubs/${club.id}/members/${club.ownerUid}/area`] = ownerScope;
+
             updates[`users/${club.ownerUid}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/role`] = 'admin';
@@ -1073,6 +1215,8 @@
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/memberships/${club.id}/role`] = 'admin';
+            updates[`users/${club.ownerUid}/memberships/${club.id}/roles`] = permRecord.roles;
+            updates[`users/${club.ownerUid}/memberships/${club.id}/statuses`] = permRecord.statuses;
             updates[`users/${club.ownerUid}/memberships/${club.id}/status`] = 'approved';
             updates[`users/${club.ownerUid}/memberships/${club.id}/scope`] = ownerScope;
             updates[`users/${club.ownerUid}/memberships/${club.id}/department`] = ownerScope;
@@ -1286,21 +1430,24 @@
         const memberData = memberSnap?.val() || null;
         const membershipData = uData.memberships?.[activeClubId] || {};
 
-        const activeScope = normalizeScope(
-            permData?.scope || permData?.department || memberData?.scope || memberData?.department || membershipData.scope || uData.scope,
+        const requestedScope = normalizeScope(
+            sessionStorage.getItem(SCOPE_STORAGE_KEY) ||
+            membershipData.scope ||
+            memberData?.scope ||
+            permData?.scope ||
+            uData.scope,
             'sparte'
         );
-        let activeRole = normalizeRole(
-            memberData?.role || permData?.role || membershipData.role || uData.role,
-            DEFAULT_MEMBER_ROLE
-        );
+
+        const activeScope = SUB_SCOPES.includes(requestedScope) ? requestedScope : 'sparte';
+        let activeRole = resolveRoleForScope(memberData || permData, membershipData, uData, activeScope);
 
         if (!permData && !memberData) {
             const nowIso = new Date().toISOString();
-            const initialPerm = buildPermissionRecord({
+            const initialPerm = buildScopePermissionRecord({
                 email: user.email,
-                role: DEFAULT_MEMBER_ROLE,
                 scope: activeScope,
+                role: DEFAULT_MEMBER_ROLE,
                 status: 'approved',
                 timestamp: nowIso,
                 source: 'login-bootstrap'
@@ -1310,6 +1457,8 @@
                 [`clubs/${activeClubId}/members/${user.uid}`]: {
                     email: user.email,
                     role: DEFAULT_MEMBER_ROLE,
+                    roles: initialPerm.roles,
+                    statuses: initialPerm.statuses,
                     scope: activeScope,
                     department: activeScope,
                     area: activeScope,
@@ -1320,21 +1469,43 @@
             activeRole = DEFAULT_MEMBER_ROLE;
         } else {
             const entry = memberData || permData || {};
-            const entryStatus = entry.status || 'approved';
+            const scopeStatus = resolveStatusForScope(entry, membershipData, activeScope);
 
-            if (entryStatus === 'pending') {
+            if (scopeStatus === 'pending') {
                 await signOut(auth);
-                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}, Rolle: Leser) wartet noch auf Freigabe in der Sparte.`, 'error');
+                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}, Rolle: Leser) wartet noch auf Freigabe.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
-            if (entryStatus === 'rejected') {
+            if (scopeStatus === 'rejected') {
                 await signOut(auth);
-                showMsg(`Deine Zugangsanfrage für „${activeClubName || activeClubId}“ wurde abgelehnt.`, 'error');
+                showMsg(`Deine Zugangsanfrage für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}) wurde abgelehnt.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
         }
+
+        const mergedRoles = normalizeScopeRoleMap(
+            {
+                ...(permData?.roles || {}),
+                ...(memberData?.roles || {}),
+                ...(membershipData?.roles || {}),
+                [activeScope]: activeRole
+            },
+            activeScope,
+            activeRole
+        );
+
+        const mergedStatuses = normalizeScopeStatusMap(
+            {
+                ...(permData?.statuses || {}),
+                ...(memberData?.statuses || {}),
+                ...(membershipData?.statuses || {}),
+                [activeScope]: 'approved'
+            },
+            activeScope,
+            'approved'
+        );
 
         await safeUpdate(`users/${user.uid}`, {
             email: user.email,
@@ -1347,6 +1518,8 @@
                 clubId: activeClubId,
                 clubName: activeClubName || activeClubId,
                 role: activeRole,
+                roles: mergedRoles,
+                statuses: mergedStatuses,
                 scope: activeScope,
                 department: activeScope,
                 area: activeScope,
@@ -1443,10 +1616,10 @@
             const nowIso = new Date().toISOString();
 
             if (isNewClub) {
-                const ownerPerm = buildPermissionRecord({
+                const ownerPerm = buildScopePermissionRecord({
                     email,
-                    role: 'admin',
                     scope: selectedScope,
+                    role: 'admin',
                     status: 'pending',
                     timestamp: nowIso,
                     source: 'club-create'
@@ -1476,6 +1649,8 @@
                     [`clubs/${targetClubId}/members/${uid}`]: {
                         email,
                         role: 'admin',
+                        roles: ownerPerm.roles,
+                        statuses: ownerPerm.statuses,
                         scope: selectedScope,
                         department: selectedScope,
                         area: selectedScope,
@@ -1487,6 +1662,17 @@
                 if (isExistingAccount) {
                     const existingUserSnap = await get(ref(db, `users/${uid}`));
                     const existingUser = existingUserSnap.val() || {};
+                    const prevMembership = existingUser.memberships?.[targetClubId] || {};
+                    const mergedRoles = normalizeScopeRoleMap(
+                        { ...(prevMembership.roles || {}), [selectedScope]: 'admin' },
+                        selectedScope,
+                        'admin'
+                    );
+                    const mergedStatuses = normalizeScopeStatusMap(
+                        { ...(prevMembership.statuses || {}), [selectedScope]: 'pending' },
+                        selectedScope,
+                        'pending'
+                    );
                     await update(ref(db, `users/${uid}`), {
                         email,
                         scope: existingUser.scope || selectedScope,
@@ -1495,11 +1681,13 @@
                             clubId: targetClubId,
                             clubName: targetClubName,
                             role: 'admin',
+                            roles: mergedRoles,
+                            statuses: mergedStatuses,
                             scope: selectedScope,
                             department: selectedScope,
                             area: selectedScope,
                             status: 'pending',
-                            team: ''
+                            team: prevMembership.team || ''
                         }
                     });
                 } else {
@@ -1515,6 +1703,8 @@
                                 clubId: targetClubId,
                                 clubName: targetClubName,
                                 role: 'admin',
+                                roles: ownerPerm.roles,
+                                statuses: ownerPerm.statuses,
                                 scope: selectedScope,
                                 department: selectedScope,
                                 area: selectedScope,
@@ -1540,20 +1730,26 @@
                 throw new Error(`Dein Zugang für „${targetClubName}“ wurde gesperrt.`);
             }
 
-            const pendingPerm = buildPermissionRecord({
+            const existingPermSnap = await get(ref(db, `clubs/${targetClubId}/permissions/${uid}`)).catch(() => null);
+            const existingPerm = existingPermSnap?.val() || null;
+
+            const pendingPerm = buildScopePermissionRecord({
                 email,
-                role: assignedRole,
                 scope: selectedScope,
+                role: assignedRole,
                 status: 'pending',
                 timestamp: nowIso,
-                source: 'member-register'
+                source: 'member-register',
+                existingRecord: existingPerm
             });
 
             await update(ref(db), {
                 [`clubs/${targetClubId}/permissions/${uid}`]: pendingPerm,
                 [`clubs/${targetClubId}/members/${uid}`]: {
                     email,
-                    role: assignedRole,
+                    role: pendingPerm.roles[selectedScope],
+                    roles: pendingPerm.roles,
+                    statuses: pendingPerm.statuses,
                     scope: selectedScope,
                     department: selectedScope,
                     area: selectedScope,
@@ -1565,6 +1761,17 @@
             if (isExistingAccount) {
                 const existingUserSnap = await get(ref(db, `users/${uid}`));
                 const existingUser = existingUserSnap.val() || {};
+                const prevMembership = existingUser.memberships?.[targetClubId] || {};
+                const mergedRoles = normalizeScopeRoleMap(
+                    { ...(prevMembership.roles || {}), ...pendingPerm.roles },
+                    selectedScope,
+                    assignedRole
+                );
+                const mergedStatuses = normalizeScopeStatusMap(
+                    { ...(prevMembership.statuses || {}), ...pendingPerm.statuses },
+                    selectedScope,
+                    'pending'
+                );
                 await update(ref(db, `users/${uid}`), {
                     email,
                     clubId: existingUser.clubId || targetClubId,
@@ -1575,12 +1782,14 @@
                     [`memberships/${targetClubId}`]: {
                         clubId: targetClubId,
                         clubName: targetClubName,
-                        role: assignedRole,
+                        role: mergedRoles[selectedScope],
+                        roles: mergedRoles,
+                        statuses: mergedStatuses,
                         scope: selectedScope,
                         department: selectedScope,
                         area: selectedScope,
                         status: 'pending',
-                        team: ''
+                        team: prevMembership.team || ''
                     }
                 });
             } else {
@@ -1596,6 +1805,8 @@
                             clubId: targetClubId,
                             clubName: targetClubName,
                             role: assignedRole,
+                            roles: pendingPerm.roles,
+                            statuses: pendingPerm.statuses,
                             scope: selectedScope,
                             department: selectedScope,
                             area: selectedScope,
