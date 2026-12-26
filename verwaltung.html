@@ -73,58 +73,65 @@
             justify-content: space-between;
             gap: 0.75rem;
             flex-wrap: wrap;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.65rem;
         }
         .cashbook-filter-bar {
             display: flex;
-            align-items: flex-end;
-            gap: 0.65rem;
+            align-items: center;
+            gap: 0.5rem;
             flex-wrap: wrap;
-            padding: 0.65rem 0.75rem;
-            border-radius: 10px;
+            padding: 0.35rem 0.55rem;
+            border-radius: 8px;
             background: var(--crest-soft, #eef4fa);
             border: 1px solid var(--crest-border, #c6d8ec);
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.6rem;
         }
         .cashbook-filter-field {
             display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
+            align-items: center;
+            gap: 0.3rem;
         }
         .cashbook-filter-field label {
-            font-size: 0.76rem;
+            font-size: 0.72rem;
             font-weight: 700;
             color: var(--crest-dark, #08437d);
         }
         .cashbook-filter-field input[type="date"] {
-            padding: 0.42rem 0.55rem;
+            width: 112px;
+            padding: 0.2rem 0.35rem;
             border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 8px;
+            border-radius: 6px;
             background: #fff;
-            font-size: 0.85rem;
+            font-size: 0.76rem;
+        }
+        .cashbook-filter-bar .btn {
+            padding: 0.22rem 0.5rem;
+            font-size: 0.76rem;
         }
         .cashbook-summary {
             display: flex;
-            gap: 0.75rem;
+            gap: 0.5rem;
             flex-wrap: wrap;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.65rem;
         }
         .cashbook-kpi {
             background: var(--crest-soft, #eef4fa);
             border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 10px;
-            padding: 0.55rem 0.8rem;
-            min-width: 170px;
+            border-radius: 8px;
+            padding: 0.3rem 0.55rem;
+            min-width: 95px;
         }
         .cashbook-kpi-label {
-            font-size: 0.75rem;
+            font-size: 0.68rem;
             color: var(--text-muted, #64748b);
+            line-height: 1.1;
         }
         .cashbook-kpi-value {
-            font-size: 1.05rem;
+            font-size: 0.88rem;
             font-weight: 700;
             color: var(--crest-dark, #08437d);
-            margin-top: 0.1rem;
+            margin-top: 0.08rem;
+            line-height: 1.15;
         }
         .cashbook-table {
             width: 100%;
@@ -546,24 +553,24 @@
 
                 <div class="cashbook-filter-bar" aria-label="Zeitliche Abgrenzung">
                     <div class="cashbook-filter-field">
-                        <label for="cbFilterFrom">Von (inklusive)</label>
+                        <label for="cbFilterFrom">Von</label>
                         <input type="date" id="cbFilterFrom">
                     </div>
                     <div class="cashbook-filter-field">
-                        <label for="cbFilterTo">Bis (inklusive)</label>
+                        <label for="cbFilterTo">Bis</label>
                         <input type="date" id="cbFilterTo">
                     </div>
                     <button type="button" class="btn" id="cbResetFilterBtn">Alle Zeiträume</button>
-                    <div id="cbFilterStatus" style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;"></div>
+                    <div id="cbFilterStatus" style="font-size:0.76rem; color:var(--text-muted); margin-left:auto;"></div>
                 </div>
 
                 <div class="cashbook-summary">
                     <div class="cashbook-kpi">
-                        <div class="cashbook-kpi-label">Buchungen (gefiltert)</div>
+                        <div class="cashbook-kpi-label">Buchungen</div>
                         <div class="cashbook-kpi-value" id="cashbookCount">0</div>
                     </div>
                     <div class="cashbook-kpi">
-                        <div class="cashbook-kpi-label">Gesamtsumme (gefiltert)</div>
+                        <div class="cashbook-kpi-label">Gesamtsumme</div>
                         <div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div>
                     </div>
                 </div>
@@ -1041,7 +1048,7 @@
                         : effFrom
                             ? `ab ${formatDateDe(effFrom)}`
                             : `bis ${formatDateDe(effTo)}`;
-                cbFilterStatus.textContent = `${sorted.length} von ${cashbookEntries.length} (${rangeText}${swapped ? ", Grenzen getauscht" : ""})`;
+                cbFilterStatus.textContent = `${sorted.length} von ${cashbookEntries.length} · ${rangeText}${swapped ? " · Grenzen getauscht" : ""}`;
             }
         }
 
