@@ -65,6 +65,189 @@
             gap: 0.6rem;
             flex-wrap: wrap;
         }
+
+        /* Kassenbuch */
+        .cashbook-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+        }
+        .cashbook-summary {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+        }
+        .cashbook-kpi {
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 10px;
+            padding: 0.55rem 0.8rem;
+            min-width: 160px;
+        }
+        .cashbook-kpi-label {
+            font-size: 0.75rem;
+            color: var(--text-muted, #64748b);
+        }
+        .cashbook-kpi-value {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--crest-dark, #08437d);
+            margin-top: 0.1rem;
+        }
+        .cashbook-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+        .cashbook-table th,
+        .cashbook-table td {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            padding: 0.5rem 0.65rem;
+            vertical-align: middle;
+        }
+        .cashbook-table thead th {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            text-align: left;
+            white-space: nowrap;
+        }
+        .cashbook-table th.num,
+        .cashbook-table td.num {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .cashbook-table th.center,
+        .cashbook-table td.center {
+            text-align: center;
+            white-space: nowrap;
+        }
+        .doc-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 7px;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            background: #fff;
+            color: var(--crest-dark, #08437d);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .doc-icon-btn:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .doc-icon-btn.pdf {
+            color: #b91c1c;
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+        .doc-icon-btn.pdf:hover {
+            background: #fee2e2;
+        }
+
+        /* Modal Backdrop & Dialog */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 2000;
+        }
+        .modal-backdrop.hidden {
+            display: none;
+        }
+        .modal-card {
+            width: 100%;
+            max-width: 540px;
+            max-height: 90vh;
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-card.wide {
+            max-width: 900px;
+            height: 85vh;
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.85rem 1.1rem;
+            background: var(--crest-soft, #eef4fa);
+            border-bottom: 1px solid var(--crest-border, #c6d8ec);
+        }
+        .modal-header h3 {
+            margin: 0;
+            font-size: 1rem;
+            color: var(--crest-dark, #08437d);
+        }
+        .modal-body {
+            padding: 1rem 1.1rem;
+            overflow: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .modal-footer {
+            padding: 0.75rem 1.1rem;
+            border-top: 1px solid var(--crest-border, #c6d8ec);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.5rem;
+            background: #f8fafc;
+        }
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+        @media (max-width: 600px) {
+            .form-grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+        .doc-drop-box {
+            border: 1.5px dashed var(--crest-border, #94a3b8);
+            border-radius: 10px;
+            padding: 0.85rem;
+            background: var(--crest-soft, #eef4fa);
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        .doc-preview-frame {
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #f1f5f9;
+        }
+        .doc-preview-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            margin: auto;
+            display: block;
+            border-radius: 8px;
+        }
     </style>
 </head>
 <body>
@@ -323,12 +506,100 @@
 
         <section id="tabPanelKassenbuch" class="hidden">
             <div class="panel-card">
-                <h2>Kassenbuch</h2>
-                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Kassenbuch</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Buchungen erfassen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openCashbookModalBtn">+ Kassenbuchung anlegen</button>
+                </div>
+
+                <div class="cashbook-summary">
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Buchungen</div>
+                        <div class="cashbook-kpi-value" id="cashbookCount">0</div>
+                    </div>
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Gesamtsumme</div>
+                        <div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div>
+                    </div>
+                </div>
+
+                <div class="profile-feedback" id="cashbookFeedback"></div>
+
+                <div class="table-wrap">
+                    <table class="cashbook-table" id="cashbookTable">
+                        <thead>
+                            <tr>
+                                <th>Bezeichnung</th>
+                                <th>Rechnungsdatum</th>
+                                <th class="num">Betrag (€)</th>
+                                <th class="center">Dokument</th>
+                                <th class="center">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cashbookTableBody"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
     </div>
 </main>
+
+<!-- Modal: Kassenbuchung anlegen -->
+<div class="modal-backdrop hidden" id="cashbookModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cashbookModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="cashbookModalTitle">Kassenbuchung anlegen</h3>
+            <button type="button" class="btn" id="closeCashbookModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="cashbookForm" class="modal-body">
+            <div class="field-group">
+                <label for="cbDescription">Bezeichnung der Buchung</label>
+                <input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="cbDate">Datum der Rechnung</label>
+                    <input type="date" id="cbDate" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="cbAmount">Rechnungsbetrag (€)</label>
+                    <input type="number" id="cbAmount" step="0.01" placeholder="z. B. -129.90 oder 250.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+
+            <div class="doc-drop-box">
+                <label for="cbDocInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Dokumentenablage (PDF / Bild)</label>
+                <input type="file" id="cbDocInput" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx">
+                <div id="cbDocInfo" style="font-size:0.8rem; color:var(--text-muted);">Kein Dokument ausgewählt.</div>
+            </div>
+
+            <div class="profile-feedback" id="cbFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelCashbookModalBtn">Abbrechen</button>
+            <button type="submit" form="cashbookForm" class="btn btn-primary" id="saveCashbookEntryBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Dokumentenansicht (wie bei Dokumenten) -->
+<div class="modal-backdrop hidden" id="docViewerBackdrop" role="dialog" aria-modal="true" aria-labelledby="docViewerTitle">
+    <div class="modal-card wide">
+        <div class="modal-header">
+            <h3 id="docViewerTitle">Dokumentenansicht</h3>
+            <div style="display:flex; gap:0.45rem; align-items:center;">
+                <a class="btn" id="docDownloadLink" download style="text-decoration:none; font-size:0.82rem;">Download</a>
+                <button type="button" class="btn" id="closeDocViewerBtn" style="padding:0.2rem 0.5rem;">✕</button>
+            </div>
+        </div>
+        <div class="modal-body" id="docViewerBody"></div>
+    </div>
+</div>
 
 <script type="module">
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -410,6 +681,8 @@
         isVirtualAdmin: true
     };
 
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024; // 2 MB für Data-URL Vorschau in RTDB
+
     let currentUser = null;
     let clubId = null;
     let clubName = "Verein";
@@ -421,6 +694,9 @@
     let bannedUsersMap = {};
     let roleMatrixState = cloneDefaultRoleMatrix();
     let roleMatrixRef = null;
+    let cashbookRef = null;
+    let cashbookEntries = [];
+    let pendingDocPayload = null;
     let departments = [];
     let rawDepartmentsMap = {};
     let teams = [];
@@ -455,6 +731,290 @@
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    function canEditCashbook() {
+        return currentRole === "admin" || currentRole === "kassenwart";
+    }
+
+    function formatEur(val) {
+        const num = Number(val) || 0;
+        return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(num);
+    }
+
+    function formatDateDe(isoDate) {
+        if (!isoDate) return "–";
+        const parts = String(isoDate).split("-");
+        if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        return isoDate;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    /* --- KASSENBUCH --- */
+    const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop");
+    const cashbookForm = document.getElementById("cashbookForm");
+    const cbDocInput = document.getElementById("cbDocInput");
+    const cbDocInfo = document.getElementById("cbDocInfo");
+
+    function openCashbookModal() {
+        if (!canEditCashbook()) {
+            setFeedback("cashbookFeedback", "Keine Berechtigung zum Anlegen von Kassenbuchungen.", true);
+            return;
+        }
+        pendingDocPayload = null;
+        cashbookForm.reset();
+        document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10);
+        cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+        setFeedback("cbFormFeedback", "");
+        cashbookModalBackdrop.classList.remove("hidden");
+        document.getElementById("cbDescription").focus();
+    }
+
+    function closeCashbookModal() {
+        cashbookModalBackdrop.classList.add("hidden");
+        pendingDocPayload = null;
+        cashbookForm.reset();
+    }
+
+    document.getElementById("openCashbookModalBtn").addEventListener("click", openCashbookModal);
+    document.getElementById("closeCashbookModalBtn").addEventListener("click", closeCashbookModal);
+    document.getElementById("cancelCashbookModalBtn").addEventListener("click", closeCashbookModal);
+
+    cbDocInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            pendingDocPayload = null;
+            cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+            return;
+        }
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        const isImage = file.type.startsWith("image/");
+
+        if ((isPdf || isImage) && file.size <= MAX_INLINE_DOC_BYTES) {
+            const reader = new FileReader();
+            reader.onload = () => {
+                pendingDocPayload = {
+                    name: file.name,
+                    mimeType: file.type || (isPdf ? "application/pdf" : "application/octet-stream"),
+                    size: file.size,
+                    isPdf,
+                    isImage,
+                    dataUrl: reader.result
+                };
+                cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            pendingDocPayload = {
+                name: file.name,
+                mimeType: file.type || "application/octet-stream",
+                size: file.size,
+                isPdf,
+                isImage,
+                dataUrl: ""
+            };
+            cbDocInfo.textContent =
+                `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB) – ` +
+                ((isPdf || isImage) ? "zu groß für Inline-Vorschau, Metadaten werden gespeichert." : "nur Metadaten gespeichert.");
+        }
+    });
+
+    cashbookForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!canEditCashbook() || !clubId || !cashbookRef) {
+            setFeedback("cbFormFeedback", "Fehlende Berechtigung oder Vereinszuordnung.", true);
+            return;
+        }
+
+        const description = document.getElementById("cbDescription").value.trim();
+        const invoiceDate = document.getElementById("cbDate").value;
+        const amount = Number(document.getElementById("cbAmount").value);
+
+        if (!description || !invoiceDate || Number.isNaN(amount)) {
+            setFeedback("cbFormFeedback", "Bitte Bezeichnung, Datum und Betrag vollständig ausfüllen.", true);
+            return;
+        }
+
+        const saveBtn = document.getElementById("saveCashbookEntryBtn");
+        saveBtn.disabled = true;
+        setFeedback("cbFormFeedback", "Speichere Buchung …");
+
+        try {
+            const newRef = push(cashbookRef);
+            await set(newRef, {
+                id: newRef.key,
+                description,
+                invoiceDate,
+                amount,
+                document: pendingDocPayload || null,
+                createdAt: new Date().toISOString(),
+                createdByUid: currentUser?.uid || "",
+                createdByEmail: currentUser?.email || ""
+            });
+            closeCashbookModal();
+            setFeedback("cashbookFeedback", `Buchung „${description}“ gespeichert.`);
+        } catch (err) {
+            console.error("Cashbook save error:", err);
+            setFeedback("cbFormFeedback", `Speichern fehlgeschlagen (${err?.code || err?.message || "Firebase-Regeln prüfen"})`, true);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    /* --- DOKUMENTEN-VIEWER (wie bei Dokumenten) --- */
+    const docViewerBackdrop = document.getElementById("docViewerBackdrop");
+    const docViewerTitle = document.getElementById("docViewerTitle");
+    const docViewerBody = document.getElementById("docViewerBody");
+    const docDownloadLink = document.getElementById("docDownloadLink");
+
+    function openDocumentViewer(entry) {
+        const doc = entry?.document;
+        if (!doc) return;
+
+        docViewerTitle.textContent = doc.name || `Beleg – ${entry.description || "Buchung"}`;
+        docViewerBody.innerHTML = "";
+
+        if (doc.dataUrl) {
+            docDownloadLink.href = doc.dataUrl;
+            docDownloadLink.download = doc.name || "beleg";
+            docDownloadLink.classList.remove("hidden");
+
+            if (doc.isPdf || doc.mimeType === "application/pdf") {
+                const iframe = document.createElement("iframe");
+                iframe.className = "doc-preview-frame";
+                iframe.src = doc.dataUrl;
+                iframe.title = doc.name || "PDF-Dokument";
+                docViewerBody.appendChild(iframe);
+            } else if (doc.isImage || String(doc.mimeType || "").startsWith("image/")) {
+                const img = document.createElement("img");
+                img.className = "doc-preview-img";
+                img.src = doc.dataUrl;
+                img.alt = doc.name || "Dokument";
+                docViewerBody.appendChild(img);
+            } else {
+                const box = document.createElement("div");
+                box.style.padding = "1rem";
+                box.innerHTML = `<p>Für den Dateityp <strong>${escapeHtml(doc.mimeType || "unbekannt")}</strong> steht keine Inline-Vorschau zur Verfügung. Nutze den Download-Button oben.</p>`;
+                docViewerBody.appendChild(box);
+            }
+        } else {
+            docDownloadLink.removeAttribute("href");
+            docDownloadLink.classList.add("hidden");
+            const box = document.createElement("div");
+            box.style.padding = "1rem";
+            const sizeKb = doc.size ? `${(doc.size / 1024).toFixed(1)} KB` : "unbekannt";
+            box.innerHTML = `
+                <p><strong>${escapeHtml(doc.name || "Dokument")}</strong> (${sizeKb})</p>
+                <p style="color:var(--text-muted);">Für diesen Eintrag ist keine eingebettete Vorschau hinterlegt.</p>
+            `;
+            docViewerBody.appendChild(box);
+        }
+
+        docViewerBackdrop.classList.remove("hidden");
+    }
+
+    document.getElementById("closeDocViewerBtn").addEventListener("click", () => {
+        docViewerBackdrop.classList.add("hidden");
+        docViewerBody.innerHTML = "";
+    });
+    docViewerBackdrop.addEventListener("click", (e) => {
+        if (e.target === docViewerBackdrop) {
+            docViewerBackdrop.classList.add("hidden");
+            docViewerBody.innerHTML = "";
+        }
+    });
+
+    function renderCashbook() {
+        const tbody = document.getElementById("cashbookTableBody");
+        const countEl = document.getElementById("cashbookCount");
+        const totalEl = document.getElementById("cashbookTotal");
+        const openBtn = document.getElementById("openCashbookModalBtn");
+
+        if (openBtn) openBtn.disabled = !canEditCashbook();
+        if (!tbody) return;
+
+        const sorted = [...cashbookEntries].sort((a, b) =>
+            String(b.invoiceDate || "").localeCompare(String(a.invoiceDate || ""))
+        );
+
+        const total = sorted.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+        if (countEl) countEl.textContent = String(sorted.length);
+        if (totalEl) totalEl.textContent = formatEur(total);
+
+        tbody.innerHTML = "";
+        if (!sorted.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 5;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Noch keine Kassenbuchungen vorhanden.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        sorted.forEach((entry) => {
+            const tr = document.createElement("tr");
+
+            const tdDesc = document.createElement("td");
+            tdDesc.textContent = entry.description || "–";
+
+            const tdDate = document.createElement("td");
+            tdDate.textContent = formatDateDe(entry.invoiceDate);
+
+            const tdAmount = document.createElement("td");
+            tdAmount.className = "num";
+            const amt = Number(entry.amount) || 0;
+            tdAmount.textContent = formatEur(amt);
+            tdAmount.style.color = amt < 0 ? "#b91c1c" : "#15803d";
+            tdAmount.style.fontWeight = "600";
+
+            const tdDoc = document.createElement("td");
+            tdDoc.className = "center";
+            if (entry.document) {
+                const isPdf = entry.document.isPdf || String(entry.document.mimeType || "").includes("pdf");
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "doc-icon-btn" + (isPdf ? " pdf" : "");
+                btn.title = `Dokument öffnen: ${entry.document.name || "Beleg"}`;
+                btn.innerHTML = isPdf ? "📄 PDF" : "📎 Beleg";
+                btn.addEventListener("click", () => openDocumentViewer(entry));
+                tdDoc.appendChild(btn);
+            } else {
+                tdDoc.textContent = "–";
+                tdDoc.style.color = "var(--text-muted)";
+            }
+
+            const tdAction = document.createElement("td");
+            tdAction.className = "center";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Buchung löschen";
+            delBtn.disabled = !canEditCashbook();
+            delBtn.addEventListener("click", async () => {
+                if (!canEditCashbook() || !clubId || !entry.id) return;
+                if (!confirm(`Buchung „${entry.description || "Eintrag"}“ wirklich löschen?`)) return;
+                try {
+                    await remove(ref(db, `clubs/${clubId}/cashbook/${entry.id}`));
+                    setFeedback("cashbookFeedback", "Buchung gelöscht.");
+                } catch (err) {
+                    setFeedback("cashbookFeedback", `Löschen fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+                }
+            });
+            tdAction.appendChild(delBtn);
+
+            tr.append(tdDesc, tdDate, tdAmount, tdDoc, tdAction);
+            tbody.appendChild(tr);
+        });
+    }
 
     function cloneDefaultRoleMatrix() {
         const copy = {};
@@ -644,6 +1204,8 @@
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
             renderRolePermissionsMatrix();
+        } else if (safeTab === "kassenbuch") {
+            renderCashbook();
         }
     }
 
@@ -681,6 +1243,7 @@
         document.getElementById("addScheduleBtn").disabled = !isAdmin;
 
         renderRolePermissionsMatrix();
+        renderCashbook();
     }
 
     document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
@@ -2028,6 +2591,7 @@
         joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
         roleMatrixRef = ref(db, `clubs/${clubId}/rolePermissionsMatrix`);
+        cashbookRef = ref(db, `clubs/${clubId}/cashbook`);
 
         onValue(refs.themeRef, (snap) => {
             const t = snap.val() || "blue";
@@ -2052,6 +2616,12 @@
             const data = snap.val();
             trainingSchedules = data ? Object.values(data) : [];
             renderTrainingSchedules();
+        });
+
+        onValue(cashbookRef, (snap) => {
+            const raw = snap.val() || {};
+            cashbookEntries = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            renderCashbook();
         });
 
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
