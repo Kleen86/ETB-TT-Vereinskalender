@@ -307,6 +307,14 @@
                 <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert. Mit bestehendem Konto wird der Verein Ihrem Account zugeordnet.</span>
             </div>
             <div class="form-group">
+                <label for="regScope">Bereich / Ansicht</label>
+                <select id="regScope" required>
+                    <option value="sparte">Sparte (Sportbetrieb &amp; Teams)</option>
+                    <option value="verwaltung">Verwaltung (Vorstand &amp; Administration)</option>
+                </select>
+                <span class="hint" id="regScopeHint">Legt fest, in welcher Ansicht deine Registrierung zugeordnet und geöffnet wird.</span>
+            </div>
+            <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
                 <input type="email" id="regEmail" required autocomplete="email">
             </div>
@@ -328,7 +336,7 @@
         </h2>
         <div class="info-box">
             <p>
-                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> wurde erfolgreich angelegt und wartet nun auf die Prüfung.
+                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> (<span id="pendingClubScopeDisplay">Verwaltung</span>) wurde erfolgreich angelegt und wartet nun auf die Prüfung.
             </p>
             <p>
                 Der Admin muss den Zugang zu einem neuen Verein erst freigeben, bevor er genutzt werden kann. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
@@ -345,7 +353,7 @@
         </h2>
         <div class="info-box">
             <p>
-                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> wurde erfolgreich eingereicht und wartet nun auf die Prüfung.
+                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>) wurde erfolgreich eingereicht und wartet nun auf die Prüfung.
             </p>
             <p>
                 Ein Admin des Vereins muss deinen Zugang erst freigeben, bevor du den Bereich nutzen kannst. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
@@ -502,6 +510,7 @@
 
     const ADMIN_DASH_FLAG = 'openAdminDash';
     const TARGET_PAGE = 'sparte.html';
+    const SCOPE_STORAGE_KEY = 'teamplayActiveScope';
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -510,10 +519,12 @@
     const authMainView = document.getElementById('authMainView');
     const clubPendingInfoView = document.getElementById('clubPendingInfoView');
     const pendingClubNameDisplay = document.getElementById('pendingClubNameDisplay');
+    const pendingClubScopeDisplay = document.getElementById('pendingClubScopeDisplay');
     const backToLoginFromInfoBtn = document.getElementById('backToLoginFromInfoBtn');
 
     const memberPendingInfoView = document.getElementById('memberPendingInfoView');
     const pendingMemberClubNameDisplay = document.getElementById('pendingMemberClubNameDisplay');
+    const pendingMemberScopeDisplay = document.getElementById('pendingMemberScopeDisplay');
     const backToLoginFromMemberInfoBtn = document.getElementById('backToLoginFromMemberInfoBtn');
 
     const tabLogin = document.getElementById('tabLogin');
@@ -526,6 +537,7 @@
     const regClubMode = document.getElementById('regClubMode');
     const existingClubGroup = document.getElementById('existingClubGroup');
     const newClubGroup = document.getElementById('newClubGroup');
+    const regScope = document.getElementById('regScope');
     const regExistingClub = document.getElementById('regExistingClub');
     const regExistingClubSearch = document.getElementById('regExistingClubSearch');
     const clubSearchResults = document.getElementById('clubSearchResults');
@@ -553,6 +565,21 @@
     let clubsList = [];
     let allClubsForAdmin = [];
     let stopClubsListener = null;
+
+    function normalizeScope(value, fallback = 'sparte') {
+        const raw = String(value || '').trim().toLowerCase();
+        if (raw === 'verwaltung' || raw === 'administration' || raw === 'admin' || raw === 'vorstand') {
+            return 'verwaltung';
+        }
+        if (raw === 'sparte' || raw === 'sport' || raw === 'team' || raw === 'teams') {
+            return 'sparte';
+        }
+        return fallback === 'verwaltung' ? 'verwaltung' : 'sparte';
+    }
+
+    function getScopeLabel(scope) {
+        return normalizeScope(scope) === 'verwaltung' ? 'Verwaltung' : 'Sparte';
+    }
 
     function showMsg(text, type = 'error') {
         msgBox.textContent = text;
@@ -585,15 +612,17 @@
         msgBox.className = 'msg';
     }
 
-    function showPendingClubInfoPage(clubName) {
+    function showPendingClubInfoPage(clubName, scope = 'verwaltung') {
         pendingClubNameDisplay.textContent = clubName || 'Neuer Verein';
+        pendingClubScopeDisplay.textContent = getScopeLabel(scope);
         authMainView.style.display = 'none';
         memberPendingInfoView.classList.remove('active');
         clubPendingInfoView.classList.add('active');
     }
 
-    function showPendingMemberInfoPage(clubName) {
+    function showPendingMemberInfoPage(clubName, scope = 'sparte') {
         pendingMemberClubNameDisplay.textContent = clubName || 'diesen Verein';
+        pendingMemberScopeDisplay.textContent = getScopeLabel(scope);
         authMainView.style.display = 'none';
         clubPendingInfoView.classList.remove('active');
         memberPendingInfoView.classList.add('active');
@@ -762,8 +791,12 @@
             const status = full.status || dir.status || 'approved';
             const ownerEmail = full.ownerEmail || dir.ownerEmail || '';
             const ownerUid = full.ownerUid || dir.ownerUid || '';
+            const ownerScope = normalizeScope(
+                full.ownerScope || dir.ownerScope || full.defaultScope || dir.defaultScope,
+                'verwaltung'
+            );
             const createdAt = full.createdAt || dir.createdAt || '';
-            combined.push({ id, name, status, ownerEmail, ownerUid, createdAt });
+            combined.push({ id, name, status, ownerEmail, ownerUid, ownerScope, createdAt });
         });
 
         combined.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -824,6 +857,7 @@
         existingClubGroup.style.display = isNew ? 'none' : 'flex';
         newClubGroup.style.display = isNew ? 'flex' : 'none';
         document.getElementById('regNewClubName').required = isNew;
+        regScope.value = isNew ? 'verwaltung' : 'sparte';
         clubSearchResults.classList.remove('open');
     });
 
@@ -978,15 +1012,24 @@
             [`clubDirectory/${club.id}/status`]: status
         };
         if (status === 'approved' && club.ownerUid) {
+            const ownerScope = normalizeScope(club.ownerScope, 'verwaltung');
             updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = 'admin';
             updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = 'approved';
+            updates[`clubs/${club.id}/members/${club.ownerUid}/scope`] = ownerScope;
+            updates[`clubs/${club.id}/members/${club.ownerUid}/department`] = ownerScope;
+            updates[`clubs/${club.id}/members/${club.ownerUid}/area`] = ownerScope;
             updates[`users/${club.ownerUid}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/role`] = 'admin';
+            updates[`users/${club.ownerUid}/scope`] = ownerScope;
+            updates[`users/${club.ownerUid}/department`] = ownerScope;
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/memberships/${club.id}/role`] = 'admin';
             updates[`users/${club.ownerUid}/memberships/${club.id}/status`] = 'approved';
+            updates[`users/${club.ownerUid}/memberships/${club.id}/scope`] = ownerScope;
+            updates[`users/${club.ownerUid}/memberships/${club.id}/department`] = ownerScope;
+            updates[`users/${club.ownerUid}/memberships/${club.id}/area`] = ownerScope;
         }
         try {
             await update(ref(db), updates);
@@ -1188,11 +1231,20 @@
 
         const memberRef = ref(db, `clubs/${activeClubId}/members/${user.uid}`);
         const memberSnap = await get(memberRef);
+        const membershipData = uData.memberships?.[activeClubId] || {};
+
+        let activeScope = normalizeScope(
+            memberSnap.val()?.scope || memberSnap.val()?.department || membershipData.scope || membershipData.department || uData.scope || uData.department,
+            activeRole === 'admin' ? 'verwaltung' : 'sparte'
+        );
 
         if (!memberSnap.exists()) {
             await set(memberRef, {
                 email: user.email,
                 role: activeRole,
+                scope: activeScope,
+                department: activeScope,
+                area: activeScope,
                 status: 'approved',
                 joinedAt: new Date().toISOString()
             });
@@ -1202,7 +1254,7 @@
 
             if (memberStatus === 'pending') {
                 await signOut(auth);
-                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ wartet noch auf die Freigabe durch einen Vereins-Admin.`, 'error');
+                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}) wartet noch auf die Freigabe durch einen Vereins-Admin.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
@@ -1214,6 +1266,10 @@
             }
 
             activeRole = memberData.role || activeRole;
+            activeScope = normalizeScope(
+                memberData.scope || memberData.department || membershipData.scope || uData.scope,
+                activeRole === 'admin' ? 'verwaltung' : 'sparte'
+            );
         }
 
         await update(ref(db, `users/${user.uid}`), {
@@ -1221,17 +1277,25 @@
             clubId: activeClubId,
             clubName: activeClubName || activeClubId,
             role: activeRole,
+            scope: activeScope,
+            department: activeScope,
             [`memberships/${activeClubId}`]: {
                 clubId: activeClubId,
                 clubName: activeClubName || activeClubId,
                 role: activeRole,
+                scope: activeScope,
+                department: activeScope,
+                area: activeScope,
                 status: 'approved',
-                team: memberSnap.val()?.team || uData.memberships?.[activeClubId]?.team || ''
+                team: memberSnap.val()?.team || membershipData.team || ''
             },
             bannedFromClub: null
         });
 
-        window.location.href = TARGET_PAGE;
+        sessionStorage.setItem(SCOPE_STORAGE_KEY, activeScope);
+        const targetUrl = new URL(TARGET_PAGE, window.location.href);
+        targetUrl.searchParams.set('bereich', activeScope);
+        window.location.href = targetUrl.toString();
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1278,10 +1342,11 @@
             const email = document.getElementById('regEmail').value.trim();
             const password = document.getElementById('regPassword').value;
             const isNewClub = regClubMode.value === '__new__';
+            const selectedScope = normalizeScope(regScope.value, isNewClub ? 'verwaltung' : 'sparte');
 
             let targetClubId = '';
             let targetClubName = '';
-            let assignedRole = 'reader';
+            let assignedRole = selectedScope === 'verwaltung' ? 'admin' : 'reader';
 
             if (isNewClub) {
                 targetClubName = document.getElementById('regNewClubName').value.trim();
@@ -1296,7 +1361,7 @@
                 if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
-                assignedRole = 'reader';
+                assignedRole = selectedScope === 'verwaltung' ? 'admin' : 'reader';
             }
 
             let cred;
@@ -1321,6 +1386,8 @@
                     status: 'pending',
                     ownerUid: uid,
                     ownerEmail: email,
+                    ownerScope: selectedScope,
+                    defaultScope: selectedScope,
                     createdAt: nowIso,
                     teams: ['1. Mannschaft']
                 });
@@ -1329,22 +1396,34 @@
                     status: 'pending',
                     ownerUid: uid,
                     ownerEmail: email,
+                    ownerScope: selectedScope,
+                    defaultScope: selectedScope,
                     createdAt: nowIso
                 });
                 await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
                     email,
-                    role: 'admin',
+                    role: assignedRole,
+                    scope: selectedScope,
+                    department: selectedScope,
+                    area: selectedScope,
                     status: 'pending',
                     joinedAt: nowIso
                 });
 
                 if (isExistingAccount) {
+                    const existingUserSnap = await get(ref(db, `users/${uid}`));
+                    const existingUser = existingUserSnap.val() || {};
                     await update(ref(db, `users/${uid}`), {
                         email,
+                        scope: existingUser.scope || selectedScope,
+                        department: existingUser.department || selectedScope,
                         [`memberships/${targetClubId}`]: {
                             clubId: targetClubId,
                             clubName: targetClubName,
-                            role: 'admin',
+                            role: assignedRole,
+                            scope: selectedScope,
+                            department: selectedScope,
+                            area: selectedScope,
                             status: 'pending',
                             team: ''
                         }
@@ -1354,12 +1433,17 @@
                         email,
                         clubId: targetClubId,
                         clubName: targetClubName,
-                        role: 'admin',
+                        role: assignedRole,
+                        scope: selectedScope,
+                        department: selectedScope,
                         memberships: {
                             [targetClubId]: {
                                 clubId: targetClubId,
                                 clubName: targetClubName,
-                                role: 'admin',
+                                role: assignedRole,
+                                scope: selectedScope,
+                                department: selectedScope,
+                                area: selectedScope,
                                 status: 'pending',
                                 team: ''
                             }
@@ -1372,7 +1456,7 @@
                 isSubmitting = false;
                 registerBtn.disabled = false;
                 loginBtn.disabled = false;
-                showPendingClubInfoPage(targetClubName);
+                showPendingClubInfoPage(targetClubName, selectedScope);
                 return;
             }
 
@@ -1386,6 +1470,9 @@
             await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
                 email,
                 role: assignedRole,
+                scope: selectedScope,
+                department: selectedScope,
+                area: selectedScope,
                 status: 'pending',
                 joinedAt: nowIso
             });
@@ -1398,10 +1485,15 @@
                     clubId: existingUser.clubId || targetClubId,
                     clubName: existingUser.clubName || targetClubName,
                     role: existingUser.role || assignedRole,
+                    scope: existingUser.scope || selectedScope,
+                    department: existingUser.department || selectedScope,
                     [`memberships/${targetClubId}`]: {
                         clubId: targetClubId,
                         clubName: targetClubName,
                         role: assignedRole,
+                        scope: selectedScope,
+                        department: selectedScope,
+                        area: selectedScope,
                         status: 'pending',
                         team: ''
                     }
@@ -1412,11 +1504,16 @@
                     clubId: targetClubId,
                     clubName: targetClubName,
                     role: assignedRole,
+                    scope: selectedScope,
+                    department: selectedScope,
                     memberships: {
                         [targetClubId]: {
                             clubId: targetClubId,
                             clubName: targetClubName,
                             role: assignedRole,
+                            scope: selectedScope,
+                            department: selectedScope,
+                            area: selectedScope,
                             status: 'pending',
                             team: ''
                         }
@@ -1429,7 +1526,7 @@
             isSubmitting = false;
             registerBtn.disabled = false;
             loginBtn.disabled = false;
-            showPendingMemberInfoPage(targetClubName);
+            showPendingMemberInfoPage(targetClubName, selectedScope);
         } catch (err) {
             showMsg('Registrierung fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort für das bestehende Konto falsch.' : err.message));
             isSubmitting = false;
