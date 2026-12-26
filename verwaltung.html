@@ -171,9 +171,9 @@
         <section id="tabPanelBerechtigungen" class="hidden">
             <div class="page-stack">
                 <div class="panel-card">
-                    <h2>Zugriffsberechtigungen</h2>
+                    <h2>Zugriffsberechtigungen (zentral)</h2>
                     <p class="admin-note">
-                        Rollen werden in den Sparten verwaltet und hier nur angezeigt. Über <strong>Sparten</strong> können Mitglieder manuell der <strong>Verwaltung</strong> oder weiteren Sparten zugeteilt werden.
+                        Zentrale Rollenzuweisung des Vereins (<strong>Admin</strong>, <strong>Captain</strong>, <strong>Leser</strong>). In den Sparten ist die Rolle nur lesbar. Über <strong>Sparten</strong> können Mitglieder der <strong>Verwaltung</strong> oder einzelnen Sparten zugeteilt werden.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -194,7 +194,7 @@
                 <div class="panel-card">
                     <h2>Offene Beitrittsanfragen</h2>
                     <p class="admin-note">
-                        Neue Vereinsanfragen prüfen und <strong>Freigeben</strong> oder <strong>Ablehnen</strong>.
+                        Neue Vereins- oder Spartenanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -202,7 +202,7 @@
                             <thead>
                                 <tr>
                                     <th>Nutzer (E-Mail)</th>
-                                    <th>Status</th>
+                                    <th>Ziel / Status</th>
                                     <th>Aktion</th>
                                 </tr>
                             </thead>
@@ -214,7 +214,7 @@
                 <div class="panel-card">
                     <h2>Sperrliste</h2>
                     <p class="admin-note">
-                        Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen; andere Vereine bleiben eigenständig und unverändert.
+                        Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen (Rolle: <strong>Leser</strong>); andere Vereine bleiben eigenständig und unverändert.
                     </p>
                     <div class="profile-feedback" id="bannedFeedback"></div>
                     <div class="table-wrap">
@@ -244,7 +244,7 @@
 
 <script type="module">
     import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { ref, get, set, update, remove, onValue, push } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import {
         auth,
         db,
@@ -289,6 +289,7 @@
     let pendingRequestsMap = {};
     let bannedUsersMap = {};
     let departments = [];
+    let rawDepartmentsMap = {};
     let teams = [];
     let halls = [];
     let trainingSchedules = [];
@@ -321,6 +322,13 @@
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    function normalizeRole(role) {
+        const r = String(role || "reader").toLowerCase().trim();
+        if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
+        if (r === "captain" || r === "spartenleiter" || r === "department_lead") return "captain";
+        return "reader";
+    }
 
     function setFeedback(elId, message, isError = false) {
         const el = document.getElementById(elId);
@@ -664,7 +672,7 @@
         }
     });
 
-    /* --- ZUGRIFFSBERECHTIGUNGEN, SPARTENZUTEILUNG, FREIGABEN & SPERRLISTE --- */
+    /* --- ZENTRALE BERECHTIGUNGEN, ROLLENZUWEISUNG, FREIGABEN & SPERRLISTE --- */
     function isPendingMemberEntry(entry) {
         if (!entry || typeof entry !== "object") return false;
         const status = String(entry.status || "").toLowerCase();
@@ -709,6 +717,57 @@
         return rawIds.filter(id => validIds.has(id));
     }
 
+    async function updateMemberRoleCentral(uid, member, nextRole, selectEl) {
+        if (currentRole !== "admin" || !clubId) return;
+        const normalizedNext = normalizeRole(nextRole);
+        const previousRole = normalizeRole(member?.role || "reader");
+        const email = member?.email || uid;
+        if (selectEl) selectEl.disabled = true;
+
+        try {
+            const nowMs = Date.now();
+            const updates = {};
+            updates[`clubs/${clubId}/members/${uid}/role`] = normalizedNext;
+            updates[`clubs/${clubId}/members/${uid}/roleUpdatedAt`] = nowMs;
+            updates[`clubs/${clubId}/members/${uid}/roleUpdatedBy`] = currentUser.uid;
+            updates[`users/${uid}/memberships/${clubId}/role`] = normalizedNext;
+
+            const assignedDeptIds = getValidAssignedDepartmentIds(member);
+            assignedDeptIds.forEach((dId) => {
+                if (dId !== VIRTUAL_ADMIN_DEPT_ID && rawDepartmentsMap?.[dId]?.members?.[uid]) {
+                    updates[`clubs/${clubId}/departments/${dId}/members/${uid}/role`] = normalizedNext;
+                }
+            });
+
+            await update(ref(db), updates);
+
+            if (uid === currentUser.uid) {
+                currentRole = normalizedNext;
+                document.getElementById("roleBadge").textContent = roleLabels[currentRole] || "Leser";
+                applyAdminControlsState();
+            }
+
+            await push(ref(db, `clubs/${clubId}/roleAudit`), {
+                targetUid: uid,
+                targetEmail: email,
+                action: "central_role_change",
+                previousRole,
+                newRole: normalizedNext,
+                actorUid: currentUser.uid,
+                actorEmail: currentUser.email || "",
+                createdAt: nowMs
+            }).catch(() => {});
+
+            setFeedback("membersFeedback", `Rolle für ${email} zentral auf „${roleLabels[normalizedNext]}“ gesetzt.`);
+        } catch (err) {
+            console.error("Central role update error:", err);
+            setFeedback("membersFeedback", `Rollenänderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+            if (selectEl) selectEl.value = previousRole;
+        } finally {
+            if (selectEl) selectEl.disabled = false;
+        }
+    }
+
     async function toggleMemberDepartment(uid, member, deptId, checked, checkboxEl) {
         if (currentRole !== "admin" || !clubId) return;
         const currentAssigned = new Set(getValidAssignedDepartmentIds(member));
@@ -717,13 +776,33 @@
 
         const nextIds = Array.from(currentAssigned);
         const email = member?.email || uid;
+        const memberRole = normalizeRole(member?.role || "reader");
         if (checkboxEl) checkboxEl.disabled = true;
 
         try {
             await set(ref(db, `clubs/${clubId}/members/${uid}/departmentIds`), nextIds);
             await update(ref(db, `users/${uid}/memberships/${clubId}`), {
-                departmentIds: nextIds
+                departmentIds: nextIds,
+                role: memberRole
             }).catch(() => {});
+
+            if (deptId !== VIRTUAL_ADMIN_DEPT_ID) {
+                const deptMemberRef = ref(db, `clubs/${clubId}/departments/${deptId}/members/${uid}`);
+                if (checked) {
+                    await set(deptMemberRef, {
+                        uid,
+                        email,
+                        role: memberRole,
+                        team: member?.team || "",
+                        firstName: member?.firstName || "",
+                        lastName: member?.lastName || "",
+                        departmentId: deptId,
+                        updatedAt: new Date().toISOString()
+                    });
+                } else {
+                    await remove(deptMemberRef).catch(() => {});
+                }
+            }
 
             const labels = nextIds.map(id => getDepartmentLabel(id));
             setFeedback(
@@ -770,14 +849,15 @@
         if (currentRole !== "admin" || !clubId) return;
         const email = reqEntry?.email || uid;
         btn.disabled = true;
-        setFeedback("pendingFeedback", `Gebe Zugang für ${email} frei …`);
+        setFeedback("pendingFeedback", `Gebe Zugang für ${email} als Leser frei …`);
 
         try {
             const nowIso = new Date().toISOString();
-            const role = (reqEntry?.role && reqEntry.role !== "pending") ? reqEntry.role : "reader";
+            const nowMs = Date.now();
+            const role = "reader";
             const team = reqEntry?.team || "";
             const initialDepts = extractRawDepartmentIds(reqEntry);
-            const fallbackFirstDept = departments[0]?.id ? [departments[0].id] : [];
+            const fallbackFirstDept = departments[0]?.id ? [departments[0].id] : [DEFAULT_DEPARTMENT_ID];
             const departmentIds = initialDepts.length ? initialDepts : fallbackFirstDept;
 
             await update(ref(db, `clubs/${clubId}/members/${uid}`), {
@@ -792,15 +872,33 @@
                 birthDate: reqEntry?.birthDate || "",
                 team,
                 departmentIds,
+                approvedBy: currentUser.uid,
                 approvedAt: nowIso
             });
+
+            for (const dId of departmentIds) {
+                if (dId !== VIRTUAL_ADMIN_DEPT_ID) {
+                    await set(ref(db, `clubs/${clubId}/departments/${dId}/members/${uid}`), {
+                        uid,
+                        email,
+                        role,
+                        team,
+                        firstName: reqEntry?.firstName || "",
+                        lastName: reqEntry?.lastName || "",
+                        departmentId: dId,
+                        approvedBy: currentUser.uid,
+                        joinedAt: nowMs
+                    }).catch(() => {});
+                }
+            }
 
             await set(ref(db, `users/${uid}/memberships/${clubId}`), {
                 clubId,
                 clubName,
                 role,
                 team,
-                departmentIds
+                departmentIds,
+                pendingRole: role
             });
 
             let targetUserData = {};
@@ -823,8 +921,18 @@
                 } catch (_) {}
             }
 
+            await push(ref(db, `clubs/${clubId}/roleAudit`), {
+                targetUid: uid,
+                targetEmail: email,
+                action: "central_approve_reader",
+                role,
+                departmentIds,
+                actorUid: currentUser.uid,
+                createdAt: nowMs
+            }).catch(() => {});
+
             await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)).catch(() => {});
-            setFeedback("pendingFeedback", `${email} wurde für „${clubName}“ freigegeben.`);
+            setFeedback("pendingFeedback", `${email} wurde für „${clubName}“ als Leser freigegeben.`);
         } catch (err) {
             console.error("Approve join request error:", err);
             setFeedback("pendingFeedback", `Freigabe fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
@@ -880,9 +988,11 @@
             else tdUser.textContent = uid;
 
             const tdStatus = document.createElement("td");
+            const targetDept = entry?.targetDepartmentId || entry?.departmentId || entry?.registrationType || "";
+            const targetLabel = targetDept ? ` · ${getDepartmentLabel(targetDept)}` : "";
             const pill = document.createElement("span");
             pill.className = "status-pending";
-            pill.textContent = "Ausstehend";
+            pill.textContent = `Ausstehend${targetLabel} · Leser`;
             tdStatus.appendChild(pill);
 
             const tdActions = document.createElement("td");
@@ -930,7 +1040,7 @@
                 email,
                 clubId,
                 clubName,
-                role: member?.role || "reader",
+                role: normalizeRole(member?.role || "reader"),
                 firstName: member?.firstName || "",
                 lastName: member?.lastName || "",
                 birthDate: member?.birthDate || "",
@@ -951,7 +1061,7 @@
             if (remainingEntries.length > 0) {
                 const [nextClubId, nextInfo] = remainingEntries[0];
                 const nextClubName = nextInfo?.clubName || nextClubId;
-                const nextRole = nextInfo?.role || "reader";
+                const nextRole = normalizeRole(nextInfo?.role || "reader");
 
                 await update(ref(db, `users/${uid}`), {
                     [`memberships/${clubId}`]: null,
@@ -1008,12 +1118,13 @@
         try {
             const nowIso = new Date().toISOString();
             const restoredDepts = extractRawDepartmentIds(banEntry);
+            const restoredRole = "reader";
 
             await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
             await set(ref(db, `clubs/${clubId}/members/${uid}`), {
                 uid,
                 email,
-                role: banEntry?.role || "reader",
+                role: restoredRole,
                 firstName: banEntry?.firstName || "",
                 lastName: banEntry?.lastName || "",
                 birthDate: banEntry?.birthDate || "",
@@ -1028,10 +1139,6 @@
                 targetUserData = targetUserSnap.val() || {};
             } catch (_) {}
 
-            const restoredRole =
-                targetUserData.memberships?.[clubId]?.role ||
-                banEntry?.role ||
-                "reader";
             const restoredTeam =
                 targetUserData.memberships?.[clubId]?.team ||
                 banEntry?.team ||
@@ -1065,7 +1172,7 @@
                 }
             }
 
-            setFeedback("bannedFeedback", `${email} wurde entsperrt und in „${clubName}“ zurückgeführt.`);
+            setFeedback("bannedFeedback", `${email} wurde entsperrt und als Leser in „${clubName}“ zurückgeführt.`);
         } catch (err) {
             console.error("Restore banned member error:", err);
             setFeedback("bannedFeedback", `Wiederherstellen fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
@@ -1149,10 +1256,20 @@
             tdEmail.textContent = m.team ? `${baseLabel} · ${m.team}` : baseLabel;
 
             const tdRole = document.createElement("td");
-            const rolePill = document.createElement("span");
-            rolePill.className = "role-pill";
-            rolePill.textContent = roleLabels[m.role] || m.role || "Leser";
-            tdRole.appendChild(rolePill);
+            const roleSel = document.createElement("select");
+            roleSel.setAttribute("aria-label", `Rolle für ${m.email || uid}`);
+            ["admin", "captain", "reader"].forEach((r) => {
+                const opt = document.createElement("option");
+                opt.value = r;
+                opt.textContent = roleLabels[r];
+                if (normalizeRole(m.role) === r) opt.selected = true;
+                roleSel.appendChild(opt);
+            });
+            roleSel.disabled = currentRole !== "admin";
+            roleSel.addEventListener("change", () => {
+                updateMemberRoleCentral(uid, m, roleSel.value, roleSel);
+            });
+            tdRole.appendChild(roleSel);
 
             const tdDepts = document.createElement("td");
             const assignedIds = new Set(getValidAssignedDepartmentIds(m));
@@ -1272,7 +1389,7 @@
 
             items.append(bClub, bCal);
 
-            if (currentRole === "admin") {
+            if (currentRole === "admin" || currentRole === "captain") {
                 const bAdm = document.createElement("button");
                 bAdm.type = "button";
                 bAdm.className = "nav-item";
@@ -1624,7 +1741,7 @@
         document.getElementById("headerTitle").textContent = clubName;
 
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
-        currentRole = mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader";
+        currentRole = normalizeRole(mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader");
         document.getElementById("roleBadge").textContent = roleLabels[currentRole] || "Leser";
         applyAdminControlsState();
 
@@ -1698,7 +1815,8 @@
 
         onValue(refs.departmentsRef, async (snap) => {
             if (isPersistingOrder) return;
-            const raw = snap.val();
+            const raw = snap.val() || {};
+            rawDepartmentsMap = raw;
             departments = sortDepartmentsWithDefaultFirst(raw);
             if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
                 await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
