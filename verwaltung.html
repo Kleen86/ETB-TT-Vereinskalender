@@ -814,11 +814,12 @@
         }
     ];
 
+    // Keine impliziten Captain-Rechte auf Administration/Bearbeitung: nur explizit gesetzte Haken gelten.
     const DEFAULT_ROLE_MATRIX = {
         mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
         ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
-        dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
-        dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
+        dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
         dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
@@ -917,8 +918,16 @@
         return getClubRole(member);
     }
 
+    function hasMatrixPermission(permissionKey, role) {
+        const normalized = normalizeRole(role);
+        if (typeof roleMatrixState?.[permissionKey]?.[normalized] === "boolean") {
+            return roleMatrixState[permissionKey][normalized];
+        }
+        return Boolean(DEFAULT_ROLE_MATRIX?.[permissionKey]?.[normalized]);
+    }
+
     function canEditCashbook() {
-        return currentRole === "admin" || currentRole === "kassenwart";
+        return currentRole === "admin" || hasMatrixPermission("ledger", currentRole);
     }
 
     function formatEur(val) {
@@ -1604,6 +1613,8 @@
                                 ref(db, `clubs/${clubId}/rolePermissionsMatrix/${item.key}/${role.key}`),
                                 nextVal
                             );
+                            renderSidebarDepartments();
+                            renderCashbook();
                             setFeedback(
                                 "roleMatrixFeedback",
                                 `Recht „${item.label}“ für ${role.label} ${nextVal ? "aktiviert" : "deaktiviert"}.`
@@ -1642,6 +1653,8 @@
             await set(roleMatrixRef, defaults);
             roleMatrixState = defaults;
             renderRolePermissionsMatrix();
+            renderSidebarDepartments();
+            renderCashbook();
             setFeedback("roleMatrixFeedback", "Standardwerte für die Rollen-Rechte-Matrix wiederhergestellt.");
         } catch (err) {
             console.error("Reset role matrix error:", err);
@@ -2778,6 +2791,7 @@
                 collapsedDepts.add(dept.id);
             }
             const deptRole = currentUser ? getDepartmentRole(currentUser.uid, dept.id, selfMember) : currentRole;
+            const canSeeAdmin = hasMatrixPermission("dept_edit_admin", deptRole);
 
             const group = document.createElement("div");
             group.className = "dept-group" + (collapsedDepts.has(dept.id) ? " collapsed" : "");
@@ -2820,7 +2834,7 @@
 
             items.append(bClub, bCal);
 
-            if (deptRole === "admin" || deptRole === "spartenleiter" || deptRole === "captain") {
+            if (canSeeAdmin) {
                 const bAdm = document.createElement("button");
                 bAdm.type = "button";
                 bAdm.className = "nav-item";
@@ -3264,6 +3278,8 @@
         onValue(roleMatrixRef, (snap) => {
             roleMatrixState = normalizeRoleMatrix(snap.val());
             renderRolePermissionsMatrix();
+            renderSidebarDepartments();
+            renderCashbook();
         });
 
         onValue(refs.departmentsRef, async (snap) => {
