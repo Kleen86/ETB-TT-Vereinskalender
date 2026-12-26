@@ -173,7 +173,7 @@
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen</h2>
                     <p class="admin-note">
-                        Rollen werden in den Sparten verwaltet und hier nur angezeigt. Über <strong>Sparten</strong> können Mitglieder (inkl. <strong>Verwaltung</strong>) weiteren Sparten zugeteilt werden; ohne Zuordnung zu einer angelegten Sparte gelten sie als <strong>Verwaltung</strong>.
+                        Rollen werden in den Sparten verwaltet und hier nur angezeigt. Über <strong>Sparten</strong> können Mitglieder manuell der <strong>Verwaltung</strong> oder weiteren Sparten zugeteilt werden.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -725,10 +725,13 @@
                 departmentIds: nextIds
             }).catch(() => {});
 
-            const labels = nextIds.length
-                ? nextIds.map(id => getDepartmentLabel(id))
-                : ["Verwaltung"];
-            setFeedback("membersFeedback", `Sparten für ${email} aktualisiert: ${labels.join(", ")}.`);
+            const labels = nextIds.map(id => getDepartmentLabel(id));
+            setFeedback(
+                "membersFeedback",
+                labels.length
+                    ? `Sparten für ${email} aktualisiert: ${labels.join(", ")}.`
+                    : `Alle Spartenzuteilungen für ${email} entfernt.`
+            );
         } catch (err) {
             console.error("Department assignment error:", err);
             setFeedback("membersFeedback", `Spartenzuteilung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
@@ -1154,14 +1157,6 @@
             const tdDepts = document.createElement("td");
             const assignedIds = new Set(getValidAssignedDepartmentIds(m));
 
-            const summary = document.createElement("div");
-            summary.style.fontSize = "0.78rem";
-            summary.style.color = assignedIds.size ? "var(--text-main)" : "var(--text-muted)";
-            summary.style.marginBottom = "0.3rem";
-            summary.textContent = assignedIds.size
-                ? Array.from(assignedIds).map(id => getDepartmentLabel(id)).join(", ")
-                : "Verwaltung (keine Sparte zugeteilt)";
-
             const picker = document.createElement("div");
             picker.style.display = "flex";
             picker.style.flexWrap = "wrap";
@@ -1190,7 +1185,7 @@
                 picker.appendChild(label);
             });
 
-            tdDepts.append(summary, picker);
+            tdDepts.appendChild(picker);
 
             const tdActions = document.createElement("td");
             const actionsWrap = document.createElement("div");
