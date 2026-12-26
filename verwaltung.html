@@ -641,6 +641,7 @@
         <div class="modal-header">
             <h3 id="docViewerTitle">Dokumentenansicht</h3>
             <div style="display:flex; gap:0.45rem; align-items:center;">
+                <a class="btn" id="docOpenTabLink" target="_blank" rel="noopener" style="text-decoration:none; font-size:0.82rem;">Neu öffnen</a>
                 <a class="btn" id="docDownloadLink" download style="text-decoration:none; font-size:0.82rem;">Download</a>
                 <button type="button" class="btn" id="closeDocViewerBtn" style="padding:0.2rem 0.5rem;">✕</button>
             </div>
@@ -952,45 +953,103 @@
         }
     });
 
-    /* --- DOKUMENTEN-VIEWER --- */
+    /* --- DOKUMENTEN-VIEWER (Blob-URL + Mobile-Fallback) --- */
     const docViewerBackdrop = document.getElementById("docViewerBackdrop");
     const docViewerTitle = document.getElementById("docViewerTitle");
     const docViewerBody = document.getElementById("docViewerBody");
+    const docOpenTabLink = document.getElementById("docOpenTabLink");
     const docDownloadLink = document.getElementById("docDownloadLink");
+    let activeDocObjectUrl = "";
+
+    function dataUrlToBlob(dataUrl, fallbackMime = "application/octet-stream") {
+        const parts = String(dataUrl || "").split(",");
+        if (parts.length < 2) return null;
+        const header = parts[0];
+        const isBase64 = header.includes(";base64");
+        const mimeMatch = header.match(/data:([^;]+)/i);
+        const mime = mimeMatch ? mimeMatch[1] : fallbackMime;
+        const raw = parts.slice(1).join(",");
+
+        const byteString = isBase64 ? atob(raw) : decodeURIComponent(raw);
+        const bytes = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+            bytes[i] = byteString.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mime });
+    }
+
+    function cleanupDocViewerUrl() {
+        if (activeDocObjectUrl) {
+            URL.revokeObjectURL(activeDocObjectUrl);
+            activeDocObjectUrl = "";
+        }
+    }
 
     function openDocumentViewer(entry) {
         const doc = entry?.document;
         if (!doc) return;
 
+        cleanupDocViewerUrl();
         docViewerTitle.textContent = doc.name || `Beleg – ${entry.description || "Buchung"}`;
         docViewerBody.innerHTML = "";
 
+        const isPdf = doc.isPdf || String(doc.mimeType || "").toLowerCase().includes("pdf");
+        const isImage = doc.isImage || String(doc.mimeType || "").toLowerCase().startsWith("image/");
+
         if (doc.dataUrl) {
-            docDownloadLink.href = doc.dataUrl;
-            docDownloadLink.download = doc.name || "beleg";
+            const blob = dataUrlToBlob(doc.dataUrl, isPdf ? "application/pdf" : (doc.mimeType || "application/octet-stream"));
+            const viewUrl = blob ? URL.createObjectURL(blob) : doc.dataUrl;
+            if (blob) activeDocObjectUrl = viewUrl;
+
+            docDownloadLink.href = viewUrl;
+            docDownloadLink.download = doc.name || (isPdf ? "beleg.pdf" : "beleg");
             docDownloadLink.classList.remove("hidden");
 
-            if (doc.isPdf || doc.mimeType === "application/pdf") {
-                const iframe = document.createElement("iframe");
-                iframe.className = "doc-preview-frame";
-                iframe.src = doc.dataUrl;
-                iframe.title = doc.name || "PDF-Dokument";
-                docViewerBody.appendChild(iframe);
-            } else if (doc.isImage || String(doc.mimeType || "").startsWith("image/")) {
+            docOpenTabLink.href = viewUrl;
+            docOpenTabLink.classList.remove("hidden");
+
+            if (isPdf) {
+                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+                if (isMobile) {
+                    const box = document.createElement("div");
+                    box.style.padding = "1rem";
+                    box.style.display = "flex";
+                    box.style.flexDirection = "column";
+                    box.style.gap = "0.75rem";
+                    box.innerHTML = `
+                        <p style="margin:0;"><strong>${escapeHtml(doc.name || "Dokument.pdf")}</strong></p>
+                        <p style="margin:0; color:var(--text-muted);">Die Inline-PDF-Vorschau wird auf diesem Mobilgerät nicht unterstützt.</p>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <a class="btn btn-primary" href="${viewUrl}" target="_blank" rel="noopener" style="text-decoration:none;">PDF öffnen</a>
+                            <a class="btn" href="${viewUrl}" download="${escapeHtml(doc.name || "beleg.pdf")}" style="text-decoration:none;">PDF herunterladen</a>
+                        </div>
+                    `;
+                    docViewerBody.appendChild(box);
+                } else {
+                    const iframe = document.createElement("iframe");
+                    iframe.className = "doc-preview-frame";
+                    iframe.src = viewUrl;
+                    iframe.title = doc.name || "PDF-Dokument";
+                    docViewerBody.appendChild(iframe);
+                }
+            } else if (isImage) {
                 const img = document.createElement("img");
                 img.className = "doc-preview-img";
-                img.src = doc.dataUrl;
+                img.src = viewUrl;
                 img.alt = doc.name || "Dokument";
                 docViewerBody.appendChild(img);
             } else {
                 const box = document.createElement("div");
                 box.style.padding = "1rem";
-                box.innerHTML = `<p>Für den Dateityp <strong>${escapeHtml(doc.mimeType || "unbekannt")}</strong> steht keine Inline-Vorschau zur Verfügung. Nutze den Download-Button oben.</p>`;
+                box.innerHTML = `<p>Für den Dateityp <strong>${escapeHtml(doc.mimeType || "unbekannt")}</strong> steht keine Inline-Vorschau zur Verfügung. Nutze „Neu öffnen“ oder „Download“.</p>`;
                 docViewerBody.appendChild(box);
             }
         } else {
             docDownloadLink.removeAttribute("href");
             docDownloadLink.classList.add("hidden");
+            docOpenTabLink.removeAttribute("href");
+            docOpenTabLink.classList.add("hidden");
+
             const box = document.createElement("div");
             box.style.padding = "1rem";
             const sizeKb = doc.size ? `${(doc.size / 1024).toFixed(1)} KB` : "unbekannt";
@@ -1004,15 +1063,15 @@
         docViewerBackdrop.classList.remove("hidden");
     }
 
-    document.getElementById("closeDocViewerBtn").addEventListener("click", () => {
+    function closeDocViewer() {
         docViewerBackdrop.classList.add("hidden");
         docViewerBody.innerHTML = "";
-    });
+        cleanupDocViewerUrl();
+    }
+
+    document.getElementById("closeDocViewerBtn").addEventListener("click", closeDocViewer);
     docViewerBackdrop.addEventListener("click", (e) => {
-        if (e.target === docViewerBackdrop) {
-            docViewerBackdrop.classList.add("hidden");
-            docViewerBody.innerHTML = "";
-        }
+        if (e.target === docViewerBackdrop) closeDocViewer();
     });
 
     function renderCashbook() {
