@@ -299,7 +299,7 @@
                     <input type="hidden" id="regExistingClub">
                     <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
-                <span class="hint">Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
+                <span class="hint">Du startest nach Freigabe in der gewählten Sparte/Ansicht mit der Rolle Leser.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
@@ -312,7 +312,7 @@
                     <option value="sparte">Sparte (Sportbetrieb &amp; Teams)</option>
                     <option value="verwaltung">Verwaltung (Vorstand &amp; Administration)</option>
                 </select>
-                <span class="hint" id="regScopeHint">Legt fest, in welcher Ansicht deine Registrierung zugeordnet und geöffnet wird.</span>
+                <span class="hint" id="regScopeHint">Deine Anfrage landet dort zur Freigabe; Rollenänderungen erfolgen zentral über den Verein.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -353,10 +353,10 @@
         </h2>
         <div class="info-box">
             <p>
-                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>) wurde erfolgreich eingereicht und wartet nun auf die Prüfung.
+                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>, Rolle: <strong>Leser</strong>) wurde eingereicht und wartet auf Freigabe.
             </p>
             <p>
-                Ein Admin des Vereins muss deinen Zugang erst freigeben, bevor du den Bereich nutzen kannst. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
+                Die Freigabe erfolgt in der gewählten Sparte/Ansicht. Eine Änderung der Rolle wird anschließend zentral durch den Verein vorgenommen.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromMemberInfoBtn">Zurück zu Anmelden</button>
@@ -511,6 +511,7 @@
     const ADMIN_DASH_FLAG = 'openAdminDash';
     const TARGET_PAGE = 'sparte.html';
     const SCOPE_STORAGE_KEY = 'teamplayActiveScope';
+    const DEFAULT_MEMBER_ROLE = 'reader'; // Leser: Freigabe durch Sparte, Rollenänderung zentral im Verein
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -577,8 +578,32 @@
         return fallback === 'verwaltung' ? 'verwaltung' : 'sparte';
     }
 
+    function normalizeRole(value, fallback = DEFAULT_MEMBER_ROLE) {
+        const raw = String(value || '').trim().toLowerCase();
+        if (raw === 'admin' || raw === 'editor' || raw === 'reader') return raw;
+        if (raw === 'leser') return 'reader';
+        return fallback;
+    }
+
     function getScopeLabel(scope) {
         return normalizeScope(scope) === 'verwaltung' ? 'Verwaltung' : 'Sparte';
+    }
+
+    function buildPermissionRecord({ email, role, scope, status, timestamp, source }) {
+        const normScope = normalizeScope(scope, 'sparte');
+        const normRole = normalizeRole(role, DEFAULT_MEMBER_ROLE);
+        return {
+            email: email || '',
+            role: normRole,
+            roleManagedBy: 'club',
+            approvalScope: normScope,
+            scope: normScope,
+            department: normScope,
+            area: normScope,
+            status: status || 'pending',
+            source: source || 'index',
+            updatedAt: timestamp || new Date().toISOString()
+        };
     }
 
     function showMsg(text, type = 'error') {
@@ -1013,6 +1038,16 @@
         };
         if (status === 'approved' && club.ownerUid) {
             const ownerScope = normalizeScope(club.ownerScope, 'verwaltung');
+            const nowIso = new Date().toISOString();
+            const permRecord = buildPermissionRecord({
+                email: club.ownerEmail || '',
+                role: 'admin',
+                scope: ownerScope,
+                status: 'approved',
+                timestamp: nowIso,
+                source: 'platform-approve'
+            });
+            updates[`clubs/${club.id}/permissions/${club.ownerUid}`] = permRecord;
             updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = 'admin';
             updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = 'approved';
             updates[`clubs/${club.id}/members/${club.ownerUid}/scope`] = ownerScope;
@@ -1179,7 +1214,6 @@
 
         let activeClubId = uData.clubId || '';
         let activeClubName = uData.clubName || '';
-        let activeRole = uData.role || 'reader';
 
         if (!activeClubId) {
             const fallbackClub = clubsList.find(c => c.id === 'elsflether-tb') || clubsList[0];
@@ -1229,47 +1263,76 @@
             return;
         }
 
+        const permRef = ref(db, `clubs/${activeClubId}/permissions/${user.uid}`);
         const memberRef = ref(db, `clubs/${activeClubId}/members/${user.uid}`);
-        const memberSnap = await get(memberRef);
+        const [permSnap, memberSnap] = await Promise.all([
+            get(permRef).catch(() => null),
+            get(memberRef).catch(() => null)
+        ]);
+
+        const permData = permSnap?.val() || null;
+        const memberData = memberSnap?.val() || null;
         const membershipData = uData.memberships?.[activeClubId] || {};
 
         let activeScope = normalizeScope(
-            memberSnap.val()?.scope || memberSnap.val()?.department || membershipData.scope || membershipData.department || uData.scope || uData.department,
-            activeRole === 'admin' ? 'verwaltung' : 'sparte'
+            permData?.scope || permData?.department || memberData?.scope || memberData?.department || membershipData.scope || uData.scope,
+            'sparte'
+        );
+        let activeRole = normalizeRole(
+            permData?.role || memberData?.role || membershipData.role || uData.role,
+            DEFAULT_MEMBER_ROLE
         );
 
-        if (!memberSnap.exists()) {
-            await set(memberRef, {
+        if (!permData && !memberData) {
+            const nowIso = new Date().toISOString();
+            const initialPerm = buildPermissionRecord({
                 email: user.email,
-                role: activeRole,
+                role: DEFAULT_MEMBER_ROLE,
                 scope: activeScope,
-                department: activeScope,
-                area: activeScope,
                 status: 'approved',
-                joinedAt: new Date().toISOString()
+                timestamp: nowIso,
+                source: 'login-bootstrap'
             });
+            await update(ref(db), {
+                [`clubs/${activeClubId}/permissions/${user.uid}`]: initialPerm,
+                [`clubs/${activeClubId}/members/${user.uid}`]: {
+                    email: user.email,
+                    role: DEFAULT_MEMBER_ROLE,
+                    scope: activeScope,
+                    department: activeScope,
+                    area: activeScope,
+                    status: 'approved',
+                    joinedAt: nowIso
+                }
+            });
+            activeRole = DEFAULT_MEMBER_ROLE;
         } else {
-            const memberData = memberSnap.val() || {};
-            const memberStatus = memberData.status || 'approved';
+            const entry = permData || memberData || {};
+            const entryStatus = entry.status || 'approved';
 
-            if (memberStatus === 'pending') {
+            if (entryStatus === 'pending') {
                 await signOut(auth);
-                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}) wartet noch auf die Freigabe durch einen Vereins-Admin.`, 'error');
+                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}, Rolle: Leser) wartet noch auf Freigabe in der Sparte.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
-            if (memberStatus === 'rejected') {
+            if (entryStatus === 'rejected') {
                 await signOut(auth);
                 showMsg(`Deine Zugangsanfrage für „${activeClubName || activeClubId}“ wurde abgelehnt.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
 
-            activeRole = memberData.role || activeRole;
-            activeScope = normalizeScope(
-                memberData.scope || memberData.department || membershipData.scope || uData.scope,
-                activeRole === 'admin' ? 'verwaltung' : 'sparte'
-            );
+            if (!permData) {
+                await set(permRef, buildPermissionRecord({
+                    email: user.email,
+                    role: activeRole,
+                    scope: activeScope,
+                    status: entryStatus,
+                    timestamp: entry.joinedAt || new Date().toISOString(),
+                    source: 'member-migration'
+                }));
+            }
         }
 
         await update(ref(db, `users/${user.uid}`), {
@@ -1287,7 +1350,7 @@
                 department: activeScope,
                 area: activeScope,
                 status: 'approved',
-                team: memberSnap.val()?.team || membershipData.team || ''
+                team: memberData?.team || membershipData.team || ''
             },
             bannedFromClub: null
         });
@@ -1346,14 +1409,13 @@
 
             let targetClubId = '';
             let targetClubName = '';
-            let assignedRole = selectedScope === 'verwaltung' ? 'admin' : 'reader';
+            const assignedRole = DEFAULT_MEMBER_ROLE; // Immer Leser bis zur Freigabe / zentralen Rollenänderung
 
             if (isNewClub) {
                 targetClubName = document.getElementById('regNewClubName').value.trim();
                 if (!targetClubName) throw new Error('Bitte einen Vereinsnamen eingeben.');
                 const baseSlug = slugifyClubId(targetClubName);
                 targetClubId = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
-                assignedRole = 'admin';
             } else {
                 const typedName = regExistingClubSearch.value.trim().toLowerCase();
                 const exactMatch = clubsList.find(c => c.name.toLowerCase() === typedName);
@@ -1361,7 +1423,6 @@
                 if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
-                assignedRole = selectedScope === 'verwaltung' ? 'admin' : 'reader';
             }
 
             let cred;
@@ -1381,6 +1442,15 @@
             const nowIso = new Date().toISOString();
 
             if (isNewClub) {
+                const ownerPerm = buildPermissionRecord({
+                    email,
+                    role: 'admin',
+                    scope: selectedScope,
+                    status: 'pending',
+                    timestamp: nowIso,
+                    source: 'club-create'
+                });
+
                 await set(ref(db, `clubs/${targetClubId}`), {
                     name: targetClubName,
                     status: 'pending',
@@ -1400,14 +1470,17 @@
                     defaultScope: selectedScope,
                     createdAt: nowIso
                 });
-                await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
-                    email,
-                    role: assignedRole,
-                    scope: selectedScope,
-                    department: selectedScope,
-                    area: selectedScope,
-                    status: 'pending',
-                    joinedAt: nowIso
+                await update(ref(db), {
+                    [`clubs/${targetClubId}/permissions/${uid}`]: ownerPerm,
+                    [`clubs/${targetClubId}/members/${uid}`]: {
+                        email,
+                        role: 'admin',
+                        scope: selectedScope,
+                        department: selectedScope,
+                        area: selectedScope,
+                        status: 'pending',
+                        joinedAt: nowIso
+                    }
                 });
 
                 if (isExistingAccount) {
@@ -1420,7 +1493,7 @@
                         [`memberships/${targetClubId}`]: {
                             clubId: targetClubId,
                             clubName: targetClubName,
-                            role: assignedRole,
+                            role: 'admin',
                             scope: selectedScope,
                             department: selectedScope,
                             area: selectedScope,
@@ -1433,14 +1506,14 @@
                         email,
                         clubId: targetClubId,
                         clubName: targetClubName,
-                        role: assignedRole,
+                        role: 'admin',
                         scope: selectedScope,
                         department: selectedScope,
                         memberships: {
                             [targetClubId]: {
                                 clubId: targetClubId,
                                 clubName: targetClubName,
-                                role: assignedRole,
+                                role: 'admin',
                                 scope: selectedScope,
                                 department: selectedScope,
                                 area: selectedScope,
@@ -1466,15 +1539,27 @@
                 throw new Error(`Dein Zugang für „${targetClubName}“ wurde gesperrt.`);
             }
 
-            // Neues Mitglied bzw. Zweitverein wartet auf Freigabe durch Vereins-Admin
-            await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
+            const pendingPerm = buildPermissionRecord({
                 email,
                 role: assignedRole,
                 scope: selectedScope,
-                department: selectedScope,
-                area: selectedScope,
                 status: 'pending',
-                joinedAt: nowIso
+                timestamp: nowIso,
+                source: 'member-register'
+            });
+
+            // Zentral in permissions/{uid} erfassen + kompatibel in members/{uid} spiegeln
+            await update(ref(db), {
+                [`clubs/${targetClubId}/permissions/${uid}`]: pendingPerm,
+                [`clubs/${targetClubId}/members/${uid}`]: {
+                    email,
+                    role: assignedRole,
+                    scope: selectedScope,
+                    department: selectedScope,
+                    area: selectedScope,
+                    status: 'pending',
+                    joinedAt: nowIso
+                }
             });
 
             if (isExistingAccount) {
