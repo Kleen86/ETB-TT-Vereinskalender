@@ -714,6 +714,42 @@
     const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
     const VIRTUAL_ADMIN_DEPT_ID = '__verwaltung__';
 
+    const MATRIX_ROLES = ['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'reader'];
+    const DEFAULT_ROLE_MATRIX = {
+        mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
+        ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
+        dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
+        dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
+    };
+
+    function cloneDefaultRoleMatrix() {
+        const copy = {};
+        Object.entries(DEFAULT_ROLE_MATRIX).forEach(([rowKey, roleMap]) => {
+            copy[rowKey] = { ...roleMap };
+        });
+        return copy;
+    }
+
+    function normalizeRoleMatrix(raw) {
+        const base = cloneDefaultRoleMatrix();
+        if (!raw || typeof raw !== 'object') return base;
+        Object.keys(base).forEach((rowKey) => {
+            const rawRow = raw[rowKey];
+            if (!rawRow || typeof rawRow !== 'object') return;
+            MATRIX_ROLES.forEach((r) => {
+                if (typeof rawRow[r] === 'boolean') {
+                    base[rowKey][r] = rawRow[r];
+                }
+            });
+        });
+        return base;
+    }
+
+    let roleMatrixState = cloneDefaultRoleMatrix();
+
     let currentUser = null;
     let clubId = null;
     let clubName = 'Verein';
@@ -828,8 +864,19 @@
     function normalizeRole(role) {
         const r = String(role || 'reader').toLowerCase().trim();
         if (r === 'admin' || r === 'verein_admin' || r === 'club_admin') return 'admin';
-        if (r === 'captain' || r === 'spartenleiter' || r === 'department_lead' || r === 'editor') return 'captain';
+        if (r === 'vorstand' || r === 'board' || r === 'president') return 'vorstand';
+        if (r === 'kassenwart' || r === 'treasurer') return 'kassenwart';
+        if (r === 'spartenleiter' || r === 'department_lead' || r === 'dept_lead') return 'spartenleiter';
+        if (r === 'captain') return 'captain';
         return 'reader';
+    }
+
+    function hasMatrixPermission(permissionKey, role = currentRole) {
+        const normalized = normalizeRole(role);
+        if (typeof roleMatrixState?.[permissionKey]?.[normalized] === 'boolean') {
+            return roleMatrixState[permissionKey][normalized];
+        }
+        return Boolean(DEFAULT_ROLE_MATRIX?.[permissionKey]?.[normalized]);
     }
 
     function resolveDepartmentRole(uid, deptId = activeDepartmentId) {
@@ -852,16 +899,23 @@
     function formatRoleLabel(role) {
         const r = normalizeRole(role);
         if (r === 'admin') return 'Admin';
+        if (r === 'vorstand') return 'Vorstand';
+        if (r === 'kassenwart') return 'Kassenwart';
+        if (r === 'spartenleiter') return 'Spartenleiter';
         if (r === 'captain') return 'Captain';
         return 'Leser';
     }
 
+    function canEditClub() {
+        return hasMatrixPermission('dept_edit_club', currentRole);
+    }
+
     function canEditEvents() {
-        return currentRole === 'admin' || currentRole === 'captain';
+        return hasMatrixPermission('dept_edit_calendar', currentRole);
     }
 
     function canManageDepartmentPermissions() {
-        return currentRole === 'admin' || currentRole === 'captain';
+        return hasMatrixPermission('dept_edit_admin', currentRole);
     }
 
     function syncRoleUi() {
@@ -1005,6 +1059,8 @@
             }
             const isCollapsed = collapsedDepartments.has(dept.id);
             const isCurrentDept = activeTab !== 'settings' && dept.id === activeDepartmentId;
+            const deptRole = currentUser ? resolveDepartmentRole(currentUser.uid, dept.id) : currentRole;
+            const canSeeDeptAdmin = hasMatrixPermission('dept_edit_admin', deptRole);
 
             const group = document.createElement('div');
             group.className = 'dept-group' + (isCollapsed ? ' collapsed' : '');
@@ -1036,8 +1092,8 @@
                 switchTab(tab);
             };
 
-            const mkBtn = (label, tab, requiresDeptPerm = false) => {
-                if (requiresDeptPerm && !canManageDepartmentPermissions()) return null;
+            const mkBtn = (label, tab, allowed = true) => {
+                if (!allowed) return null;
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.className = 'nav-item' + (isCurrentDept && activeTab === tab ? ' active' : '');
@@ -1046,9 +1102,9 @@
                 return b;
             };
 
-            const bClub = mkBtn('Mein Verein', 'club');
-            const bCal = mkBtn('Termine', 'calendar');
-            const bAdm = mkBtn('Administration', 'admin', true);
+            const bClub = mkBtn('Mein Verein', 'club', true);
+            const bCal = mkBtn('Termine', 'calendar', true);
+            const bAdm = mkBtn('Administration', 'admin', canSeeDeptAdmin);
             [bClub, bCal, bAdm].filter(Boolean).forEach(b => items.appendChild(b));
 
             group.append(toggleBtn, items);
@@ -1465,8 +1521,8 @@
 
     async function cancelOrDeleteTrainingSession(session) {
         if (!currentUser || !clubId) return;
-        const canDeleteSpecial = session.isSpecial && (canEditEvents() || session.createdBy === currentUser.uid);
-        const canCancelRegular = !session.isSpecial && canEditEvents();
+        const canDeleteSpecial = session.isSpecial && (canEditClub() || session.createdBy === currentUser.uid);
+        const canCancelRegular = !session.isSpecial && canEditClub();
         if (!canDeleteSpecial && !canCancelRegular) return;
 
         if (session.isSpecial) {
@@ -1573,8 +1629,8 @@
 
                     actions.append(joinBtn, listBtn);
 
-                    const canDelete = (s.isSpecial && (canEditEvents() || s.createdBy === currentUser?.uid))
-                        || (!s.isSpecial && canEditEvents());
+                    const canDelete = (s.isSpecial && (canEditClub() || s.createdBy === currentUser?.uid))
+                        || (!s.isSpecial && canEditClub());
                     if (canDelete) {
                         const del = document.createElement('button');
                         del.type = 'button';
@@ -1748,7 +1804,7 @@
                 choicesWrap.appendChild(btn);
             });
             card.appendChild(choicesWrap);
-            if (canEditEvents() || poll.createdBy === currentUser?.uid) {
+            if (canEditClub() || poll.createdBy === currentUser?.uid) {
                 const footer = document.createElement('div'); footer.className = 'poll-card-footer';
                 const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Umfrage löschen'; del.style.padding = '0.28rem 0.6rem';
                 del.onclick = async () => { if (confirm('Umfrage wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}`)); };
@@ -2536,11 +2592,14 @@
 
         activeDepartmentId = params.get('dept') || DEFAULT_DEPARTMENT_ID;
 
-        const [mSnap, permSnap, deptMemberSnap] = await Promise.all([
+        const [mSnap, permSnap, deptMemberSnap, matrixSnap] = await Promise.all([
             get(ref(db, `clubs/${clubId}/members/${user.uid}`)).catch(() => null),
             get(ref(db, `clubs/${clubId}/permissions/${user.uid}`)).catch(() => null),
-            get(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${user.uid}`)).catch(() => null)
+            get(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${user.uid}`)).catch(() => null),
+            get(ref(db, `clubs/${clubId}/rolePermissionsMatrix`)).catch(() => null)
         ]);
+        roleMatrixState = normalizeRoleMatrix(matrixSnap?.val());
+
         const mData = mSnap?.val() || {};
         const permData = permSnap?.val() || {};
         const deptMemberData = deptMemberSnap?.val() || {};
@@ -2590,6 +2649,19 @@
         hallsRef = baseRefs.hallsRef;
         joinRequestsRef = baseRefs.joinRequestsRef;
         bannedRef = baseRefs.bannedRef;
+
+        onValue(ref(db, `clubs/${clubId}/rolePermissionsMatrix`), (snap) => {
+            roleMatrixState = normalizeRoleMatrix(snap.val());
+            syncRoleUi();
+            if (canManageDepartmentPermissions()) {
+                renderMembers(membersMap);
+                renderPendingRequests();
+                renderBannedUsers(bannedUsersMap);
+            }
+            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+        });
 
         onValue(ref(db, `clubs/${clubId}/permissions`), (snap) => {
             permissionsMap = snap.val() || {};
