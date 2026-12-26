@@ -11,6 +11,25 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        /* Header: Rollenanzeige um 20% verkleinert in der Zeile unter dem Verein, rechts neben dem Logo */
+        .header-subtitle-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 0.08rem;
+        }
+        .header-right--subrow {
+            align-items: flex-end;
+        }
+        .role-pill--subrow {
+            font-size: 0.72rem;
+            padding: 0.14rem 0.52rem;
+            line-height: 1.15;
+            transform: scale(0.8);
+            transform-origin: right center;
+            white-space: nowrap;
+        }
+
         /* Aktive Kalender-Ansicht zuverlässig blau markiert halten */
         .toolbar .view-btn.btn-active,
         .toolbar .view-btn.active {
@@ -178,11 +197,13 @@
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
             <h1 id="headerTitle">Vereinskalender</h1>
-            <div class="header-subtitle" id="headerSubtitle">Training</div>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Training</div>
+            </div>
         </div>
     </div>
-    <div class="header-right">
-        <span class="role-pill" id="roleBadge">–</span>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">–</span>
         <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
             <img id="headerLogoImg" alt="Vereinslogo">
             <span class="logo-fallback" id="headerLogoFallback">V</span>
