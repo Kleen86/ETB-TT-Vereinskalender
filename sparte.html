@@ -2007,13 +2007,17 @@
             if (!entry || typeof entry !== 'object') return;
             const clubMember = membersMap?.[uid] || {};
             const deptRole = resolveDepartmentRole(uid, activeDepartmentId);
+            const resolvedTeam =
+                entry.team ??
+                clubMember.team ??
+                (uid === currentUser?.uid ? (profileData.team || userMemberships?.[clubId]?.team || '') : '');
             merged.set(uid, {
-                ...entry,
                 ...clubMember,
+                ...entry,
                 uid,
                 email: clubMember.email || entry.email || uid,
                 role: deptRole,
-                team: clubMember.team ?? entry.team ?? ''
+                team: resolvedTeam
             });
         });
         return merged;
@@ -2077,12 +2081,55 @@
             teamSel.value = currentTeam;
             teamSel.onchange = async () => {
                 const nextTeam = teamSel.value;
-                await update(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { team: nextTeam }).catch(() => {});
-                await update(ref(db, `users/${uid}/memberships/${clubId}`), { team: nextTeam }).catch(() => {});
-                if (uid === currentUser?.uid) {
-                    profileData.team = nextTeam;
+                const prevTeam = currentTeam;
+                teamSel.disabled = true;
+                setFeedback('membersFeedback', 'Mannschaft wird gespeichert…');
+
+                try {
+                    await update(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { team: nextTeam });
+
+                    // Lokalen State sofort synchron halten, damit Listener-Reihenfolge keinen alten Wert anzeigt
+                    deptMembersMap[activeDepartmentId] = {
+                        ...(deptMembersMap[activeDepartmentId] || {}),
+                        [uid]: {
+                            ...((deptMembersMap[activeDepartmentId] || {})[uid] || {}),
+                            team: nextTeam
+                        }
+                    };
+                    if (membersMap?.[uid]) {
+                        membersMap[uid] = { ...membersMap[uid], team: nextTeam };
+                    }
+                    if (uid === currentUser?.uid) {
+                        profileData.team = nextTeam;
+                        userMemberships[clubId] = {
+                            ...(userMemberships[clubId] || {}),
+                            team: nextTeam
+                        };
+                    }
+
+                    // Ergänzende Pfade best-effort nachziehen (falls DB-Rules es erlauben)
+                    const secondaryWrites = [
+                        update(ref(db, `clubs/${clubId}/members/${uid}`), { team: nextTeam })
+                    ];
+                    if (uid === currentUser?.uid) {
+                        secondaryWrites.push(update(ref(db, `users/${uid}/memberships/${clubId}`), { team: nextTeam }));
+                    }
+                    const secondaryResults = await Promise.allSettled(secondaryWrites);
+                    const hadSecondaryDeny = secondaryResults.some(r => r.status === 'rejected');
+
+                    setFeedback(
+                        'membersFeedback',
+                        hadSecondaryDeny
+                            ? 'Mannschaft in der Sparte gespeichert (Profil-/Mitglieder-Pfad durch DB-Regeln eingeschränkt).'
+                            : 'Mannschaft aktualisiert.'
+                    );
+                } catch (err) {
+                    console.error('Fehler beim Speichern der Mannschaft:', err);
+                    teamSel.value = prevTeam;
+                    setFeedback('membersFeedback', 'Mannschaft konnte nicht gespeichert werden (Berechtigung prüfen).', true);
+                } finally {
+                    teamSel.disabled = false;
                 }
-                setFeedback('membersFeedback', 'Mannschaft aktualisiert.');
             };
             tdTeam.appendChild(teamSel);
             tr.appendChild(tdTeam);
@@ -2672,7 +2719,7 @@
 
         currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
 
-        const clubTeam = deptMemberData.team || mData.team || userMemberships[clubId]?.team || '';
+        const clubTeam = deptMemberData.team ?? mData.team ?? userMemberships[clubId]?.team ?? '';
         userMemberships[clubId] = {
             ...(userMemberships[clubId] || {}),
             clubId,
