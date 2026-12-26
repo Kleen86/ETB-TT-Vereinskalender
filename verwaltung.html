@@ -75,6 +75,34 @@
             flex-wrap: wrap;
             margin-bottom: 0.75rem;
         }
+        .cashbook-filter-bar {
+            display: flex;
+            align-items: flex-end;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+            padding: 0.65rem 0.75rem;
+            border-radius: 10px;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            margin-bottom: 0.75rem;
+        }
+        .cashbook-filter-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+        .cashbook-filter-field label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--crest-dark, #08437d);
+        }
+        .cashbook-filter-field input[type="date"] {
+            padding: 0.42rem 0.55rem;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #fff;
+            font-size: 0.85rem;
+        }
         .cashbook-summary {
             display: flex;
             gap: 0.75rem;
@@ -86,7 +114,7 @@
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 10px;
             padding: 0.55rem 0.8rem;
-            min-width: 160px;
+            min-width: 170px;
         }
         .cashbook-kpi-label {
             font-size: 0.75rem;
@@ -510,19 +538,32 @@
                     <div>
                         <h2 style="margin:0;">Kassenbuch</h2>
                         <p class="admin-note" style="margin:0.2rem 0 0;">
-                            Buchungen erfassen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.
+                            Buchungen erfassen, zeitlich abgrenzen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.
                         </p>
                     </div>
                     <button type="button" class="btn btn-primary" id="openCashbookModalBtn">+ Kassenbuchung anlegen</button>
                 </div>
 
+                <div class="cashbook-filter-bar" aria-label="Zeitliche Abgrenzung">
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterFrom">Von (inklusive)</label>
+                        <input type="date" id="cbFilterFrom">
+                    </div>
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterTo">Bis (inklusive)</label>
+                        <input type="date" id="cbFilterTo">
+                    </div>
+                    <button type="button" class="btn" id="cbResetFilterBtn">Alle Zeiträume</button>
+                    <div id="cbFilterStatus" style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;"></div>
+                </div>
+
                 <div class="cashbook-summary">
                     <div class="cashbook-kpi">
-                        <div class="cashbook-kpi-label">Buchungen</div>
+                        <div class="cashbook-kpi-label">Buchungen (gefiltert)</div>
                         <div class="cashbook-kpi-value" id="cashbookCount">0</div>
                     </div>
                     <div class="cashbook-kpi">
-                        <div class="cashbook-kpi-label">Gesamtsumme</div>
+                        <div class="cashbook-kpi-label">Gesamtsumme (gefiltert)</div>
                         <div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div>
                     </div>
                 </div>
@@ -681,7 +722,7 @@
         isVirtualAdmin: true
     };
 
-    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024; // 2 MB für Data-URL Vorschau in RTDB
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
 
     let currentUser = null;
     let clubId = null;
@@ -696,6 +737,8 @@
     let roleMatrixRef = null;
     let cashbookRef = null;
     let cashbookEntries = [];
+    let cbFilterFrom = "";
+    let cbFilterTo = "";
     let pendingDocPayload = null;
     let departments = [];
     let rawDepartmentsMap = {};
@@ -761,6 +804,41 @@
     const cashbookForm = document.getElementById("cashbookForm");
     const cbDocInput = document.getElementById("cbDocInput");
     const cbDocInfo = document.getElementById("cbDocInfo");
+    const cbFilterFromInput = document.getElementById("cbFilterFrom");
+    const cbFilterToInput = document.getElementById("cbFilterTo");
+    const cbResetFilterBtn = document.getElementById("cbResetFilterBtn");
+    const cbFilterStatus = document.getElementById("cbFilterStatus");
+
+    function syncCashbookFilterFromInputs() {
+        cbFilterFrom = cbFilterFromInput.value || "";
+        cbFilterTo = cbFilterToInput.value || "";
+        renderCashbook();
+    }
+
+    cbFilterFromInput.addEventListener("change", syncCashbookFilterFromInputs);
+    cbFilterToInput.addEventListener("change", syncCashbookFilterFromInputs);
+    cbResetFilterBtn.addEventListener("click", () => {
+        cbFilterFromInput.value = "";
+        cbFilterToInput.value = "";
+        cbFilterFrom = "";
+        cbFilterTo = "";
+        renderCashbook();
+    });
+
+    function getFilteredCashbookEntries() {
+        const hasFrom = Boolean(cbFilterFrom);
+        const hasTo = Boolean(cbFilterTo);
+        const swapped = hasFrom && hasTo && cbFilterFrom > cbFilterTo;
+        const effFrom = swapped ? cbFilterTo : cbFilterFrom;
+        const effTo = swapped ? cbFilterFrom : cbFilterTo;
+
+        return cashbookEntries.filter((entry) => {
+            const d = String(entry?.invoiceDate || "");
+            if (effFrom && (!d || d < effFrom)) return false;
+            if (effTo && (!d || d > effTo)) return false;
+            return true;
+        });
+    }
 
     function openCashbookModal() {
         if (!canEditCashbook()) {
@@ -867,7 +945,7 @@
         }
     });
 
-    /* --- DOKUMENTEN-VIEWER (wie bei Dokumenten) --- */
+    /* --- DOKUMENTEN-VIEWER --- */
     const docViewerBackdrop = document.getElementById("docViewerBackdrop");
     const docViewerTitle = document.getElementById("docViewerTitle");
     const docViewerBody = document.getElementById("docViewerBody");
@@ -939,7 +1017,8 @@
         if (openBtn) openBtn.disabled = !canEditCashbook();
         if (!tbody) return;
 
-        const sorted = [...cashbookEntries].sort((a, b) =>
+        const filtered = getFilteredCashbookEntries();
+        const sorted = [...filtered].sort((a, b) =>
             String(b.invoiceDate || "").localeCompare(String(a.invoiceDate || ""))
         );
 
@@ -947,13 +1026,34 @@
         if (countEl) countEl.textContent = String(sorted.length);
         if (totalEl) totalEl.textContent = formatEur(total);
 
+        if (cbFilterStatus) {
+            const hasFrom = Boolean(cbFilterFrom);
+            const hasTo = Boolean(cbFilterTo);
+            if (!hasFrom && !hasTo) {
+                cbFilterStatus.textContent = `Alle ${cashbookEntries.length} Buchungen`;
+            } else {
+                const swapped = hasFrom && hasTo && cbFilterFrom > cbFilterTo;
+                const effFrom = swapped ? cbFilterTo : cbFilterFrom;
+                const effTo = swapped ? cbFilterFrom : cbFilterTo;
+                const rangeText =
+                    effFrom && effTo
+                        ? `${formatDateDe(effFrom)} – ${formatDateDe(effTo)}`
+                        : effFrom
+                            ? `ab ${formatDateDe(effFrom)}`
+                            : `bis ${formatDateDe(effTo)}`;
+                cbFilterStatus.textContent = `${sorted.length} von ${cashbookEntries.length} (${rangeText}${swapped ? ", Grenzen getauscht" : ""})`;
+            }
+        }
+
         tbody.innerHTML = "";
         if (!sorted.length) {
             const tr = document.createElement("tr");
             const td = document.createElement("td");
             td.colSpan = 5;
             td.style.color = "var(--text-muted)";
-            td.textContent = "Noch keine Kassenbuchungen vorhanden.";
+            td.textContent = cashbookEntries.length
+                ? "Keine Kassenbuchungen im gewählten Zeitraum."
+                : "Noch keine Kassenbuchungen vorhanden.";
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
