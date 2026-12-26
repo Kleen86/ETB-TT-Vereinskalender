@@ -400,7 +400,7 @@
                     <div class="panel-card">
                         <h2 id="membersHeading">Zugriffsberechtigungen</h2>
                         <p class="admin-note" id="membersScopeNote">
-                            Zeigt nur Nutzer, die dieser Sparte zugeordnet sind. Rollenänderungen erfolgen zentral durch den Verein und sind hier nur lesbar. Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt.
+                            Zeigt nur Nutzer, die dieser Sparte zugeordnet sind. Rollenänderungen erfolgen zentral durch den Verein und sind hier nur lesbar. Spartenzuteilungen erfolgen in der Vereinsverwaltung. Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt.
                         </p>
                         <div class="profile-feedback" id="membersFeedback"></div>
                         <div class="table-wrap">
@@ -410,7 +410,6 @@
                                         <th>Mitglied (E-Mail)</th>
                                         <th>Mannschaft</th>
                                         <th>Rolle (zentral)</th>
-                                        <th>Sparten</th>
                                         <th>Aktion</th>
                                     </tr>
                                 </thead>
@@ -1794,110 +1793,28 @@
         });
     }
 
-    /* --- Berechtigungen (spartenbezogen, Rollenänderung zentral durch Verein) --- */
-    function extractRawDepartmentIds(member) {
-        if (!member || typeof member !== 'object') return [];
-        const collected = [];
-        const pushSource = (src) => {
-            if (!src) return;
-            if (Array.isArray(src)) {
-                src.forEach(v => { if (v && typeof v === 'string') collected.push(v); });
-            } else if (typeof src === 'object') {
-                Object.entries(src).forEach(([k, v]) => {
-                    if (v === true) collected.push(k);
-                    else if (typeof v === 'string' && v) collected.push(v);
-                });
-            } else if (typeof src === 'string' && src) {
-                collected.push(src);
-            }
-        };
-        pushSource(member.departmentIds);
-        pushSource(member.departments);
-        pushSource(member.departmentId);
-        pushSource(member.department);
-        return Array.from(new Set(collected));
+    /* --- Berechtigungen (spartenbezogen, ohne Spartenzuteilung hier) --- */
+    function isMemberInActiveDepartment(uid) {
+        const deptMembers = deptMembersMap?.[activeDepartmentId] || {};
+        return Boolean(deptMembers && Object.prototype.hasOwnProperty.call(deptMembers, uid));
     }
 
-    function getAssignableDepartmentIds() {
-        const ids = departments.map(d => d.id);
-        if (!ids.includes(DEFAULT_DEPARTMENT_ID)) ids.unshift(DEFAULT_DEPARTMENT_ID);
-        return ids;
-    }
-
-    function getMemberDepartmentIds(uid, member) {
-        const validIds = new Set(getAssignableDepartmentIds());
-        const setIds = new Set(extractRawDepartmentIds(member).filter(id => validIds.has(id)));
-        Object.entries(deptMembersMap || {}).forEach(([deptId, deptMembers]) => {
-            if (deptMembers && deptMembers[uid] && validIds.has(deptId)) {
-                setIds.add(deptId);
-            }
-        });
-        return Array.from(setIds);
-    }
-
-    function isMemberInActiveDepartment(uid, member) {
-        const assigned = getMemberDepartmentIds(uid, member);
-        if (assigned.includes(activeDepartmentId)) return true;
-        return activeDepartmentId === DEFAULT_DEPARTMENT_ID && assigned.length === 0;
-    }
-
-    function getMergedClubMembers() {
+    function getActiveDepartmentMembers() {
         const merged = new Map();
-        Object.entries(membersMap || {}).forEach(([uid, entry]) => {
-            if (entry && typeof entry === 'object') merged.set(uid, { ...entry, uid });
-        });
-        Object.entries(deptMembersMap || {}).forEach(([deptId, deptMembers]) => {
-            Object.entries(deptMembers || {}).forEach(([uid, entry]) => {
-                if (!entry || typeof entry !== 'object') return;
-                const existing = merged.get(uid) || {};
-                merged.set(uid, {
-                    ...entry,
-                    ...existing,
-                    uid,
-                    email: existing.email || entry.email || uid,
-                    role: existing.role || entry.role || 'reader',
-                    team: existing.team ?? entry.team ?? ''
-                });
+        const deptMembers = deptMembersMap?.[activeDepartmentId] || {};
+        Object.entries(deptMembers).forEach(([uid, entry]) => {
+            if (!entry || typeof entry !== 'object') return;
+            const clubMember = membersMap?.[uid] || {};
+            merged.set(uid, {
+                ...entry,
+                ...clubMember,
+                uid,
+                email: clubMember.email || entry.email || uid,
+                role: clubMember.role || entry.role || 'reader',
+                team: clubMember.team ?? entry.team ?? ''
             });
         });
         return merged;
-    }
-
-    async function toggleMemberDepartmentAssignment(uid, member, deptId, checked, checkboxEl) {
-        if (!canManageDepartmentPermissions() || !clubId) return;
-        const currentIds = new Set(getMemberDepartmentIds(uid, member));
-        if (checked) currentIds.add(deptId);
-        else currentIds.delete(deptId);
-        const nextIds = Array.from(currentIds);
-        if (checkboxEl) checkboxEl.disabled = true;
-        try {
-            if (membersMap?.[uid]) {
-                await set(ref(db, `clubs/${clubId}/members/${uid}/departmentIds`), nextIds);
-            }
-            const deptMemberRef = ref(db, `clubs/${clubId}/departments/${deptId}/members/${uid}`);
-            if (checked) {
-                await set(deptMemberRef, {
-                    uid,
-                    email: member?.email || '',
-                    role: normalizeRole(member?.role || 'reader'),
-                    team: member?.team || '',
-                    firstName: member?.firstName || '',
-                    lastName: member?.lastName || '',
-                    departmentId: deptId,
-                    updatedAt: new Date().toISOString()
-                });
-            } else {
-                await remove(deptMemberRef).catch(() => {});
-            }
-            await update(ref(db, `users/${uid}/memberships/${clubId}`), { departmentIds: nextIds }).catch(() => {});
-            setFeedback('membersFeedback', `Spartenzuteilung für ${member?.email || uid} aktualisiert.`);
-        } catch (err) {
-            console.error(err);
-            setFeedback('membersFeedback', 'Spartenzuteilung fehlgeschlagen.', true);
-            if (checkboxEl) checkboxEl.checked = !checked;
-        } finally {
-            if (checkboxEl) checkboxEl.disabled = false;
-        }
     }
 
     function normalizeRequestScope(entry) {
@@ -1916,22 +1833,20 @@
         return rawDept;
     }
 
-    function renderMembers(members) {
+    function renderMembers() {
         const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
         const deptObj = getActiveDepartmentObj();
         const deptLabel = `${deptObj.icon || DEFAULT_DEPARTMENT_ICON} ${deptObj.name}`;
         document.getElementById('membersHeading').textContent = `Zugriffsberechtigungen (${deptLabel})`;
-        document.getElementById('membersScopeNote').innerHTML = `Zeigt nur Nutzer, die der Sparte <strong>${escapeHtml(deptLabel)}</strong> zugeordnet sind. Rollenänderungen erfolgen zentral durch den Verein und sind hier nur lesbar. Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt.`;
+        document.getElementById('membersScopeNote').innerHTML = `Zeigt die Nutzer, die in der Sparte <strong>${escapeHtml(deptLabel)}</strong> geführt werden. Rollenänderungen erfolgen zentral durch den Verein und sind hier nur lesbar. Spartenzuteilungen werden in der Vereinsverwaltung gepflegt.`;
 
-        const merged = getMergedClubMembers();
-        const entries = Array.from(merged.entries()).filter(([uid, m]) => isMemberInActiveDepartment(uid, m));
+        const entries = Array.from(getActiveDepartmentMembers().entries());
         if (!entries.length) {
-            tbody.innerHTML = `<tr><td colspan="5">Keine Mitglieder in der Sparte ${escapeHtml(deptLabel)}.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4">Keine Mitglieder in der Sparte ${escapeHtml(deptLabel)}.</td></tr>`;
             return;
         }
 
         const availableTeams = Array.from(new Set(teams || []));
-        const assignableDeptIds = getAssignableDepartmentIds();
 
         entries.forEach(([uid, m]) => {
             const tr = document.createElement('tr');
@@ -1960,7 +1875,7 @@
             teamSel.value = currentTeam;
             teamSel.onchange = async () => {
                 const nextTeam = teamSel.value;
-                if (membersMap?.[uid]) await update(ref(db, `clubs/${clubId}/members/${uid}`), { team: nextTeam });
+                if (membersMap?.[uid]) await update(ref(db, `clubs/${clubId}/members/${uid}`), { team: nextTeam }).catch(() => {});
                 await update(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { team: nextTeam }).catch(() => {});
                 await update(ref(db, `users/${uid}/memberships/${clubId}`), { team: nextTeam }).catch(() => {});
                 if (uid === currentUser?.uid) {
@@ -1982,41 +1897,15 @@
             tdRole.appendChild(rolePill);
             tr.appendChild(tdRole);
 
-            const tdDepts = document.createElement('td');
-            const assignedSet = new Set(getMemberDepartmentIds(uid, m));
-            const picker = document.createElement('div');
-            picker.style.display = 'flex';
-            picker.style.flexWrap = 'wrap';
-            picker.style.gap = '0.25rem 0.45rem';
-            assignableDeptIds.forEach((dId) => {
-                const lbl = document.createElement('label');
-                lbl.style.display = 'inline-flex';
-                lbl.style.alignItems = 'center';
-                lbl.style.gap = '0.2rem';
-                lbl.style.fontSize = '0.75rem';
-                const cb = document.createElement('input');
-                cb.type = 'checkbox';
-                cb.checked = assignedSet.has(dId);
-                cb.disabled = !canManageDepartmentPermissions();
-                cb.onchange = () => toggleMemberDepartmentAssignment(uid, m, dId, cb.checked, cb);
-                const sp = document.createElement('span');
-                sp.textContent = getDepartmentLabel(dId);
-                lbl.append(cb, sp);
-                picker.appendChild(lbl);
-            });
-            tdDepts.appendChild(picker);
-            tr.appendChild(tdDepts);
-
             const tdAct = document.createElement('td');
             if (uid !== currentUser?.uid && canManageDepartmentPermissions()) {
                 const banBtn = document.createElement('button'); banBtn.type = 'button'; banBtn.className = 'btn btn-danger member-delete-btn'; banBtn.textContent = 'Sperren';
                 banBtn.onclick = async () => {
-                    if (!confirm('Mitglied wirklich für diesen Verein sperren?')) return;
-                    const assignedIds = getMemberDepartmentIds(uid, m);
+                    if (!confirm('Mitglied wirklich für diese Sparte und den Verein sperren?')) return;
                     await set(ref(db, `clubs/${clubId}/bannedUsers/${uid}`), {
                         uid,
                         email: m?.email || '',
-                        departmentIds: assignedIds,
+                        departmentId: activeDepartmentId,
                         bannedAt: Date.now()
                     });
                     await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/bannedUsers/${uid}`), {
@@ -2057,17 +1946,7 @@
             const appBtn = document.createElement('button'); appBtn.type = 'button'; appBtn.className = 'btn btn-success member-delete-btn'; appBtn.textContent = 'Freigeben';
             appBtn.onclick = async () => {
                 if (!canManageDepartmentPermissions()) return;
-                const deptIds = [activeDepartmentId];
                 const approvedAt = Date.now();
-                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
-                    uid,
-                    email: reqData.email || '',
-                    role: 'reader',
-                    departmentIds: deptIds,
-                    approvedByDepartment: activeDepartmentId,
-                    approvedBy: currentUser?.uid || '',
-                    joinedAt: approvedAt
-                });
                 await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), {
                     uid,
                     email: reqData.email || '',
@@ -2076,15 +1955,22 @@
                     approvedBy: currentUser?.uid || '',
                     joinedAt: approvedAt
                 });
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                    uid,
+                    email: reqData.email || '',
+                    role: 'reader',
+                    approvedByDepartment: activeDepartmentId,
+                    approvedBy: currentUser?.uid || '',
+                    joinedAt: approvedAt
+                }).catch(() => {});
                 await update(ref(db, `users/${uid}/memberships/${clubId}`), {
                     clubId,
                     clubName,
                     role: 'reader',
                     team: '',
-                    departmentIds: deptIds,
                     pendingRole: 'reader',
                     approvedAt
-                });
+                }).catch(() => {});
                 await push(ref(db, `clubs/${clubId}/roleAudit`), {
                     targetUid: uid,
                     targetEmail: reqData.email || '',
@@ -2124,9 +2010,7 @@
 
         const filtered = combined.filter(item => {
             if (item.deptId === activeDepartmentId) return true;
-            const ids = extractRawDepartmentIds(item.info);
-            if (ids.includes(activeDepartmentId)) return true;
-            return item.scope === 'club' && ids.length === 0 && activeDepartmentId === DEFAULT_DEPARTMENT_ID;
+            return item.scope === 'club' && !item.info?.departmentId && activeDepartmentId === DEFAULT_DEPARTMENT_ID;
         });
 
         if (!filtered.length) {
@@ -2147,10 +2031,9 @@
                     await set(ref(db, `clubs/${clubId}/departments/${deptId}/members/${uid}`), { uid, email: info?.email || '', role: 'reader', departmentId: deptId, joinedAt: Date.now() });
                 } else {
                     await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
-                    await set(ref(db, `clubs/${clubId}/members/${uid}`), { uid, email: info?.email || '', role: 'reader', departmentIds: [activeDepartmentId], joinedAt: Date.now() });
-                    await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { uid, email: info?.email || '', role: 'reader', departmentId: activeDepartmentId, joinedAt: Date.now() }).catch(() => {});
+                    await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { uid, email: info?.email || '', role: 'reader', departmentId: activeDepartmentId, joinedAt: Date.now() });
                 }
-                await update(ref(db, `users/${uid}/memberships/${clubId}`), { clubId, clubName, role: 'reader', team: '', departmentIds: [activeDepartmentId] });
+                await update(ref(db, `users/${uid}/memberships/${clubId}`), { clubId, clubName, role: 'reader', team: '' }).catch(() => {});
                 setFeedback('bannedFeedback', 'Nutzer als Leser entsperrt.');
             };
             tdAct.appendChild(btn); tr.appendChild(tdAct); tbody.appendChild(tr);
