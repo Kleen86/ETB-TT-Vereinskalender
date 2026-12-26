@@ -1514,8 +1514,7 @@
 
             const tdEmail = document.createElement("td");
             const fullName = `${m.firstName || ""} ${m.lastName || ""}`.trim();
-            const baseLabel = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
-            tdEmail.textContent = m.team ? `${baseLabel} · ${m.team}` : baseLabel;
+            tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
 
             const tdRole = document.createElement("td");
             const roleSel = document.createElement("select");
