@@ -505,7 +505,7 @@ main { flex: 1; padding: 1rem 1.25rem 2rem; max-width: 1400px; width: 100%; marg
 }
 .logo-preview-box img.visible { display: block; }
 
-/* Theme-Picker (.theme-picker / .theme-btn in verwaltung.html & .theme-picker-grid / .theme-option in firebase-verwaltung.js) */
+/* Theme-Picker */
 .theme-picker,
 .theme-picker-grid {
     display: grid;
@@ -556,7 +556,7 @@ main { flex: 1; padding: 1rem 1.25rem 2rem; max-width: 1400px; width: 100%; marg
 
 .schedule-list { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.45rem; }
 
-/* Sparten-Liste & Sortierung (Drag-and-Drop & Pfeile) */
+/* Sparten-Liste & Sortierung */
 .team-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.85rem; }
 .team-item {
     display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
