@@ -169,9 +169,66 @@
         </section>
 
         <section id="tabPanelBerechtigungen" class="hidden">
-            <div class="panel-card">
-                <h2>Berechtigungen</h2>
-                <p style="color:var(--text-muted); font-size:0.9rem;">Dieser Bereich wird in einem späteren Schritt ausgebaut.</p>
+            <div class="page-stack">
+                <div class="panel-card">
+                    <h2>Zugriffsberechtigungen</h2>
+                    <p class="admin-note">
+                        Mit <strong>Sperren</strong> wird der Nutzer aus diesem Verein entfernt und auf die Sperrliste gesetzt. Andere Vereine werden nicht verändert.
+                    </p>
+                    <div class="profile-feedback" id="membersFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Mitglied (E-Mail)</th>
+                                    <th>Rolle</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Offene Beitrittsanfragen</h2>
+                    <p class="admin-note">
+                        Neue Vereinsanfragen prüfen und <strong>Freigeben</strong> oder <strong>Ablehnen</strong>.
+                    </p>
+                    <div class="profile-feedback" id="pendingFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Nutzer (E-Mail)</th>
+                                    <th>Status</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingRequestsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Sperrliste</h2>
+                    <p class="admin-note">
+                        Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen; andere Vereine bleiben eigenständig und unverändert.
+                    </p>
+                    <div class="profile-feedback" id="bannedFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Gesperrter Nutzer (E-Mail / UID)</th>
+                                    <th>Gesperrt am</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bannedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -213,12 +270,17 @@
     let currentRole = "reader";
     let currentTheme = "blue";
     let memberships = {};
+    let membersMap = {};
+    let pendingRequestsMap = {};
+    let bannedUsersMap = {};
     let departments = [];
     let teams = [];
     let halls = [];
     let trainingSchedules = [];
     let hallsRef = null;
     let schedulesRef = null;
+    let joinRequestsRef = null;
+    let bannedRef = null;
     let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
     let editingIconDeptId = null;
     let draggedDeptId = null;
@@ -295,6 +357,12 @@
         });
         const label = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
         document.getElementById("headerSubtitle").textContent = label;
+
+        if (safeTab === "berechtigungen" && currentRole === "admin") {
+            renderMembers(membersMap);
+            renderPendingRequests();
+            renderBannedUsers(bannedUsersMap);
+        }
     }
 
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
@@ -570,6 +638,436 @@
             setFeedback("scheduleFeedback", `Speichern fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
         }
     });
+
+    /* --- ZUGRIFFSBERECHTIGUNGEN, FREIGABEN & SPERRLISTE --- */
+    function isPendingMemberEntry(entry) {
+        if (!entry || typeof entry !== "object") return false;
+        const status = String(entry.status || "").toLowerCase();
+        return (
+            entry.pending === true ||
+            entry.approved === false ||
+            status === "pending" ||
+            status === "ausstehend" ||
+            String(entry.role || "").toLowerCase() === "pending"
+        );
+    }
+
+    function getCombinedPendingRequests() {
+        const combined = new Map();
+
+        Object.entries(membersMap || {}).forEach(([uid, entry]) => {
+            if (isPendingMemberEntry(entry)) {
+                combined.set(uid, { source: "members", uid, ...(entry || {}) });
+            }
+        });
+
+        Object.entries(pendingRequestsMap || {}).forEach(([uid, entry]) => {
+            const status = String(entry?.status || "pending").toLowerCase();
+            if (status === "pending" || status === "ausstehend" || !entry?.status) {
+                const existing = combined.get(uid) || {};
+                combined.set(uid, {
+                    ...existing,
+                    ...(entry || {}),
+                    source: existing.source === "members" ? "both" : "joinRequests",
+                    uid
+                });
+            }
+        });
+
+        return Array.from(combined.entries());
+    }
+
+    async function approveJoinRequest(uid, reqEntry, btn) {
+        if (currentRole !== "admin" || !clubId) return;
+        const email = reqEntry?.email || uid;
+        btn.disabled = true;
+        setFeedback("pendingFeedback", `Gebe Zugang für ${email} frei …`);
+
+        try {
+            const nowIso = new Date().toISOString();
+            const role = (reqEntry?.role && reqEntry.role !== "pending") ? reqEntry.role : "reader";
+            const team = reqEntry?.team || "";
+
+            await update(ref(db, `clubs/${clubId}/members/${uid}`), {
+                uid,
+                email,
+                role,
+                status: "approved",
+                pending: null,
+                approved: true,
+                firstName: reqEntry?.firstName || "",
+                lastName: reqEntry?.lastName || "",
+                birthDate: reqEntry?.birthDate || "",
+                team,
+                approvedAt: nowIso
+            });
+
+            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
+                clubId,
+                clubName,
+                role,
+                team
+            });
+
+            let targetUserData = {};
+            try {
+                const targetSnap = await get(ref(db, `users/${uid}`));
+                targetUserData = targetSnap.val() || {};
+            } catch (_) {}
+
+            if (!targetUserData.clubId || targetUserData.clubId === clubId) {
+                try {
+                    await update(ref(db, `users/${uid}`), {
+                        email: targetUserData.email || email,
+                        clubId,
+                        clubName,
+                        role,
+                        pendingApproval: null,
+                        bannedFromClub: null,
+                        updatedAt: nowIso
+                    });
+                } catch (_) {}
+            }
+
+            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)).catch(() => {});
+            setFeedback("pendingFeedback", `${email} wurde für „${clubName}“ freigegeben.`);
+        } catch (err) {
+            console.error("Approve join request error:", err);
+            setFeedback("pendingFeedback", `Freigabe fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    async function rejectJoinRequest(uid, reqEntry, btn) {
+        if (currentRole !== "admin" || !clubId) return;
+        const email = reqEntry?.email || uid;
+        if (!confirm(`Beitrittsanfrage von ${email} für „${clubName}“ ablehnen?`)) return;
+
+        btn.disabled = true;
+        setFeedback("pendingFeedback", `Lehne Anfrage von ${email} ab …`);
+
+        try {
+            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)).catch(() => {});
+            if (reqEntry?.source === "members" || reqEntry?.source === "both" || isPendingMemberEntry(membersMap?.[uid])) {
+                await remove(ref(db, `clubs/${clubId}/members/${uid}`));
+            }
+            setFeedback("pendingFeedback", `Anfrage von ${email} wurde abgelehnt.`);
+        } catch (err) {
+            console.error("Reject join request error:", err);
+            setFeedback("pendingFeedback", `Ablehnen fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    function renderPendingRequests() {
+        const tbody = document.getElementById("pendingRequestsTableBody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+
+        const entries = getCombinedPendingRequests();
+        if (!entries.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 3;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Keine offenen Beitrittsanfragen für diesen Verein.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement("tr");
+
+            const tdUser = document.createElement("td");
+            const fullName = `${entry?.firstName || ""} ${entry?.lastName || ""}`.trim();
+            if (fullName && entry?.email) tdUser.textContent = `${fullName} (${entry.email})`;
+            else if (entry?.email) tdUser.textContent = entry.email;
+            else tdUser.textContent = uid;
+
+            const tdStatus = document.createElement("td");
+            const pill = document.createElement("span");
+            pill.className = "status-pending";
+            pill.textContent = "Ausstehend";
+            tdStatus.appendChild(pill);
+
+            const tdActions = document.createElement("td");
+            const wrap = document.createElement("div");
+            wrap.className = "member-actions-cell";
+
+            const approveBtn = document.createElement("button");
+            approveBtn.type = "button";
+            approveBtn.className = "btn btn-success member-delete-btn";
+            approveBtn.textContent = "Freigeben";
+            approveBtn.onclick = () => approveJoinRequest(uid, entry || {}, approveBtn);
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.type = "button";
+            rejectBtn.className = "btn btn-danger member-delete-btn";
+            rejectBtn.textContent = "Ablehnen";
+            rejectBtn.onclick = () => rejectJoinRequest(uid, entry || {}, rejectBtn);
+
+            wrap.append(approveBtn, rejectBtn);
+            tdActions.appendChild(wrap);
+
+            tr.append(tdUser, tdStatus, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function banMemberFromClub(uid, member, btn) {
+        if (currentRole !== "admin" || !clubId) return;
+        const email = member?.email || uid;
+        const isSelf = uid === currentUser?.uid;
+
+        const msg = isSelf
+            ? `Eigenen Zugang (${email}) wirklich aus „${clubName}“ entfernen und sperren?`
+            : `Nutzer ${email} aus „${clubName}“ entfernen und auf die Sperrliste setzen?`;
+        if (!confirm(msg)) return;
+
+        btn.disabled = true;
+        setFeedback("membersFeedback", `Sperre ${email} …`);
+
+        try {
+            const nowIso = new Date().toISOString();
+
+            await set(ref(db, `clubs/${clubId}/bannedUsers/${uid}`), {
+                uid,
+                email,
+                clubId,
+                clubName,
+                role: member?.role || "reader",
+                firstName: member?.firstName || "",
+                lastName: member?.lastName || "",
+                birthDate: member?.birthDate || "",
+                team: member?.team || "",
+                bannedAt: nowIso,
+                bannedByUid: currentUser.uid
+            });
+
+            await remove(ref(db, `clubs/${clubId}/members/${uid}`));
+
+            const targetUserSnap = await get(ref(db, `users/${uid}`));
+            const targetUserData = targetUserSnap.val() || {};
+            const remainingMemberships = { ...(targetUserData.memberships || {}) };
+            delete remainingMemberships[clubId];
+
+            const remainingEntries = Object.entries(remainingMemberships);
+            if (remainingEntries.length > 0) {
+                const [nextClubId, nextInfo] = remainingEntries[0];
+                const nextClubName = nextInfo?.clubName || nextClubId;
+                const nextRole = nextInfo?.role || "reader";
+
+                await update(ref(db, `users/${uid}`), {
+                    [`memberships/${clubId}`]: null,
+                    clubId: targetUserData.clubId === clubId ? nextClubId : (targetUserData.clubId || nextClubId),
+                    clubName: targetUserData.clubId === clubId ? nextClubName : (targetUserData.clubName || nextClubName),
+                    role: targetUserData.clubId === clubId ? nextRole : (targetUserData.role || nextRole),
+                    bannedFromClub: null
+                });
+
+                if (isSelf) {
+                    window.location.reload();
+                    return;
+                }
+
+                setFeedback("membersFeedback", `${email} wurde aus „${clubName}“ entfernt und gesperrt (andere Vereine bleiben erhalten).`);
+            } else {
+                await update(ref(db, `users/${uid}`), {
+                    [`memberships/${clubId}`]: null,
+                    clubId: null,
+                    clubName: null,
+                    role: null,
+                    bannedFromClub: {
+                        active: true,
+                        clubId,
+                        clubName,
+                        bannedAt: nowIso
+                    }
+                });
+
+                if (isSelf) {
+                    await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`, guardState, stopGuard);
+                    return;
+                }
+
+                setFeedback("membersFeedback", `${email} wurde aus „${clubName}“ entfernt und gesperrt.`);
+            }
+        } catch (err) {
+            console.error("Ban member error:", err);
+            setFeedback("membersFeedback", `Sperren fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    async function restoreBannedMemberToClub(uid, banEntry, btn) {
+        if (currentRole !== "admin" || !clubId) return;
+        const email = banEntry?.email || uid;
+        if (!confirm(`Nutzer ${email} entsperren und direkt in „${clubName}“ zurückführen? Andere Vereine bleiben unverändert.`)) {
+            return;
+        }
+
+        btn.disabled = true;
+        setFeedback("bannedFeedback", `Stelle Zugang für ${email} wieder her …`);
+
+        try {
+            const nowIso = new Date().toISOString();
+
+            await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
+            await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                uid,
+                email,
+                role: banEntry?.role || "reader",
+                firstName: banEntry?.firstName || "",
+                lastName: banEntry?.lastName || "",
+                birthDate: banEntry?.birthDate || "",
+                team: banEntry?.team || "",
+                joinedAt: nowIso
+            });
+
+            let targetUserData = {};
+            try {
+                const targetUserSnap = await get(ref(db, `users/${uid}`));
+                targetUserData = targetUserSnap.val() || {};
+            } catch (_) {}
+
+            const restoredRole =
+                targetUserData.memberships?.[clubId]?.role ||
+                banEntry?.role ||
+                "reader";
+            const restoredTeam =
+                targetUserData.memberships?.[clubId]?.team ||
+                banEntry?.team ||
+                "";
+
+            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
+                clubId,
+                clubName,
+                role: restoredRole,
+                team: restoredTeam
+            });
+
+            const canUpdateRootUser =
+                !targetUserData.clubId ||
+                targetUserData.clubId === clubId ||
+                targetUserData.bannedFromClub?.clubId === clubId;
+
+            if (canUpdateRootUser) {
+                try {
+                    await update(ref(db, `users/${uid}`), {
+                        email: targetUserData.email || email,
+                        clubId,
+                        clubName,
+                        role: restoredRole,
+                        bannedFromClub: null,
+                        updatedAt: nowIso
+                    });
+                } catch (rootErr) {
+                    console.warn("Root users update skipped (user belongs to another club):", rootErr?.code || rootErr);
+                }
+            }
+
+            setFeedback("bannedFeedback", `${email} wurde entsperrt und in „${clubName}“ zurückgeführt.`);
+        } catch (err) {
+            console.error("Restore banned member error:", err);
+            setFeedback("bannedFeedback", `Wiederherstellen fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
+            btn.disabled = false;
+        }
+    }
+
+    function renderBannedUsers(bannedObj) {
+        const tbody = document.getElementById("bannedTableBody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+
+        const entries = Object.entries(bannedObj || {});
+        if (!entries.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 3;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Keine gesperrten Nutzer für diesen Verein.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement("tr");
+
+            const tdUser = document.createElement("td");
+            const fullName = `${entry?.firstName || ""} ${entry?.lastName || ""}`.trim();
+            if (fullName && entry?.email) tdUser.textContent = `${fullName} (${entry.email})`;
+            else if (entry?.email) tdUser.textContent = `${entry.email} (${uid})`;
+            else tdUser.textContent = uid;
+
+            const tdDate = document.createElement("td");
+            tdDate.textContent = entry?.bannedAt
+                ? new Date(entry.bannedAt).toLocaleDateString("de-DE")
+                : "–";
+
+            const tdActions = document.createElement("td");
+            const wrap = document.createElement("div");
+            wrap.className = "member-actions-cell";
+
+            const restoreBtn = document.createElement("button");
+            restoreBtn.type = "button";
+            restoreBtn.className = "btn btn-success member-delete-btn";
+            restoreBtn.textContent = "Entsperren & zurückführen";
+            restoreBtn.onclick = () => restoreBannedMemberToClub(uid, entry || {}, restoreBtn);
+
+            wrap.appendChild(restoreBtn);
+            tdActions.appendChild(wrap);
+            tr.append(tdUser, tdDate, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderMembers(membersObj) {
+        const tbody = document.getElementById("membersTableBody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+        Object.entries(membersObj || {})
+            .filter(([, m]) => !isPendingMemberEntry(m))
+            .forEach(([uid, m]) => {
+                const tr = document.createElement("tr");
+                const tdEmail = document.createElement("td");
+                const fullName = `${m.firstName || ""} ${m.lastName || ""}`.trim();
+                const baseLabel = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
+                tdEmail.textContent = m.team ? `${baseLabel} · ${m.team}` : baseLabel;
+
+                const tdRole = document.createElement("td");
+                const sel = document.createElement("select");
+                [["admin", "Admin"], ["captain", "Captain"], ["reader", "Leser"]].forEach(([val, label]) => {
+                    const opt = document.createElement("option");
+                    opt.value = val; opt.textContent = label;
+                    if (m.role === val) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+                sel.onchange = async () => {
+                    await set(ref(db, `clubs/${clubId}/members/${uid}/role`), sel.value);
+                    await update(ref(db, `users/${uid}/memberships/${clubId}`), { role: sel.value });
+                    if (uid === currentUser?.uid) {
+                        await set(ref(db, `users/${uid}/role`), sel.value);
+                    }
+                };
+                tdRole.appendChild(sel);
+
+                const tdActions = document.createElement("td");
+                const actionsWrap = document.createElement("div");
+                actionsWrap.className = "member-actions-cell";
+                const banBtn = document.createElement("button");
+                banBtn.type = "button";
+                banBtn.className = "btn btn-danger member-delete-btn";
+                banBtn.textContent = "Sperren";
+                banBtn.onclick = () => banMemberFromClub(uid, m, banBtn);
+                actionsWrap.appendChild(banBtn);
+                tdActions.appendChild(actionsWrap);
+
+                tr.append(tdEmail, tdRole, tdActions);
+                tbody.appendChild(tr);
+            });
+    }
 
     function renderSidebarClubs() {
         const wrap = document.getElementById("sidebarClubList");
@@ -1012,6 +1510,8 @@
         const refs = createClubRefs(clubId);
         hallsRef = ref(db, `clubs/${clubId}/halls`);
         schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
+        joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
+        bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
 
         onValue(refs.themeRef, (snap) => {
             const t = snap.val() || "blue";
@@ -1036,6 +1536,28 @@
             const data = snap.val();
             trainingSchedules = data ? Object.values(data) : [];
             renderTrainingSchedules();
+        });
+
+        onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
+            membersMap = snap.val() || {};
+            if (currentRole === "admin") {
+                renderMembers(membersMap);
+                renderPendingRequests();
+            }
+        });
+
+        onValue(joinRequestsRef, (snap) => {
+            pendingRequestsMap = snap.val() || {};
+            if (currentRole === "admin") renderPendingRequests();
+        });
+
+        onValue(bannedRef, async (snap) => {
+            bannedUsersMap = snap.val() || {};
+            if (currentUser && bannedUsersMap[currentUser.uid]) {
+                await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`, guardState, stopGuard);
+                return;
+            }
+            if (currentRole === "admin") renderBannedUsers(bannedUsersMap);
         });
 
         onValue(refs.departmentsRef, async (snap) => {
