@@ -7,6 +7,24 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        /* Header: Rollenanzeige um 1/3 verkleinert in der Zeile unter dem Verein, rechts neben dem Logo */
+        .header-subtitle-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 0.08rem;
+        }
+        .header-right--subrow {
+            align-items: flex-end;
+        }
+        .role-pill--subrow {
+            font-size: 0.67rem;
+            padding: 0.12rem 0.45rem;
+            line-height: 1.1;
+            transform: scale(0.667);
+            transform-origin: right center;
+        }
+
         .matrix-table {
             width: 100%;
             border-collapse: collapse;
@@ -339,11 +357,13 @@
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
             <h1 id="headerTitle">Gesamtverein</h1>
-            <div class="header-subtitle" id="headerSubtitle">Verwaltung</div>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Verwaltung</div>
+            </div>
         </div>
     </div>
-    <div class="header-right">
-        <span class="role-pill" id="roleBadge">–</span>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">–</span>
         <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
             <img id="headerLogoImg" alt="Vereinslogo">
             <span class="logo-fallback" id="headerLogoFallback">V</span>
