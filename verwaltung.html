@@ -67,36 +67,50 @@
             flex-wrap: wrap;
         }
 
-        /* Sparten-Rollenzuweisung in Mitglieder-Tabelle */
-        .dept-role-grid {
+        /* Rollen & Sparten Modal-Tabelle */
+        .roles-depts-summary {
             display: flex;
             flex-direction: column;
+            align-items: flex-start;
             gap: 0.35rem;
         }
-        .dept-role-row {
+        .roles-depts-pills {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.28rem 0.45rem;
-            border-radius: 7px;
-            background: var(--crest-soft, #eef4fa);
-            border: 1px solid var(--crest-border, #c6d8ec);
-            font-size: 0.78rem;
+            flex-wrap: wrap;
+            gap: 0.28rem;
         }
-        .dept-role-row label {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-            margin: 0;
-            cursor: pointer;
+        .roles-depts-modal-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+        .roles-depts-modal-table th,
+        .roles-depts-modal-table td {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            padding: 0.55rem 0.7rem;
+            vertical-align: middle;
+        }
+        .roles-depts-modal-table thead th {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 800;
+            text-align: left;
         }
         .dept-role-select {
-            padding: 0.18rem 0.35rem;
-            border-radius: 6px;
+            width: 100%;
+            padding: 0.38rem 0.55rem;
+            border-radius: 7px;
             border: 1px solid var(--crest-border, #c6d8ec);
             background: #fff;
-            font-size: 0.76rem;
+            font-size: 0.86rem;
+            color: var(--text);
+        }
+        .dept-sub-hint {
+            display: block;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            margin-top: 0.12rem;
+            font-weight: 400;
         }
 
         /* Kassenbuch */
@@ -251,7 +265,7 @@
             cursor: pointer;
         }
 
-        /* Modal: Kassenbuchung & Dokument anlegen */
+        /* Modal: Kassenbuchung, Dokument & Rollen/Sparten */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -267,7 +281,7 @@
         }
         .modal-card {
             width: 100%;
-            max-width: 540px;
+            max-width: 560px;
             max-height: 90vh;
             background: #fff;
             border-radius: 14px;
@@ -497,7 +511,7 @@
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen (getrennte Vereins- &amp; Spartenrollen)</h2>
                     <p class="admin-note">
-                        Jeder Teilbereich hat eine eigene Rolle: Links die <strong>Vereinsrolle</strong> (Verwaltung), rechts pro zugeteilter Sparte die <strong>eigene Spartenrolle</strong> (mehrfach in Firebase unter <code>departments/{deptId}/members/{uid}/role</code> abgelegt). So kann jemand im Verein <em>Leser</em> und in einer Sparte <em>Admin</em> sein – oder umgekehrt.
+                        Klicke bei einem Mitglied auf <strong>Rollen &amp; Sparten</strong>, um im Zusatzfenster für <strong>Verwaltung</strong> (Vereinsrolle) sowie jede angelegte Sparte eine eigene Rolle per Dropdown zuzuweisen.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -505,8 +519,7 @@
                             <thead>
                                 <tr>
                                     <th>Mitglied (E-Mail)</th>
-                                    <th>Vereinsrolle</th>
-                                    <th>Sparten &amp; Spartenrollen</th>
+                                    <th>Rollen &amp; Sparten</th>
                                     <th>Aktion</th>
                                 </tr>
                             </thead>
@@ -658,6 +671,34 @@
         </section>
     </div>
 </main>
+
+<!-- Modal: Rollen & Sparten zuordnen -->
+<div class="modal-backdrop hidden" id="rolesDeptsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="rolesDeptsModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="rolesDeptsModalTitle">Rollen &amp; Sparten</h3>
+            <button type="button" class="btn" id="closeRolesDeptsModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="rolesDeptsModalMemberInfo" style="font-size:0.86rem; font-weight:700; color:var(--crest-dark);"></div>
+            <div class="table-wrap">
+                <table class="roles-depts-modal-table">
+                    <thead>
+                        <tr>
+                            <th>Sparte / Bereich</th>
+                            <th>Rolle</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rolesDeptsModalTableBody"></tbody>
+                </table>
+            </div>
+            <div class="profile-feedback" id="rolesDeptsModalFeedback"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-primary" id="doneRolesDeptsModalBtn">Fertig</button>
+        </div>
+    </div>
+</div>
 
 <!-- Modal: Zentrales Dokument hochladen -->
 <div class="modal-backdrop hidden" id="clubDocModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="clubDocModalTitle">
@@ -814,7 +855,6 @@
         }
     ];
 
-    // Keine impliziten Captain-Rechte auf Administration/Bearbeitung: nur explizit gesetzte Haken gelten.
     const DEFAULT_ROLE_MATRIX = {
         mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
         ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
@@ -838,7 +878,7 @@
     let currentUser = null;
     let clubId = null;
     let clubName = "Verein";
-    let currentRole = "reader"; // Vereinsrolle (Verwaltung)
+    let currentRole = "reader";
     let currentTheme = "blue";
     let memberships = {};
     let membersMap = {};
@@ -866,6 +906,7 @@
     let editingIconDeptId = null;
     let draggedDeptId = null;
     let activeMgmtTab = "verwaltung";
+    let activeRolesDeptsUid = null;
     let isPersistingOrder = false;
     let stopGuard = null;
     let activePreviewBlobUrl = null;
@@ -890,6 +931,10 @@
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    const rolesDeptsModalBackdrop = document.getElementById("rolesDeptsModalBackdrop");
+    const rolesDeptsModalTableBody = document.getElementById("rolesDeptsModalTableBody");
+    const rolesDeptsModalMemberInfo = document.getElementById("rolesDeptsModalMemberInfo");
 
     const docPreviewModal = document.getElementById("docPreviewModal");
     const docPreviewTitle = document.getElementById("docPreviewTitle");
@@ -948,6 +993,114 @@
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
+    }
+
+    /* --- ZUSATZFENSTER: ROLLEN & SPARTEN --- */
+    function openRolesDeptsModal(uid) {
+        const member = membersMap?.[uid];
+        if (!member) return;
+        activeRolesDeptsUid = uid;
+        const fullName = `${member.firstName || ""} ${member.lastName || ""}`.trim();
+        rolesDeptsModalMemberInfo.textContent = fullName
+            ? `${fullName} (${member.email || uid})`
+            : (member.email || uid);
+        setFeedback("rolesDeptsModalFeedback", "");
+        renderRolesDeptsModalContent(uid);
+        rolesDeptsModalBackdrop.classList.remove("hidden");
+    }
+
+    function closeRolesDeptsModal() {
+        activeRolesDeptsUid = null;
+        rolesDeptsModalBackdrop.classList.add("hidden");
+        rolesDeptsModalTableBody.innerHTML = "";
+        setFeedback("rolesDeptsModalFeedback", "");
+    }
+
+    document.getElementById("closeRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
+    document.getElementById("doneRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
+    rolesDeptsModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === rolesDeptsModalBackdrop) closeRolesDeptsModal();
+    });
+
+    function renderRolesDeptsModalContent(uid) {
+        const member = membersMap?.[uid];
+        if (!member) return;
+
+        rolesDeptsModalTableBody.innerHTML = "";
+        const assignableRoles = getAssignableRoles();
+        const assignedIds = new Set(getValidAssignedDepartmentIds(member));
+        const isAdmin = currentRole === "admin";
+
+        // Zeile 1: Verwaltung (führt Verwaltung und Verein zusammen)
+        const trAdmin = document.createElement("tr");
+
+        const tdAdminName = document.createElement("td");
+        tdAdminName.innerHTML = `<strong>${VIRTUAL_ADMIN_DEPT.icon} Verwaltung</strong><span class="dept-sub-hint">Verein &amp; Verwaltung (alle Vereins-Reiter)</span>`;
+
+        const tdAdminRole = document.createElement("td");
+        const adminRoleSel = document.createElement("select");
+        adminRoleSel.className = "dept-role-select";
+        adminRoleSel.setAttribute("aria-label", `Rolle für Verwaltung (${member.email || uid})`);
+        const currentClubRole = getClubRole(member);
+        assignableRoles.forEach((role) => {
+            const opt = document.createElement("option");
+            opt.value = role.key;
+            opt.textContent = role.label;
+            if (currentClubRole === role.key) opt.selected = true;
+            adminRoleSel.appendChild(opt);
+        });
+        adminRoleSel.disabled = !isAdmin;
+        adminRoleSel.addEventListener("change", () => {
+            updateClubRole(uid, membersMap?.[uid] || member, adminRoleSel.value, adminRoleSel, "rolesDeptsModalFeedback");
+        });
+        tdAdminRole.appendChild(adminRoleSel);
+        trAdmin.append(tdAdminName, tdAdminRole);
+        rolesDeptsModalTableBody.appendChild(trAdmin);
+
+        // Weitere Zeilen: Alle angelegten Sparten
+        departments.forEach((dept) => {
+            const tr = document.createElement("tr");
+
+            const tdName = document.createElement("td");
+            tdName.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+
+            const tdRole = document.createElement("td");
+            const sel = document.createElement("select");
+            sel.className = "dept-role-select";
+            sel.setAttribute("aria-label", `Rolle in ${dept.name} für ${member.email || uid}`);
+
+            const isAssigned = assignedIds.has(dept.id);
+            const currentDeptRole = getDepartmentRole(uid, dept.id, member);
+
+            const noneOpt = document.createElement("option");
+            noneOpt.value = "__NONE__";
+            noneOpt.textContent = "— Nicht zugeteilt —";
+            if (!isAssigned) noneOpt.selected = true;
+            sel.appendChild(noneOpt);
+
+            assignableRoles.forEach((role) => {
+                const opt = document.createElement("option");
+                opt.value = role.key;
+                opt.textContent = role.label;
+                if (isAssigned && currentDeptRole === role.key) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            sel.disabled = !isAdmin;
+            sel.addEventListener("change", async () => {
+                const nextVal = sel.value;
+                const latestMember = membersMap?.[uid] || member;
+                if (nextVal === "__NONE__") {
+                    await setMemberDepartmentRoleSelection(uid, latestMember, dept.id, null, sel);
+                } else {
+                    await setMemberDepartmentRoleSelection(uid, latestMember, dept.id, nextVal, sel);
+                }
+            });
+
+            tdRole.appendChild(sel);
+            tr.append(tdName, tdRole);
+            rolesDeptsModalTableBody.appendChild(tr);
+        });
     }
 
     /* --- ZENTRALE DOKUMENTE --- */
@@ -2060,7 +2213,7 @@
         return rawIds.filter(id => validIds.has(id));
     }
 
-    async function updateClubRole(uid, member, nextRole, selectEl) {
+    async function updateClubRole(uid, member, nextRole, selectEl, feedbackTargetId = "membersFeedback") {
         if (currentRole !== "admin" || !clubId) return;
         const normalizedNext = normalizeRole(nextRole);
         const previousRole = getClubRole(member);
@@ -2095,117 +2248,87 @@
                 createdAt: nowMs
             }).catch(() => {});
 
-            setFeedback("membersFeedback", `Vereinsrolle für ${email} auf „${roleLabels[normalizedNext]}“ gesetzt (Spartenrollen bleiben unverändert).`);
+            setFeedback(feedbackTargetId, `Rolle für Verwaltung (${email}) auf „${roleLabels[normalizedNext]}“ gesetzt.`);
         } catch (err) {
             console.error("Club role update error:", err);
-            setFeedback("membersFeedback", `Rollenänderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+            setFeedback(feedbackTargetId, `Rollenänderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
             if (selectEl) selectEl.value = previousRole;
         } finally {
-            if (selectEl) selectEl.disabled = false;
+            if (selectEl) selectEl.disabled = currentRole !== "admin";
         }
     }
 
-    async function updateDepartmentRole(uid, member, deptId, nextRole, selectEl) {
+    async function setMemberDepartmentRoleSelection(uid, member, deptId, roleOrNull, selectEl) {
         if (currentRole !== "admin" || !clubId || deptId === VIRTUAL_ADMIN_DEPT_ID) return;
-        const normalizedNext = normalizeRole(nextRole);
-        const previousRole = getDepartmentRole(uid, deptId, member);
         const email = member?.email || uid;
+        const currentAssigned = new Set(getValidAssignedDepartmentIds(member));
+        const previousAssigned = currentAssigned.has(deptId);
+        const previousRole = previousAssigned ? getDepartmentRole(uid, deptId, member) : "__NONE__";
+
         if (selectEl) selectEl.disabled = true;
 
         try {
             const nowMs = Date.now();
             const updates = {};
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/uid`] = uid;
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/email`] = email;
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/departmentId`] = deptId;
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/role`] = normalizedNext;
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/roleUpdatedAt`] = nowMs;
-            updates[`clubs/${clubId}/departments/${deptId}/members/${uid}/roleUpdatedBy`] = currentUser.uid;
-            updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = normalizedNext;
-            updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = normalizedNext;
 
-            await update(ref(db), updates);
+            if (roleOrNull === null) {
+                currentAssigned.delete(deptId);
+                const nextIds = Array.from(currentAssigned);
+                updates[`clubs/${clubId}/members/${uid}/departmentIds`] = nextIds;
+                updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = null;
+                updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = null;
+                updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = null;
 
-            await push(ref(db, `clubs/${clubId}/roleAudit`), {
-                targetUid: uid,
-                targetEmail: email,
-                scope: "department",
-                departmentId: deptId,
-                action: "department_role_change",
-                previousRole,
-                newRole: normalizedNext,
-                actorUid: currentUser.uid,
-                actorEmail: currentUser.email || "",
-                createdAt: nowMs
-            }).catch(() => {});
+                await update(ref(db), updates);
+                setFeedback("rolesDeptsModalFeedback", `${email} aus „${getDepartmentLabel(deptId)}“ entfernt.`);
+            } else {
+                const normalizedNext = normalizeRole(roleOrNull);
+                currentAssigned.add(deptId);
+                const nextIds = Array.from(currentAssigned);
 
-            setFeedback(
-                "membersFeedback",
-                `Spartenrolle für ${email} in „${getDepartmentLabel(deptId)}“ auf „${roleLabels[normalizedNext]}“ gesetzt.`
-            );
-            renderSidebarDepartments();
-        } catch (err) {
-            console.error("Department role update error:", err);
-            setFeedback("membersFeedback", `Spartenrollen-Änderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
-            if (selectEl) selectEl.value = previousRole;
-        } finally {
-            if (selectEl) selectEl.disabled = false;
-        }
-    }
+                updates[`clubs/${clubId}/members/${uid}/departmentIds`] = nextIds;
+                updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = {
+                    uid,
+                    email,
+                    role: normalizedNext,
+                    team: member?.team || "",
+                    firstName: member?.firstName || "",
+                    lastName: member?.lastName || "",
+                    departmentId: deptId,
+                    roleUpdatedAt: nowMs,
+                    roleUpdatedBy: currentUser.uid,
+                    updatedAt: new Date().toISOString()
+                };
+                updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = normalizedNext;
+                updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = normalizedNext;
 
-    async function toggleMemberDepartment(uid, member, deptId, checked, checkboxEl) {
-        if (currentRole !== "admin" || !clubId) return;
-        const currentAssigned = new Set(getValidAssignedDepartmentIds(member));
-        if (checked) currentAssigned.add(deptId);
-        else currentAssigned.delete(deptId);
+                await update(ref(db), updates);
 
-        const nextIds = Array.from(currentAssigned);
-        const email = member?.email || uid;
-        const clubRole = getClubRole(member);
-        if (checkboxEl) checkboxEl.disabled = true;
+                await push(ref(db, `clubs/${clubId}/roleAudit`), {
+                    targetUid: uid,
+                    targetEmail: email,
+                    scope: "department",
+                    departmentId: deptId,
+                    action: "department_role_change",
+                    previousRole,
+                    newRole: normalizedNext,
+                    actorUid: currentUser.uid,
+                    actorEmail: currentUser.email || "",
+                    createdAt: nowMs
+                }).catch(() => {});
 
-        try {
-            const updates = {};
-            updates[`clubs/${clubId}/members/${uid}/departmentIds`] = nextIds;
-            updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
-
-            if (deptId !== VIRTUAL_ADMIN_DEPT_ID) {
-                if (checked) {
-                    const initialDeptRole = getDepartmentRole(uid, deptId, member) || "reader";
-                    updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = {
-                        uid,
-                        email,
-                        role: initialDeptRole,
-                        team: member?.team || "",
-                        firstName: member?.firstName || "",
-                        lastName: member?.lastName || "",
-                        departmentId: deptId,
-                        updatedAt: new Date().toISOString()
-                    };
-                    updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = initialDeptRole;
-                    updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = initialDeptRole;
-                } else {
-                    updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = null;
-                    updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = null;
-                    updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = null;
-                }
+                setFeedback("rolesDeptsModalFeedback", `Rolle in „${getDepartmentLabel(deptId)}“ auf „${roleLabels[normalizedNext]}“ gesetzt.`);
             }
 
-            await update(ref(db), updates);
-
-            const labels = nextIds.map(id => getDepartmentLabel(id));
-            setFeedback(
-                "membersFeedback",
-                labels.length
-                    ? `Sparten für ${email} aktualisiert: ${labels.join(", ")} (Vereinsrolle: ${roleLabels[clubRole]}).`
-                    : `Alle Spartenzuteilungen für ${email} entfernt.`
-            );
+            renderSidebarDepartments();
         } catch (err) {
-            console.error("Department assignment error:", err);
-            setFeedback("membersFeedback", `Spartenzuteilung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
-            if (checkboxEl) checkboxEl.checked = !checked;
+            console.error("Department role selection error:", err);
+            setFeedback("rolesDeptsModalFeedback", `Speichern fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+            if (selectEl) selectEl.value = previousRole;
         } finally {
-            if (checkboxEl) checkboxEl.disabled = false;
+            if (selectEl) selectEl.disabled = currentRole !== "admin";
         }
     }
 
@@ -2660,16 +2783,13 @@
         if (!entries.length) {
             const tr = document.createElement("tr");
             const td = document.createElement("td");
-            td.colSpan = 4;
+            td.colSpan = 3;
             td.style.color = "var(--text-muted)";
             td.textContent = "Keine Mitglieder in diesem Verein.";
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
         }
-
-        const assignableDepartments = getAssignableDepartments();
-        const assignableRoles = getAssignableRoles();
 
         entries.forEach(([uid, m]) => {
             const tr = document.createElement("tr");
@@ -2678,71 +2798,40 @@
             const fullName = `${m.firstName || ""} ${m.lastName || ""}`.trim();
             tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
 
-            const tdRole = document.createElement("td");
-            const roleSel = document.createElement("select");
-            roleSel.setAttribute("aria-label", `Vereinsrolle für ${m.email || uid}`);
-            const normalizedClubRole = getClubRole(m);
-            assignableRoles.forEach((role) => {
-                const opt = document.createElement("option");
-                opt.value = role.key;
-                opt.textContent = role.label;
-                if (normalizedClubRole === role.key) opt.selected = true;
-                roleSel.appendChild(opt);
-            });
-            roleSel.disabled = currentRole !== "admin";
-            roleSel.addEventListener("change", () => {
-                updateClubRole(uid, m, roleSel.value, roleSel);
-            });
-            tdRole.appendChild(roleSel);
+            // Zusammengefasste Spalte: Rollen & Sparten mit Button für Zusatzfenster
+            const tdRolesDepts = document.createElement("td");
+            const summaryWrap = document.createElement("div");
+            summaryWrap.className = "roles-depts-summary";
 
-            const tdDepts = document.createElement("td");
-            const assignedIds = new Set(getValidAssignedDepartmentIds(m));
+            const pillsWrap = document.createElement("div");
+            pillsWrap.className = "roles-depts-pills";
 
-            const grid = document.createElement("div");
-            grid.className = "dept-role-grid";
+            const clubRoleLabel = roleLabels[getClubRole(m)] || "Leser";
+            const adminPill = document.createElement("span");
+            adminPill.className = "doc-scope-pill";
+            adminPill.textContent = `🏛️ Verwaltung: ${clubRoleLabel}`;
+            pillsWrap.appendChild(adminPill);
 
-            assignableDepartments.forEach((dept) => {
-                const isAssigned = assignedIds.has(dept.id);
-                const row = document.createElement("div");
-                row.className = "dept-role-row";
-
-                const label = document.createElement("label");
-                const cb = document.createElement("input");
-                cb.type = "checkbox";
-                cb.checked = isAssigned;
-                cb.disabled = currentRole !== "admin";
-                cb.addEventListener("change", () => {
-                    toggleMemberDepartment(uid, m, dept.id, cb.checked, cb);
-                });
-
-                const txt = document.createElement("span");
-                txt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
-                label.append(cb, txt);
-                row.appendChild(label);
-
-                if (dept.id !== VIRTUAL_ADMIN_DEPT_ID) {
-                    const deptRoleSel = document.createElement("select");
-                    deptRoleSel.className = "dept-role-select";
-                    deptRoleSel.setAttribute("aria-label", `Rolle in ${dept.name} für ${m.email || uid}`);
-                    const currentDeptRole = getDepartmentRole(uid, dept.id, m);
-                    assignableRoles.forEach((role) => {
-                        const opt = document.createElement("option");
-                        opt.value = role.key;
-                        opt.textContent = role.label;
-                        if (currentDeptRole === role.key) opt.selected = true;
-                        deptRoleSel.appendChild(opt);
-                    });
-                    deptRoleSel.disabled = currentRole !== "admin" || !isAssigned;
-                    deptRoleSel.addEventListener("change", () => {
-                        updateDepartmentRole(uid, m, dept.id, deptRoleSel.value, deptRoleSel);
-                    });
-                    row.appendChild(deptRoleSel);
-                }
-
-                grid.appendChild(row);
+            const assignedIds = getValidAssignedDepartmentIds(m).filter(id => id !== VIRTUAL_ADMIN_DEPT_ID);
+            assignedIds.forEach((deptId) => {
+                const pill = document.createElement("span");
+                pill.className = "doc-scope-pill";
+                const deptRoleLabel = roleLabels[getDepartmentRole(uid, deptId, m)] || "Leser";
+                pill.textContent = `${getDepartmentLabel(deptId)}: ${deptRoleLabel}`;
+                pillsWrap.appendChild(pill);
             });
 
-            tdDepts.appendChild(grid);
+            const openModalBtn = document.createElement("button");
+            openModalBtn.type = "button";
+            openModalBtn.className = "btn";
+            openModalBtn.style.padding = "0.3rem 0.65rem";
+            openModalBtn.style.fontSize = "0.8rem";
+            openModalBtn.textContent = "Rollen & Sparten";
+            openModalBtn.disabled = currentRole !== "admin";
+            openModalBtn.addEventListener("click", () => openRolesDeptsModal(uid));
+
+            summaryWrap.append(pillsWrap, openModalBtn);
+            tdRolesDepts.appendChild(summaryWrap);
 
             const tdActions = document.createElement("td");
             const actionsWrap = document.createElement("div");
@@ -2756,7 +2845,7 @@
             actionsWrap.appendChild(banBtn);
             tdActions.appendChild(actionsWrap);
 
-            tr.append(tdEmail, tdRole, tdDepts, tdActions);
+            tr.append(tdEmail, tdRolesDepts, tdActions);
             tbody.appendChild(tr);
         });
     }
@@ -2905,6 +2994,7 @@
         renderDepartmentsManager();
         renderSidebarDepartments();
         if (currentRole === "admin") renderMembers(membersMap);
+        if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
 
         const updates = {};
         ordered.forEach((d, idx) => {
@@ -3259,6 +3349,7 @@
                 renderMembers(membersMap);
                 renderPendingRequests();
             }
+            if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
         });
 
         onValue(joinRequestsRef, (snap) => {
@@ -3301,6 +3392,7 @@
             renderDepartmentsManager();
             renderClubDocs();
             if (currentRole === "admin") renderMembers(membersMap);
+            if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
         });
 
         switchMgmtTab(params.get("tab") || "verwaltung");
