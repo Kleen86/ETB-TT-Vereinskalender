@@ -51,6 +51,56 @@
             --sperre-text: #7f1d1d;
         }
 
+        /* Einstellungen: einheitliche Karten- und Feldoptik */
+        .settings-card-header {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            margin-bottom: 0.85rem;
+        }
+        .settings-card-sub {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+        }
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.8rem 0.95rem;
+        }
+        .settings-grid .field-group--full {
+            grid-column: 1 / -1;
+        }
+        .settings-grid .field-group input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0.52rem 0.65rem;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--text-main, #0f172a);
+            font-size: 0.92rem;
+        }
+        .settings-grid .field-group input[readonly] {
+            background: #f1f5f9;
+            color: var(--text-muted, #64748b);
+            cursor: default;
+        }
+        .settings-actions {
+            margin-top: 1rem;
+            padding-top: 0.85rem;
+            border-top: 1px solid var(--crest-border, #e2e8f0);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 640px) {
+            .settings-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         /* Kompakte Buttons im Reiter Training (ca. halb so groß) */
         .training-actions {
             gap: 0.25rem;
@@ -348,10 +398,13 @@
 <main id="settingsViewWrapper" class="hidden">
     <div class="page-stack">
         <div class="panel-card">
-            <h2>Persönliche Daten</h2>
+            <div class="settings-card-header">
+                <h2>Persönliche Daten</h2>
+                <p class="settings-card-sub">Angaben für Geburtstagslisten und Anzeigen im Verein. Mannschaftszuordnungen werden im Reiter <strong>Berechtigungen</strong> gepflegt.</p>
+            </div>
             <form id="profileForm">
-                <div class="profile-grid">
-                    <div class="field-group">
+                <div class="profile-grid settings-grid">
+                    <div class="field-group field-group--full">
                         <label for="profileEmail">E-Mail-Adresse (Anmeldung)</label>
                         <input type="email" id="profileEmail" readonly tabindex="-1">
                     </div>
@@ -363,18 +416,12 @@
                         <label for="profileLastName">Nachname</label>
                         <input type="text" id="profileLastName" placeholder="z. B. Mustermann">
                     </div>
-                    <div class="field-group">
+                    <div class="field-group field-group--full">
                         <label for="profileBirthDate">Geburtsdatum</label>
                         <input type="date" id="profileBirthDate">
                     </div>
-                    <div class="field-group">
-                        <label for="profileTeam">Mannschaft</label>
-                        <select id="profileTeam">
-                            <option value="">Keine Zuordnung</option>
-                        </select>
-                    </div>
                 </div>
-                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                <div class="settings-actions">
                     <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
                     <span class="profile-feedback" id="profileFeedback"></span>
                 </div>
@@ -382,10 +429,13 @@
         </div>
 
         <div class="panel-card">
-            <h2>Passwort ändern</h2>
+            <div class="settings-card-header">
+                <h2>Passwort ändern</h2>
+                <p class="settings-card-sub">Zur Bestätigung wird dein aktuelles Passwort benötigt; das neue Passwort muss mindestens 6 Zeichen lang sein.</p>
+            </div>
             <form id="passwordForm">
-                <div class="profile-grid">
-                    <div class="field-group">
+                <div class="profile-grid settings-grid">
+                    <div class="field-group field-group--full">
                         <label for="currentPassword">Aktuelles Passwort</label>
                         <input type="password" id="currentPassword" autocomplete="current-password" placeholder="Aktuelles Passwort" required>
                     </div>
@@ -398,7 +448,7 @@
                         <input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Wiederholen" minlength="6" required>
                     </div>
                 </div>
-                <div style="margin-top:0.9rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                <div class="settings-actions">
                     <button type="submit" class="btn btn-primary" id="changePasswordBtn">Passwort ändern</button>
                     <span class="profile-feedback" id="passwordFeedback"></span>
                 </div>
@@ -1307,17 +1357,15 @@
         const firstName = document.getElementById('profileFirstName').value.trim();
         const lastName = document.getElementById('profileLastName').value.trim();
         const birthDate = document.getElementById('profileBirthDate').value;
-        const team = document.getElementById('profileTeam').value;
+        const team = profileData.team || userMemberships[clubId]?.team || '';
         const btn = document.getElementById('saveProfileBtn');
         btn.disabled = true;
         setFeedback('profileFeedback', 'Wird gespeichert…');
         try {
-            const payload = { firstName, lastName, birthDate, team, email: currentUser.email || profileData.email || '' };
-            await update(ref(db, `users/${currentUser.uid}`), { ...payload, [`memberships/${clubId}/team`]: team });
+            const payload = { firstName, lastName, birthDate, email: currentUser.email || profileData.email || '' };
+            await update(ref(db, `users/${currentUser.uid}`), payload);
             await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
-            await update(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${currentUser.uid}`), { team }).catch(() => {});
-            profileData = { ...profileData, ...payload };
-            userMemberships[clubId] = { ...(userMemberships[clubId] || {}), team };
+            profileData = { ...profileData, ...payload, team };
             setFeedback('profileFeedback', 'Gespeichert.');
             renderClubView();
         } catch (err) {
@@ -1371,16 +1419,10 @@
     function renderTeams() {
         const list = document.getElementById('teamList');
         const select = document.getElementById('eventTeam');
-        const profileSelect = document.getElementById('profileTeam');
         list.innerHTML = ''; select.innerHTML = '';
-        const prevProfileTeam = profileData.team || profileSelect.value || '';
-        profileSelect.innerHTML = '<option value="">Keine Zuordnung</option>';
 
         teams.forEach((team, idx) => {
             const opt = document.createElement('option'); opt.value = team; opt.textContent = team; select.appendChild(opt);
-            const pOpt = document.createElement('option'); pOpt.value = team; pOpt.textContent = team;
-            if (team === prevProfileTeam) pOpt.selected = true;
-            profileSelect.appendChild(pOpt);
 
             const li = document.createElement('li'); li.className = 'team-item'; li.draggable = canManageDepartmentPermissions();
             const nameSpan = document.createElement('span'); nameSpan.className = 'team-name'; nameSpan.textContent = `${idx + 1}. ${team}`;
@@ -2039,8 +2081,6 @@
                 await update(ref(db, `users/${uid}/memberships/${clubId}`), { team: nextTeam }).catch(() => {});
                 if (uid === currentUser?.uid) {
                     profileData.team = nextTeam;
-                    const pSel = document.getElementById('profileTeam');
-                    if (pSel) pSel.value = nextTeam;
                 }
                 setFeedback('membersFeedback', 'Mannschaft aktualisiert.');
             };
@@ -2656,7 +2696,6 @@
         document.getElementById('profileFirstName').value = profileData.firstName;
         document.getElementById('profileLastName').value = profileData.lastName;
         document.getElementById('profileBirthDate').value = profileData.birthDate;
-        document.getElementById('profileTeam').value = profileData.team;
 
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
