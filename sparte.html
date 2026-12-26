@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vereinskalender</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
@@ -2043,16 +2045,6 @@
                 .from(element)
                 .toPdf()
                 .get('pdf');
-
-            const totalPages = pdf.internal.getNumberOfPages();
-            if (totalPages > 1) {
-                const pages = element.querySelectorAll('.pdf-page');
-                if (pages.length > 0 && totalPages > pages.length) {
-                    for (let p = totalPages; p > pages.length; p--) {
-                        pdf.deletePage(p);
-                    }
-                }
-            }
             return pdf.output('blob');
         } finally {
             wrapper.classList.remove('rendering');
@@ -2075,6 +2067,78 @@
         page.appendChild(grid);
         return page;
     }
+    async function renderMonthPagesToPdfBlob(monthItems, orientation = 'landscape') {
+        const JsPdfCtor = window.jspdf?.jsPDF || window.html2pdf?.jsPDF;
+        if (!JsPdfCtor || typeof window.html2canvas !== 'function') {
+            const sheet = document.getElementById('pdfExportSheet');
+            sheet.innerHTML = '';
+            monthItems.forEach(({ year, month }) => sheet.appendChild(buildPdfMonthPage(year, month)));
+            return renderHtmlToPdfBlob(sheet, { unit: 'pt', format: 'a4', orientation });
+        }
+
+        const pdf = new JsPdfCtor({ unit: 'pt', format: 'a4', orientation });
+        const pageWidthPt = pdf.internal.pageSize.getWidth();
+        const pageHeightPt = pdf.internal.pageSize.getHeight();
+        const renderWidthPx = orientation === 'landscape' ? 1122 : 794;
+
+        const stage = document.createElement('div');
+        stage.style.cssText = [
+            'position:fixed',
+            'left:0',
+            'top:0',
+            `width:${renderWidthPx}px`,
+            'background:#ffffff',
+            'opacity:0',
+            'pointer-events:none',
+            'z-index:-9999',
+            'overflow:hidden'
+        ].join(';');
+        document.body.appendChild(stage);
+
+        try {
+            for (let i = 0; i < monthItems.length; i++) {
+                const { year, month } = monthItems[i];
+                const pageEl = buildPdfMonthPage(year, month);
+                pageEl.style.width = `${renderWidthPx}px`;
+                pageEl.style.boxSizing = 'border-box';
+                pageEl.style.margin = '0';
+                pageEl.style.breakAfter = 'auto';
+                pageEl.style.pageBreakAfter = 'auto';
+
+                stage.innerHTML = '';
+                stage.appendChild(pageEl);
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+
+                const canvas = await window.html2canvas(pageEl, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    width: renderWidthPx,
+                    windowWidth: renderWidthPx
+                });
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.96);
+                const ratio = canvas.height / canvas.width;
+                let drawWidth = pageWidthPt;
+                let drawHeight = pageWidthPt * ratio;
+
+                if (drawHeight > pageHeightPt) {
+                    drawHeight = pageHeightPt;
+                    drawWidth = pageHeightPt / ratio;
+                }
+
+                const offsetX = (pageWidthPt - drawWidth) / 2;
+                const offsetY = (pageHeightPt - drawHeight) / 2;
+
+                if (i > 0) pdf.addPage('a4', orientation);
+                pdf.addImage(imgData, 'JPEG', offsetX, offsetY, drawWidth, drawHeight, undefined, 'FAST');
+            }
+            return pdf.output('blob');
+        } finally {
+            stage.remove();
+        }
+    }
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
         const now = new Date();
@@ -2093,12 +2157,9 @@
             if (key > maxKey) maxKey = key;
         });
 
-        const sheet = document.getElementById('pdfExportSheet');
-        sheet.innerHTML = '';
+        const monthItems = [];
         for (let key = startKey; key <= maxKey; key++) {
-            const y = Math.floor(key / 12);
-            const m = key % 12;
-            sheet.appendChild(buildPdfMonthPage(y, m));
+            monthItems.push({ year: Math.floor(key / 12), month: key % 12 });
         }
 
         const endYear = Math.floor(maxKey / 12);
@@ -2110,7 +2171,7 @@
             ? `${startYear}-${String(startMonth + 1).padStart(2, '0')}`
             : `${startYear}-${String(startMonth + 1).padStart(2, '0')}-bis-${endYear}-${String(endMonth + 1).padStart(2, '0')}`;
 
-        const blob = await renderHtmlToPdfBlob(sheet, { unit: 'pt', format: 'a4', orientation: 'landscape' });
+        const blob = await renderMonthPagesToPdfBlob(monthItems, 'landscape');
         openPdfBlobPreviewModal(`Monatsübersichten ${rangeLabel}`, blob, `${slugifyFilename(clubName)}-monate-${fileRange}.pdf`);
     });
     document.getElementById('exportTeamPdfBtn').addEventListener('click', async () => {
