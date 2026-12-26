@@ -234,7 +234,7 @@
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen (zentral)</h2>
                     <p class="admin-note">
-                        Zentrale Rollenzuweisung des Vereins (<strong>Admin</strong>, <strong>Captain</strong>, <strong>Leser</strong>). In den Sparten ist die Rolle nur lesbar. Über <strong>Sparten</strong> können Mitglieder der <strong>Verwaltung</strong> oder einzelnen Sparten zugeteilt werden.
+                        Zentrale Rollenzuweisung des Vereins (<strong>Admin</strong>, <strong>Vorstand</strong>, <strong>Kassenwart</strong>, <strong>Spartenleiter</strong>, <strong>Captain</strong>, <strong>Leser</strong>). In den Sparten ist die Rolle nur lesbar. Über <strong>Sparten</strong> können Mitglieder der <strong>Verwaltung</strong> oder einzelnen Sparten zugeteilt werden.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -353,12 +353,6 @@
         4: "Donnerstag", 5: "Freitag", 6: "Samstag"
     };
 
-    const roleLabels = {
-        admin: "Admin",
-        captain: "Captain",
-        reader: "Leser"
-    };
-
     const MATRIX_ROLES = [
         { key: "admin", label: "Admin" },
         { key: "vorstand", label: "Vorstand" },
@@ -367,6 +361,8 @@
         { key: "captain", label: "Captain" },
         { key: "reader", label: "Leser" }
     ];
+
+    const roleLabels = Object.fromEntries(MATRIX_ROLES.map(r => [r.key, r.label]));
 
     const MATRIX_SECTIONS = [
         {
@@ -483,6 +479,10 @@
         return base;
     }
 
+    function getAssignableRoles() {
+        return MATRIX_ROLES;
+    }
+
     function renderRolePermissionsMatrix() {
         const tbody = document.getElementById("rolePermissionsMatrixBody");
         if (!tbody) return;
@@ -581,7 +581,10 @@
     function normalizeRole(role) {
         const r = String(role || "reader").toLowerCase().trim();
         if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
-        if (r === "captain" || r === "spartenleiter" || r === "department_lead") return "captain";
+        if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
+        if (r === "kassenwart" || r === "treasurer") return "kassenwart";
+        if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
+        if (r === "captain") return "captain";
         return "reader";
     }
 
@@ -1504,6 +1507,7 @@
         }
 
         const assignableDepartments = getAssignableDepartments();
+        const assignableRoles = getAssignableRoles();
 
         entries.forEach(([uid, m]) => {
             const tr = document.createElement("tr");
@@ -1516,11 +1520,12 @@
             const tdRole = document.createElement("td");
             const roleSel = document.createElement("select");
             roleSel.setAttribute("aria-label", `Rolle für ${m.email || uid}`);
-            ["admin", "captain", "reader"].forEach((r) => {
+            const normalizedMemberRole = normalizeRole(m.role);
+            assignableRoles.forEach((role) => {
                 const opt = document.createElement("option");
-                opt.value = r;
-                opt.textContent = roleLabels[r];
-                if (normalizeRole(m.role) === r) opt.selected = true;
+                opt.value = role.key;
+                opt.textContent = role.label;
+                if (normalizedMemberRole === role.key) opt.selected = true;
                 roleSel.appendChild(opt);
             });
             roleSel.disabled = currentRole !== "admin";
