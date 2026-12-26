@@ -188,7 +188,38 @@
             background: #fee2e2;
         }
 
-        /* Modal: Kassenbuchung anlegen */
+        /* Zentrale Dokumente */
+        .doc-scope-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.16rem 0.48rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            margin-right: 0.25rem;
+            margin-bottom: 0.18rem;
+        }
+        .doc-depts-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem 0.75rem;
+            padding: 0.55rem 0.65rem;
+            border-radius: 8px;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+        }
+        .doc-depts-grid label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.84rem;
+            cursor: pointer;
+        }
+
+        /* Modal: Kassenbuchung & Dokument anlegen */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -311,6 +342,7 @@
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sportstaetten">Sportstätten</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten">Trainingszeiten</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen">Berechtigungen</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="dokumente">Dokumente</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="kassenbuch">Kassenbuch</button>
     </div>
 </nav>
@@ -520,6 +552,24 @@
             </div>
         </section>
 
+        <section id="tabPanelDokumente" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Dokumente (zentral)</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Zentrale Vereinsdokumente hochladen und für alle oder ausgewählte Sparten im Reiter <strong>Downloads</strong> bereitstellen. Abgelaufene Dokumente werden automatisch entfernt.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openClubDocModalBtn">+ Dokument hochladen</button>
+                </div>
+
+                <div class="profile-feedback" id="clubDocsFeedback"></div>
+
+                <div class="download-list" id="clubDocsListContainer"></div>
+            </div>
+        </section>
+
         <section id="tabPanelKassenbuch" class="hidden">
             <div class="panel-card">
                 <div class="cashbook-header">
@@ -576,6 +626,44 @@
         </section>
     </div>
 </main>
+
+<!-- Modal: Zentrales Dokument hochladen -->
+<div class="modal-backdrop hidden" id="clubDocModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="clubDocModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="clubDocModalTitle">Dokument hochladen</h3>
+            <button type="button" class="btn" id="closeClubDocModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="clubDocForm" class="modal-body">
+            <div class="field-group">
+                <label for="clubDocTitle">Bezeichnung</label>
+                <input type="text" id="clubDocTitle" placeholder="z. B. Vereinssatzung 2026" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="field-group">
+                <label for="clubDocExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="clubDocExpires" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="field-group">
+                <label>Sichtbar in folgenden Sparten</label>
+                <div class="doc-depts-grid" id="clubDocDeptsContainer"></div>
+            </div>
+
+            <div class="doc-drop-box">
+                <label for="clubDocFileInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Datei (max. 2 MB)</label>
+                <input type="file" id="clubDocFileInput" required>
+                <div id="clubDocFileInfo" style="font-size:0.8rem; color:var(--text-muted);">Keine Datei ausgewählt.</div>
+            </div>
+
+            <div class="profile-feedback" id="clubDocFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelClubDocModalBtn">Abbrechen</button>
+            <button type="submit" form="clubDocForm" class="btn btn-primary" id="saveClubDocBtn">Hochladen</button>
+        </div>
+    </div>
+</div>
 
 <!-- Modal: Kassenbuchung anlegen -->
 <div class="modal-backdrop hidden" id="cashbookModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cashbookModalTitle">
@@ -725,6 +813,8 @@
     let bannedUsersMap = {};
     let roleMatrixState = cloneDefaultRoleMatrix();
     let roleMatrixRef = null;
+    let clubDocsRef = null;
+    let clubDocsList = [];
     let cashbookRef = null;
     let cashbookEntries = [];
     let cbFilterFrom = "";
@@ -757,6 +847,7 @@
         "sportstaetten",
         "trainingszeiten",
         "berechtigungen",
+        "dokumente",
         "kassenbuch"
     ]);
 
@@ -794,6 +885,232 @@
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
+    }
+
+    /* --- ZENTRALE DOKUMENTE --- */
+    const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
+    const clubDocForm = document.getElementById("clubDocForm");
+    const clubDocFileInput = document.getElementById("clubDocFileInput");
+    const clubDocFileInfo = document.getElementById("clubDocFileInfo");
+
+    function renderClubDocDeptsCheckboxes() {
+        const wrap = document.getElementById("clubDocDeptsContainer");
+        if (!wrap) return;
+        wrap.innerHTML = "";
+
+        const allLabel = document.createElement("label");
+        allLabel.style.fontWeight = "700";
+        const allCb = document.createElement("input");
+        allCb.type = "checkbox";
+        allCb.id = "clubDocTargetAll";
+        allCb.checked = true;
+        allLabel.append(allCb, document.createTextNode("Alle Sparten (Gesamtverein)"));
+        wrap.appendChild(allLabel);
+
+        const deptCheckboxes = [];
+        departments.forEach((dept) => {
+            const label = document.createElement("label");
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.className = "club-doc-dept-cb";
+            cb.value = dept.id;
+            cb.disabled = true;
+            label.append(cb, document.createTextNode(`${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`));
+            wrap.appendChild(label);
+            deptCheckboxes.push(cb);
+        });
+
+        allCb.addEventListener("change", () => {
+            deptCheckboxes.forEach((cb) => {
+                cb.disabled = allCb.checked;
+                if (allCb.checked) cb.checked = false;
+            });
+        });
+    }
+
+    function openClubDocModal() {
+        if (currentRole !== "admin") {
+            setFeedback("clubDocsFeedback", "Nur Admins können zentrale Dokumente hochladen.", true);
+            return;
+        }
+        clubDocForm.reset();
+        document.getElementById("clubDocExpires").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        clubDocFileInfo.textContent = "Keine Datei ausgewählt.";
+        setFeedback("clubDocFormFeedback", "");
+        renderClubDocDeptsCheckboxes();
+        clubDocModalBackdrop.classList.remove("hidden");
+        document.getElementById("clubDocTitle").focus();
+    }
+
+    function closeClubDocModal() {
+        clubDocModalBackdrop.classList.add("hidden");
+        clubDocForm.reset();
+    }
+
+    document.getElementById("openClubDocModalBtn").addEventListener("click", openClubDocModal);
+    document.getElementById("closeClubDocModalBtn").addEventListener("click", closeClubDocModal);
+    document.getElementById("cancelClubDocModalBtn").addEventListener("click", closeClubDocModal);
+
+    clubDocFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            clubDocFileInfo.textContent = "Keine Datei ausgewählt.";
+            return;
+        }
+        if (file.size > MAX_INLINE_DOC_BYTES) {
+            clubDocFileInfo.textContent = `Datei zu groß (${(file.size / 1024 / 1024).toFixed(2)} MB – max. 2 MB).`;
+            return;
+        }
+        clubDocFileInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    });
+
+    clubDocForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (currentRole !== "admin" || !clubId || !clubDocsRef) return;
+
+        const title = document.getElementById("clubDocTitle").value.trim();
+        const expiresAt = document.getElementById("clubDocExpires").value;
+        const file = clubDocFileInput.files?.[0];
+        if (!title || !expiresAt || !file) {
+            setFeedback("clubDocFormFeedback", "Bitte alle Pflichtfelder ausfüllen.", true);
+            return;
+        }
+        if (file.size > MAX_INLINE_DOC_BYTES) {
+            setFeedback("clubDocFormFeedback", "Datei ist größer als 2 MB.", true);
+            return;
+        }
+
+        const targetAll = Boolean(document.getElementById("clubDocTargetAll")?.checked);
+        const departmentIds = targetAll
+            ? []
+            : Array.from(document.querySelectorAll(".club-doc-dept-cb:checked")).map(cb => cb.value);
+
+        if (!targetAll && !departmentIds.length) {
+            setFeedback("clubDocFormFeedback", "Bitte mindestens eine Sparte oder „Alle Sparten“ auswählen.", true);
+            return;
+        }
+
+        const saveBtn = document.getElementById("saveClubDocBtn");
+        saveBtn.disabled = true;
+        setFeedback("clubDocFormFeedback", "Lade Dokument hoch …");
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+            try {
+                const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                await set(ref(db, `clubs/${clubId}/documents/${id}`), {
+                    id,
+                    title,
+                    fileName: file.name,
+                    mimeType: file.type || "application/octet-stream",
+                    size: file.size,
+                    expiresAt,
+                    targetAll,
+                    departmentIds,
+                    uploadedAt: Date.now(),
+                    uploadedBy: currentUser?.uid || "",
+                    uploadedByEmail: currentUser?.email || "",
+                    dataUrl: reader.result
+                });
+                closeClubDocModal();
+                setFeedback("clubDocsFeedback", `Dokument „${title}“ veröffentlicht.`);
+            } catch (err) {
+                console.error("Club document upload error:", err);
+                setFeedback("clubDocFormFeedback", `Upload fehlgeschlagen (${err?.code || err?.message || "Firebase-Regeln prüfen"})`, true);
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+        reader.onerror = () => {
+            setFeedback("clubDocFormFeedback", "Datei konnte nicht gelesen werden.", true);
+            saveBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    async function cleanupExpiredClubDocs() {
+        if (!clubId || currentRole !== "admin") return;
+        const todayIso = new Date().toISOString().slice(0, 10);
+        for (const doc of clubDocsList) {
+            if (doc?.id && doc.expiresAt && doc.expiresAt < todayIso) {
+                await remove(ref(db, `clubs/${clubId}/documents/${doc.id}`)).catch(() => {});
+            }
+        }
+    }
+
+    function renderClubDocs() {
+        const container = document.getElementById("clubDocsListContainer");
+        const openBtn = document.getElementById("openClubDocModalBtn");
+        if (openBtn) openBtn.disabled = currentRole !== "admin";
+        if (!container) return;
+
+        container.innerHTML = "";
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const valid = clubDocsList
+            .filter(d => !d.expiresAt || d.expiresAt >= todayIso)
+            .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+
+        if (!valid.length) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Noch keine zentralen Dokumente vorhanden.</p>';
+            return;
+        }
+
+        valid.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "download-item";
+
+            const scopesHtml = (item.targetAll || !Array.isArray(item.departmentIds) || !item.departmentIds.length)
+                ? '<span class="doc-scope-pill">Alle Sparten</span>'
+                : item.departmentIds.map(id => `<span class="doc-scope-pill">${escapeHtml(getDepartmentLabel(id))}</span>`).join("");
+
+            row.innerHTML = `
+                <div>
+                    <div class="download-title">${escapeHtml(item.title || item.fileName)}</div>
+                    <div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDe(item.expiresAt)}</div>
+                    <div style="margin-top:0.3rem;">${scopesHtml}</div>
+                </div>
+            `;
+
+            const actions = document.createElement("div");
+            actions.className = "download-actions";
+
+            const openBtnItem = document.createElement("button");
+            openBtnItem.type = "button";
+            openBtnItem.className = "btn";
+            openBtnItem.textContent = "Öffnen";
+            openBtnItem.onclick = () => openDocumentViewer({
+                description: item.title || item.fileName,
+                document: {
+                    name: item.fileName || item.title || "Dokument",
+                    mimeType: item.mimeType || "application/octet-stream",
+                    size: item.size || 0,
+                    isPdf: String(item.mimeType || "").toLowerCase().includes("pdf") || String(item.fileName || "").toLowerCase().endsWith(".pdf"),
+                    isImage: String(item.mimeType || "").toLowerCase().startsWith("image/"),
+                    dataUrl: item.dataUrl || ""
+                }
+            });
+            actions.appendChild(openBtnItem);
+
+            if (currentRole === "admin") {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn btn-danger";
+                delBtn.textContent = "Löschen";
+                delBtn.onclick = async () => {
+                    if (!confirm(`Dokument „${item.title || item.fileName}“ wirklich löschen?`)) return;
+                    try {
+                        await remove(ref(db, `clubs/${clubId}/documents/${item.id}`));
+                        setFeedback("clubDocsFeedback", "Dokument gelöscht.");
+                    } catch (err) {
+                        setFeedback("clubDocsFeedback", `Löschen fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+                    }
+                };
+                actions.appendChild(delBtn);
+            }
+
+            row.appendChild(actions);
+            container.appendChild(row);
+        });
     }
 
     /* --- KASSENBUCH --- */
@@ -1331,6 +1648,7 @@
             sportstaetten: "tabPanelSportstaetten",
             trainingszeiten: "tabPanelTrainingszeiten",
             berechtigungen: "tabPanelBerechtigungen",
+            dokumente: "tabPanelDokumente",
             kassenbuch: "tabPanelKassenbuch"
         };
         Object.values(map).forEach(id => {
@@ -1344,6 +1662,8 @@
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
             renderRolePermissionsMatrix();
+        } else if (safeTab === "dokumente") {
+            renderClubDocs();
         } else if (safeTab === "kassenbuch") {
             renderCashbook();
         }
@@ -1383,6 +1703,7 @@
         document.getElementById("addScheduleBtn").disabled = !isAdmin;
 
         renderRolePermissionsMatrix();
+        renderClubDocs();
         renderCashbook();
     }
 
@@ -2731,6 +3052,7 @@
         joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
         roleMatrixRef = ref(db, `clubs/${clubId}/rolePermissionsMatrix`);
+        clubDocsRef = ref(db, `clubs/${clubId}/documents`);
         cashbookRef = ref(db, `clubs/${clubId}/cashbook`);
 
         onValue(refs.themeRef, (snap) => {
@@ -2756,6 +3078,13 @@
             const data = snap.val();
             trainingSchedules = data ? Object.values(data) : [];
             renderTrainingSchedules();
+        });
+
+        onValue(clubDocsRef, async (snap) => {
+            const raw = snap.val() || {};
+            clubDocsList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            await cleanupExpiredClubDocs();
+            renderClubDocs();
         });
 
         onValue(cashbookRef, (snap) => {
@@ -2808,6 +3137,7 @@
             syncScheduleDepartmentOptions();
             renderSidebarDepartments();
             renderDepartmentsManager();
+            renderClubDocs();
             if (currentRole === "admin") renderMembers(membersMap);
         });
 
