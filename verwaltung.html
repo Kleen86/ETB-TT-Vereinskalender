@@ -173,7 +173,7 @@
                 <div class="panel-card">
                     <h2>Zugriffsberechtigungen</h2>
                     <p class="admin-note">
-                        Rollen werden in den Sparten verwaltet und hier nur angezeigt. Über <strong>Sparten</strong> können Mitglieder weiteren Sparten zugeteilt werden; ohne Zuordnung zu einer angelegten Sparte gelten sie als <strong>Verwaltung</strong>.
+                        Rollen werden in den Sparten verwaltet und hier nur angezeigt. Über <strong>Sparten</strong> können Mitglieder (inkl. <strong>Verwaltung</strong>) weiteren Sparten zugeteilt werden; ohne Zuordnung zu einer angelegten Sparte gelten sie als <strong>Verwaltung</strong>.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -269,6 +269,14 @@
         admin: "Admin",
         captain: "Captain",
         reader: "Leser"
+    };
+
+    const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
+    const VIRTUAL_ADMIN_DEPT = {
+        id: VIRTUAL_ADMIN_DEPT_ID,
+        name: "Verwaltung",
+        icon: "🏛️",
+        isVirtualAdmin: true
     };
 
     let currentUser = null;
@@ -552,7 +560,17 @@
         scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__");
     }
 
+    function getAssignableDepartments() {
+        const hasVerwaltung = departments.some(
+            d => d.id === VIRTUAL_ADMIN_DEPT_ID || String(d.name || "").trim().toLowerCase() === "verwaltung"
+        );
+        return hasVerwaltung ? departments : [VIRTUAL_ADMIN_DEPT, ...departments];
+    }
+
     function getDepartmentLabel(deptId, fallbackName) {
+        if (deptId === VIRTUAL_ADMIN_DEPT_ID) {
+            return `${VIRTUAL_ADMIN_DEPT.icon} ${VIRTUAL_ADMIN_DEPT.name}`;
+        }
         const found = departments.find(d => d.id === deptId);
         if (found) return `${found.icon || DEFAULT_DEPARTMENT_ICON} ${found.name}`;
         if (fallbackName) return fallbackName;
@@ -687,7 +705,7 @@
 
     function getValidAssignedDepartmentIds(member) {
         const rawIds = extractRawDepartmentIds(member);
-        const validIds = new Set(departments.map(d => d.id));
+        const validIds = new Set(getAssignableDepartments().map(d => d.id));
         return rawIds.filter(id => validIds.has(id));
     }
 
@@ -1117,6 +1135,8 @@
             return;
         }
 
+        const assignableDepartments = getAssignableDepartments();
+
         entries.forEach(([uid, m]) => {
             const tr = document.createElement("tr");
 
@@ -1147,36 +1167,28 @@
             picker.style.flexWrap = "wrap";
             picker.style.gap = "0.3rem 0.55rem";
 
-            if (!departments.length) {
-                const hint = document.createElement("span");
-                hint.style.fontSize = "0.78rem";
-                hint.style.color = "var(--text-muted)";
-                hint.textContent = "Verwaltung";
-                picker.appendChild(hint);
-            } else {
-                departments.forEach((dept) => {
-                    const label = document.createElement("label");
-                    label.style.display = "inline-flex";
-                    label.style.alignItems = "center";
-                    label.style.gap = "0.25rem";
-                    label.style.fontSize = "0.78rem";
-                    label.style.cursor = currentRole === "admin" ? "pointer" : "default";
+            assignableDepartments.forEach((dept) => {
+                const label = document.createElement("label");
+                label.style.display = "inline-flex";
+                label.style.alignItems = "center";
+                label.style.gap = "0.25rem";
+                label.style.fontSize = "0.78rem";
+                label.style.cursor = currentRole === "admin" ? "pointer" : "default";
 
-                    const cb = document.createElement("input");
-                    cb.type = "checkbox";
-                    cb.checked = assignedIds.has(dept.id);
-                    cb.disabled = currentRole !== "admin";
-                    cb.addEventListener("change", () => {
-                        toggleMemberDepartment(uid, m, dept.id, cb.checked, cb);
-                    });
-
-                    const txt = document.createElement("span");
-                    txt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
-
-                    label.append(cb, txt);
-                    picker.appendChild(label);
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = assignedIds.has(dept.id);
+                cb.disabled = currentRole !== "admin";
+                cb.addEventListener("change", () => {
+                    toggleMemberDepartment(uid, m, dept.id, cb.checked, cb);
                 });
-            }
+
+                const txt = document.createElement("span");
+                txt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+
+                label.append(cb, txt);
+                picker.appendChild(label);
+            });
 
             tdDepts.append(summary, picker);
 
