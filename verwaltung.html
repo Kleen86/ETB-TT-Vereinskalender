@@ -5,6 +5,67 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vereinsverwaltung</title>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        .matrix-table th,
+        .matrix-table td {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            padding: 0.45rem 0.55rem;
+            vertical-align: middle;
+        }
+        .matrix-table thead th {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            text-align: center;
+            white-space: nowrap;
+        }
+        .matrix-table thead th:first-child {
+            text-align: left;
+        }
+        .matrix-group-row td {
+            background: rgba(8, 67, 125, 0.08);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            font-size: 0.82rem;
+            letter-spacing: 0.02em;
+            padding: 0.5rem 0.6rem;
+        }
+        .matrix-perm-label {
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+        }
+        .matrix-perm-mode {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+        }
+        .matrix-check-cell {
+            text-align: center;
+        }
+        .matrix-check-cell input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            cursor: pointer;
+            accent-color: var(--crest-dark, #08437d);
+        }
+        .matrix-check-cell input[type="checkbox"]:disabled {
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+        .matrix-footer-actions {
+            margin-top: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+    </style>
 </head>
 <body>
 
@@ -230,6 +291,33 @@
                         </table>
                     </div>
                 </div>
+
+                <div class="panel-card">
+                    <h2>Rollen-Rechte-Matrix</h2>
+                    <p class="admin-note">
+                        Nicht angekreuzte Teilbereiche sind für die jeweilige Rolle nicht sichtbar oder nutzbar. <strong>Verwaltung</strong> und <strong>Sparten bearbeiten</strong> umfassen Lese- und Schreibrechte, <strong>Sparten sehen</strong> umfasst ausschließlich Leserechte.
+                    </p>
+                    <div class="table-wrap">
+                        <table class="matrix-table" id="rolePermissionsMatrixTable">
+                            <thead>
+                                <tr>
+                                    <th>Bereich / Recht</th>
+                                    <th>Admin</th>
+                                    <th>Vorstand</th>
+                                    <th>Kassenwart</th>
+                                    <th>Spartenleiter</th>
+                                    <th>Captain</th>
+                                    <th>Leser</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rolePermissionsMatrixBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="matrix-footer-actions">
+                        <div class="profile-feedback" id="roleMatrixFeedback"></div>
+                        <button type="button" class="btn" id="resetRoleMatrixBtn">Standardwerte wiederherstellen</button>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -271,6 +359,53 @@
         reader: "Leser"
     };
 
+    const MATRIX_ROLES = [
+        { key: "admin", label: "Admin" },
+        { key: "vorstand", label: "Vorstand" },
+        { key: "kassenwart", label: "Kassenwart" },
+        { key: "spartenleiter", label: "Spartenleiter" },
+        { key: "captain", label: "Captain" },
+        { key: "reader", label: "Leser" }
+    ];
+
+    const MATRIX_SECTIONS = [
+        {
+            heading: "Verwaltung",
+            accessMode: "Lese- & Schreibrechte",
+            items: [
+                { key: "mgmt_without_ledger", label: "Vereinsverwaltung ohne Kassenbuch" },
+                { key: "ledger", label: "Kassenbuch" }
+            ]
+        },
+        {
+            heading: "Sparten bearbeiten",
+            accessMode: "Lese- & Schreibrechte",
+            items: [
+                { key: "dept_edit_club", label: "Mein Verein" },
+                { key: "dept_edit_calendar", label: "Termine" },
+                { key: "dept_edit_admin", label: "Administration" }
+            ]
+        },
+        {
+            heading: "Sparten sehen",
+            accessMode: "Nur Leserechte (kein Bearbeiten)",
+            items: [
+                { key: "dept_view_club", label: "Mein Verein" },
+                { key: "dept_view_calendar", label: "Termine" }
+            ]
+        }
+    ];
+
+    const DEFAULT_ROLE_MATRIX = {
+        mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
+        ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
+        dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
+        dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
+        dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
+        dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
+    };
+
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
     const VIRTUAL_ADMIN_DEPT = {
         id: VIRTUAL_ADMIN_DEPT_ID,
@@ -288,6 +423,8 @@
     let membersMap = {};
     let pendingRequestsMap = {};
     let bannedUsersMap = {};
+    let roleMatrixState = cloneDefaultRoleMatrix();
+    let roleMatrixRef = null;
     let departments = [];
     let rawDepartmentsMap = {};
     let teams = [];
@@ -322,6 +459,124 @@
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    function cloneDefaultRoleMatrix() {
+        const copy = {};
+        Object.entries(DEFAULT_ROLE_MATRIX).forEach(([rowKey, roleMap]) => {
+            copy[rowKey] = { ...roleMap };
+        });
+        return copy;
+    }
+
+    function normalizeRoleMatrix(raw) {
+        const base = cloneDefaultRoleMatrix();
+        if (!raw || typeof raw !== "object") return base;
+        Object.keys(base).forEach((rowKey) => {
+            const rawRow = raw[rowKey];
+            if (!rawRow || typeof rawRow !== "object") return;
+            MATRIX_ROLES.forEach((r) => {
+                if (typeof rawRow[r.key] === "boolean") {
+                    base[rowKey][r.key] = rawRow[r.key];
+                }
+            });
+        });
+        return base;
+    }
+
+    function renderRolePermissionsMatrix() {
+        const tbody = document.getElementById("rolePermissionsMatrixBody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+
+        const isAdmin = currentRole === "admin";
+
+        MATRIX_SECTIONS.forEach((section) => {
+            const headerTr = document.createElement("tr");
+            headerTr.className = "matrix-group-row";
+            const headerTd = document.createElement("td");
+            headerTd.colSpan = 1 + MATRIX_ROLES.length;
+            headerTd.textContent = section.heading;
+            headerTr.appendChild(headerTd);
+            tbody.appendChild(headerTr);
+
+            section.items.forEach((item) => {
+                const tr = document.createElement("tr");
+
+                const labelTd = document.createElement("td");
+                labelTd.innerHTML = `
+                    <div class="matrix-perm-label">
+                        <span>${item.label}</span>
+                        <span class="matrix-perm-mode">${section.accessMode}</span>
+                    </div>
+                `;
+                tr.appendChild(labelTd);
+
+                MATRIX_ROLES.forEach((role) => {
+                    const td = document.createElement("td");
+                    td.className = "matrix-check-cell";
+
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.checked = Boolean(roleMatrixState?.[item.key]?.[role.key]);
+                    cb.disabled = !isAdmin;
+                    cb.setAttribute("aria-label", `${section.heading} – ${item.label} für ${role.label}`);
+
+                    cb.addEventListener("change", async () => {
+                        if (currentRole !== "admin" || !roleMatrixRef) return;
+                        const nextVal = cb.checked;
+                        if (!roleMatrixState[item.key]) roleMatrixState[item.key] = {};
+                        roleMatrixState[item.key][role.key] = nextVal;
+
+                        cb.disabled = true;
+                        try {
+                            await set(
+                                ref(db, `clubs/${clubId}/rolePermissionsMatrix/${item.key}/${role.key}`),
+                                nextVal
+                            );
+                            setFeedback(
+                                "roleMatrixFeedback",
+                                `Recht „${item.label}“ für ${role.label} ${nextVal ? "aktiviert" : "deaktiviert"}.`
+                            );
+                        } catch (err) {
+                            console.error("Role matrix update error:", err);
+                            roleMatrixState[item.key][role.key] = !nextVal;
+                            cb.checked = !nextVal;
+                            setFeedback(
+                                "roleMatrixFeedback",
+                                `Speichern fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`,
+                                true
+                            );
+                        } finally {
+                            cb.disabled = currentRole !== "admin";
+                        }
+                    });
+
+                    td.appendChild(cb);
+                    tr.appendChild(td);
+                });
+
+                tbody.appendChild(tr);
+            });
+        });
+
+        const resetBtn = document.getElementById("resetRoleMatrixBtn");
+        if (resetBtn) resetBtn.disabled = !isAdmin;
+    }
+
+    document.getElementById("resetRoleMatrixBtn").addEventListener("click", async () => {
+        if (currentRole !== "admin" || !roleMatrixRef) return;
+        if (!confirm("Rollen-Rechte-Matrix auf die Standardwerte zurücksetzen?")) return;
+        const defaults = cloneDefaultRoleMatrix();
+        try {
+            await set(roleMatrixRef, defaults);
+            roleMatrixState = defaults;
+            renderRolePermissionsMatrix();
+            setFeedback("roleMatrixFeedback", "Standardwerte für die Rollen-Rechte-Matrix wiederhergestellt.");
+        } catch (err) {
+            console.error("Reset role matrix error:", err);
+            setFeedback("roleMatrixFeedback", `Zurücksetzen fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+        }
+    });
 
     function normalizeRole(role) {
         const r = String(role || "reader").toLowerCase().trim();
@@ -385,6 +640,7 @@
             renderMembers(membersMap);
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
+            renderRolePermissionsMatrix();
         }
     }
 
@@ -420,6 +676,8 @@
         scheduleTargetMode.disabled = !isAdmin;
         scheduleTargetCustom.disabled = !isAdmin;
         document.getElementById("addScheduleBtn").disabled = !isAdmin;
+
+        renderRolePermissionsMatrix();
     }
 
     document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
@@ -1765,6 +2023,7 @@
         schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
         joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
+        roleMatrixRef = ref(db, `clubs/${clubId}/rolePermissionsMatrix`);
 
         onValue(refs.themeRef, (snap) => {
             const t = snap.val() || "blue";
@@ -1811,6 +2070,11 @@
                 return;
             }
             if (currentRole === "admin") renderBannedUsers(bannedUsersMap);
+        });
+
+        onValue(roleMatrixRef, (snap) => {
+            roleMatrixState = normalizeRoleMatrix(snap.val());
+            renderRolePermissionsMatrix();
         });
 
         onValue(refs.departmentsRef, async (snap) => {
