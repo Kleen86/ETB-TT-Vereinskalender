@@ -68,17 +68,6 @@
         }
 
         /* Rollen & Sparten Modal-Tabelle */
-        .roles-depts-summary {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 0.35rem;
-        }
-        .roles-depts-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.28rem;
-        }
         .roles-depts-modal-table {
             width: 100%;
             border-collapse: collapse;
@@ -2798,29 +2787,8 @@
             const fullName = `${m.firstName || ""} ${m.lastName || ""}`.trim();
             tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
 
-            // Zusammengefasste Spalte: Rollen & Sparten mit Button für Zusatzfenster
+            // Kompakte Spalte: nur Button für das Zusatzfenster
             const tdRolesDepts = document.createElement("td");
-            const summaryWrap = document.createElement("div");
-            summaryWrap.className = "roles-depts-summary";
-
-            const pillsWrap = document.createElement("div");
-            pillsWrap.className = "roles-depts-pills";
-
-            const clubRoleLabel = roleLabels[getClubRole(m)] || "Leser";
-            const adminPill = document.createElement("span");
-            adminPill.className = "doc-scope-pill";
-            adminPill.textContent = `🏛️ Verwaltung: ${clubRoleLabel}`;
-            pillsWrap.appendChild(adminPill);
-
-            const assignedIds = getValidAssignedDepartmentIds(m).filter(id => id !== VIRTUAL_ADMIN_DEPT_ID);
-            assignedIds.forEach((deptId) => {
-                const pill = document.createElement("span");
-                pill.className = "doc-scope-pill";
-                const deptRoleLabel = roleLabels[getDepartmentRole(uid, deptId, m)] || "Leser";
-                pill.textContent = `${getDepartmentLabel(deptId)}: ${deptRoleLabel}`;
-                pillsWrap.appendChild(pill);
-            });
-
             const openModalBtn = document.createElement("button");
             openModalBtn.type = "button";
             openModalBtn.className = "btn";
@@ -2829,9 +2797,7 @@
             openModalBtn.textContent = "Rollen & Sparten";
             openModalBtn.disabled = currentRole !== "admin";
             openModalBtn.addEventListener("click", () => openRolesDeptsModal(uid));
-
-            summaryWrap.append(pillsWrap, openModalBtn);
-            tdRolesDepts.appendChild(summaryWrap);
+            tdRolesDepts.appendChild(openModalBtn);
 
             const tdActions = document.createElement("td");
             const actionsWrap = document.createElement("div");
