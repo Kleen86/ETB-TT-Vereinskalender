@@ -125,6 +125,21 @@
             border: 1px solid var(--crest-border, #c6d8ec);
         }
 
+        /* Herkunfts-Badge im Reiter Downloads */
+        .doc-origin-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            margin-left: 0.4rem;
+            vertical-align: middle;
+        }
+
         /* Seitenumbruch ohne leere Zwischenseiten im PDF-Monatsreport */
         .pdf-export-sheet .pdf-page {
             box-sizing: border-box;
@@ -720,6 +735,7 @@
     let bannedUsersMap = {};
     let deptBannedUsersMap = {};
     let downloadsList = [];
+    let clubDocumentsList = [];
     let pollsList = [];
     let pollOptionCount = POLL_DEFAULT_OPTIONS;
     let teams = [];
@@ -1065,6 +1081,7 @@
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
         }
+        if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
     }
 
     function updateHeaderTitle() {
@@ -1711,7 +1728,7 @@
         container.appendChild(ul);
     }
 
-    /* --- Downloads & Vorschau --- */
+    /* --- Downloads & Vorschau (inkl. zentraler Vereinsdokumente) --- */
     function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
     function closeDocPreview() {
         previewToken++; docPreviewModal.classList.remove('open'); docPreviewBody.innerHTML = ''; docPreviewBody.classList.remove('pdf-mode');
@@ -1756,6 +1773,11 @@
         const todayIso = formatDateISO(new Date());
         for (const d of downloadsList) { if (d?.id && d.expiresAt && d.expiresAt < todayIso) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${d.id}`)).catch(() => {}); }
     }
+    async function cleanupExpiredClubDocuments() {
+        if (!clubId || currentRole !== 'admin') return;
+        const todayIso = formatDateISO(new Date());
+        for (const d of clubDocumentsList) { if (d?.id && d.expiresAt && d.expiresAt < todayIso) await remove(ref(db, `clubs/${clubId}/documents/${d.id}`)).catch(() => {}); }
+    }
     document.getElementById('openUploadDownloadBtn').addEventListener('click', () => { document.getElementById('downloadExpires').value = formatDateISO(new Date(Date.now() + 30 * 86400000)); setFeedback('downloadFeedback', ''); downloadUploadModal.classList.add('open'); });
     document.getElementById('closeDownloadUploadModal').addEventListener('click', () => downloadUploadModal.classList.remove('open'));
     document.getElementById('downloadUploadForm').addEventListener('submit', async (e) => {
@@ -1776,15 +1798,29 @@
     function renderDownloadsTab() {
         const container = document.getElementById('downloadsListContainer'); container.innerHTML = '';
         const todayIso = formatDateISO(new Date());
-        const valid = downloadsList.filter(d => !d.expiresAt || d.expiresAt >= todayIso).sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+
+        const deptItems = downloadsList
+            .filter(d => !d.expiresAt || d.expiresAt >= todayIso)
+            .map(d => ({ ...d, _origin: 'department' }));
+
+        const centralItems = clubDocumentsList
+            .filter(d => {
+                if (d.expiresAt && d.expiresAt < todayIso) return false;
+                if (d.targetAll || !Array.isArray(d.departmentIds) || !d.departmentIds.length) return true;
+                return d.departmentIds.includes(activeDepartmentId);
+            })
+            .map(d => ({ ...d, _origin: 'club' }));
+
+        const valid = [...deptItems, ...centralItems].sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
         if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>'; return; }
         valid.forEach(item => {
             const row = document.createElement('div'); row.className = 'download-item';
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName || '')} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
+            const badgeHtml = item._origin === 'club' ? '<span class="doc-origin-pill">Gesamtverein</span>' : '';
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || '')} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
             const actions = document.createElement('div'); actions.className = 'download-actions';
             const openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'btn'; openBtn.textContent = 'Öffnen'; openBtn.onclick = () => openDownloadPreview(item);
             actions.appendChild(openBtn);
-            if (canManageDepartmentPermissions()) {
+            if (item._origin === 'department' && canManageDepartmentPermissions()) {
                 const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen';
                 del.onclick = async () => { if (confirm('Dokument wirklich löschen?')) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${item.id}`)); };
                 actions.appendChild(del);
@@ -2506,6 +2542,12 @@
             const data = snapshot.val();
             halls = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
             renderHalls();
+        });
+        onValue(ref(db, `clubs/${clubId}/documents`), async (snap) => {
+            const raw = snap.val() || {};
+            clubDocumentsList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            await cleanupExpiredClubDocuments();
+            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
         });
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
