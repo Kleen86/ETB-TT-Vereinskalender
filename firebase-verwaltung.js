@@ -20,6 +20,25 @@ export const DEFAULT_DEPARTMENT_ID = "allgemein";
 export const DEFAULT_DEPARTMENT_NAME = "Allgemein";
 export const DEFAULT_DEPARTMENT_ICON = "🏅";
 
+export const ROLE_LABELS = {
+    admin: "Admin",
+    vorstand: "Vorstand",
+    kassenwart: "Kassenwart",
+    spartenleiter: "Spartenleiter",
+    captain: "Captain",
+    reader: "Leser"
+};
+
+export function normalizeRole(role) {
+    const r = String(role || "reader").toLowerCase().trim();
+    if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
+    if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
+    if (r === "kassenwart" || r === "treasurer") return "kassenwart";
+    if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
+    if (r === "captain") return "captain";
+    return "reader";
+}
+
 export const SPORT_ICONS = [
     { icon: "🏅", label: "Allgemein" },
     { icon: "🏓", label: "Tischtennis" },
@@ -179,20 +198,28 @@ export function createClubRefs(clubId, departmentId = DEFAULT_DEPARTMENT_ID) {
     const deptBase = `${base}/departments/${departmentId}`;
     return {
         clubRef: ref(db, base),
+        membersRef: ref(db, `${base}/members`),
         departmentsRef: ref(db, `${base}/departments`),
         departmentRef: ref(db, deptBase),
+        departmentMembersRef: ref(db, `${deptBase}/members`),
         teamsRef: ref(db, `${deptBase}/teams`),
-        hallsRef: ref(db, `${base}/venues`),
-        schedulesRef: ref(db, `${deptBase}/trainingSchedules`),
+        hallsRef: ref(db, `${base}/halls`),
+        venuesRef: ref(db, `${base}/venues`),
+        schedulesRef: ref(db, `${base}/trainingSchedules`),
+        deptSchedulesRef: ref(db, `${deptBase}/trainingSchedules`),
         sessionsRef: ref(db, `${deptBase}/trainingSessions`),
         eventsRef: ref(db, `${deptBase}/events`),
         logoRef: ref(db, `${base}/logo`),
         themeRef: ref(db, `${base}/theme`),
+        documentsRef: ref(db, `${base}/documents`),
         downloadsRef: ref(db, `${deptBase}/downloads`),
         pollsRef: ref(db, `${deptBase}/polls`),
         joinRequestsRef: ref(db, `${base}/joinRequests`),
         bannedRef: ref(db, `${base}/bannedUsers`),
-        ledgerRef: ref(db, `${base}/ledger`)
+        roleMatrixRef: ref(db, `${base}/rolePermissionsMatrix`),
+        roleAuditRef: ref(db, `${base}/roleAudit`),
+        cashbookRef: ref(db, `${base}/cashbook`),
+        ledgerRef: ref(db, `${base}/cashbook`)
     };
 }
 
